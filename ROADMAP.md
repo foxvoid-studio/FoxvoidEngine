@@ -4,7 +4,19 @@
 > Les constats ci-dessous ont été faits le 2026-12-22 et sont **à revérifier au début de chaque ticket** : le code fait foi.
 > Statuts : `[ ]` à faire · `[~]` en cours · `[x]` terminé · `[-]` abandonné (avec la raison).
 
-Ordre conseillé : **chantier 1, puis chantier 2, puis chantier 3**. Le chantier 2 prépare le 3, notamment avec les tickets 2.3, 2.4 et 2.6.
+Ordre conseillé : **ticket 2.2 en premier** (décidé après le hotfix 0.1 : tant que les dépendances ne sont pas figées, un `cmake` peut casser le build et rendre invérifiable le critère « les deux cibles compilent »), **puis chantier 1, puis le reste du chantier 2, puis chantier 3**. Le chantier 2 prépare le 3, notamment avec les tickets 2.3, 2.4 et 2.6.
+
+---
+
+## Hors roadmap — correctifs urgents
+
+### [x] 0.1 — Hotfix build : couleurs d'onglets ImGui renommées
+- Un rebuild a récupéré imgui `docking` en 1.93.2 WIP (2026-12-16). Les alias `ImGuiCol_TabActive`, `TabUnfocused` et `TabUnfocusedActive`, renommés en 1.90.9, y ont été retirés.
+- Correctif : passage à `TabSelected`, `TabDimmed` et `TabDimmedSelected` dans `Editor::ApplyModernTheme()`. Les deux cibles compilent.
+- Deuxième casse, levée au lancement : `[imgui-error] AddFontDefault() font selection heuristic parameters changed`. rlImGui chargeait la police par défaut en 13 px, puis l'éditeur imposait Roboto en 28 px, et le choix entre police bitmap et vectorielle d'imgui ne concordait plus. Correctif : les polices de l'éditeur sont chargées dans un callback `rlImGuiSetLoadFontsCallback(LoadEditorFonts)`, ce qui empêche rlImGui d'appeler `AddFontDefault()`.
+- Note : rlImGui fusionne toujours sa propre police Font Awesome après le callback. C'est redondant mais sans effet visible. On peut la retirer avec `NO_FONT_AWESOME` en 2.2.
+- Vérifié en RDP le 2026-12-22 : l'éditeur démarre, charge un projet (TappyPlane) et le scripting Python 3.14 fonctionne.
+- Point resté ouvert, à traiter en 2.2 : le build utilise le **Python 3.14** du système (Fedora 43) avec pybind11 v2.11.1. La compilation passe, mais le comportement à l'exécution n'a pas été vérifié.
 
 ---
 
@@ -72,6 +84,8 @@ Les scripts qui utilisaient `push_save`/`pull_save` n'ont plus d'équivalent.
 - Plusieurs dépendances FetchContent suivent des branches mouvantes : imgui `docking`, rlImGui `main`, ImGuizmo `master`, ImGuiColorTextEdit `master` et portable-file-dialogs `main`. Un build peut casser du jour au lendemain. Il faut les **figer sur des commits précis**.
 - `target_compile_definitions(FoxvoidEngine PRIVATE NDEBUG)` force NDEBUG même en Debug, ce qui désactive les `assert`. Il vaut mieux s'appuyer sur `CMAKE_BUILD_TYPE`.
 - Décider de l'hébergement des archives Python Windows et WASM, aujourd'hui sur `github.com/foxvoid-studio`.
+- **pybind11 et Python 3.14** : vérifier que pybind11 v2.11.1 fonctionne avec le Python 3.14 du système. Sinon, monter pybind11 à une version qui le gère, ou figer la version de Python recherchée par `find_package`. Attention à la cohérence avec les Python embarqués pour les exports (3.11 pour Windows et WASM, 3.10 pour Android).
+- Partir des commits récupérés le 2026-12-22, qui compilent : imgui `59cd7cafc`, rlImGui `5c17e70`, ImGuizmo `5b473bc`, pfd `c12ea8c`, ImGuiColorTextEdit `ca2f9f1`.
 - **Fini quand :** un build depuis zéro sur une machine propre donne exactement les mêmes versions.
 
 ### [ ] 2.3 — Performance de `GetComponent<T>()`
@@ -107,6 +121,13 @@ Les scripts qui utilisaient `push_save`/`pull_save` n'ont plus d'équivalent.
 Ce ticket reprend `todo.md`.
 - Sérialiser les couches en base64 (ou en base64 compressé) au lieu de longues listes d'entiers dans le JSON.
 - Garder le chargement de l'ancien format pour la compatibilité.
+
+### [ ] 2.10 — Échec propre quand la fenêtre ne s'ouvre pas
+- Constaté le 2026-12-22 en lançant l'éditeur via SSH sans affichage : GLFW échoue (« DISPLAY missing ») et le programme part en **segfault** au lieu de s'arrêter proprement.
+- Cause probable : `Engine::Engine` appelle `InitAudioDevice()`, `LoadRenderTexture()` et crée l'`Editor` (`Engine.cpp:65-77`) **avant** de vérifier `IsWindowReady()` à la ligne 81.
+- **Ordre de fermeture :** à la fermeture de l'éditeur, des textures et des FBO (`Editor::m_sceneTexture`, texture ID 7) sont libérés **après** `CloseWindow()`, donc sans contexte OpenGL. Cause probable : le membre `m_editor` n'est détruit qu'après la fin du corps de `Engine::~Engine`. Il faut le réinitialiser explicitement (`m_editor.reset()`) avant `CloseWindow()`, et vérifier aussi les autres ressources GPU.
+- **Audio absent :** si `InitAudioDevice()` échoue (session RDP sans sortie son, par exemple), le moteur continue, ce qui est bien, mais `CloseAudioDevice()` émet un warning. Il faut tester `IsAudioDeviceReady()`.
+- **Fini quand :** sans affichage, l'éditeur et le Standalone affichent une erreur claire et quittent avec un code non nul. La fermeture normale ne libère plus aucune ressource GPU après `CloseWindow()`.
 
 ### [ ] 2.9 — CI de compilation
 - Aujourd'hui, la seule CI déploie la documentation MkDocs.

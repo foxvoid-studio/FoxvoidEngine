@@ -18,31 +18,40 @@
 #include "ImGuizmo.h"
 #endif
 
+namespace {
+    // Called by rlImGuiSetup() instead of its built-in font loading.
+    // Loading our own fonts here prevents rlImGui from calling AddFontDefault(),
+    // whose bitmap/vector heuristic would no longer match once our 28px font
+    // becomes the default (ImGui 1.93+ reports this as a user error).
+    void LoadEditorFonts() {
+        ImGuiIO& io = ImGui::GetIO();
+
+        const float baseFontSize = 28.0f;
+        ImFont* font = io.Fonts->AddFontFromFileTTF("assets/fonts/Roboto-Regular.ttf", baseFontSize);
+        io.FontDefault = font;
+
+        const float iconFontSize = baseFontSize * 0.8f;
+        ImFontConfig config;
+        config.MergeMode = true;
+        config.PixelSnapH = true;
+        config.GlyphMinAdvanceX = iconFontSize;
+        static const ImWchar icon_ranges[] = { ICON_MIN_FA, ICON_MAX_16_FA, 0 };
+        io.Fonts->AddFontFromFileTTF("assets/fonts/fa-solid-900.ttf", iconFontSize, &config, icon_ranges);
+    }
+}
+
 Editor::Editor(int windowWidth, int windowHeight) {
     // Initialize Console Redirects
     m_coutRedirect = std::make_unique<ConsoleSink>(std::cout, LogLevel::Info, m_console);
     m_cerrRedirect = std::make_unique<ConsoleSink>(std::cerr, LogLevel::Error, m_console);
 
-    // Initialize ImGui
+    // Initialize ImGui (fonts are loaded by our callback, not by rlImGui's defaults)
+    rlImGuiSetLoadFontsCallback(LoadEditorFonts);
     rlImGuiSetup(true); 
     ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_DockingEnable;
 
     m_imguiIniPath = (std::filesystem::current_path() / "imgui.ini").string();
     ImGui::GetIO().IniFilename = m_imguiIniPath.c_str();
-        
-    // Load Fonts
-    ImGuiIO& io = ImGui::GetIO();
-    float baseFontSize = 28.0f;
-    ImFont* font = io.Fonts->AddFontFromFileTTF("assets/fonts/Roboto-Regular.ttf", baseFontSize);
-    io.FontDefault = font;
-
-    float iconFontSize = baseFontSize * 0.8f;
-    ImFontConfig config;
-    config.MergeMode = true;
-    config.PixelSnapH = true;
-    config.GlyphMinAdvanceX = iconFontSize;
-    static const ImWchar icon_ranges[] = { ICON_MIN_FA, ICON_MAX_16_FA, 0 };
-    io.Fonts->AddFontFromFileTTF("assets/fonts/fa-solid-900.ttf", iconFontSize, &config, icon_ranges);
 
     ApplyModernTheme();
 
@@ -264,9 +273,9 @@ void Editor::ApplyModernTheme() {
     // Tabs (Docking space)
     colors[ImGuiCol_Tab]                = ImVec4(0.15f, 0.15f, 0.15f, 1.0f);
     colors[ImGuiCol_TabHovered]         = ImVec4(0.30f, 0.30f, 0.30f, 1.0f);
-    colors[ImGuiCol_TabActive]          = ImVec4(0.25f, 0.25f, 0.25f, 1.0f);
-    colors[ImGuiCol_TabUnfocused]       = ImVec4(0.10f, 0.10f, 0.10f, 1.0f);
-    colors[ImGuiCol_TabUnfocusedActive] = ImVec4(0.15f, 0.15f, 0.15f, 1.0f);
+    colors[ImGuiCol_TabSelected]        = ImVec4(0.25f, 0.25f, 0.25f, 1.0f);
+    colors[ImGuiCol_TabDimmed]          = ImVec4(0.10f, 0.10f, 0.10f, 1.0f);
+    colors[ImGuiCol_TabDimmedSelected]  = ImVec4(0.15f, 0.15f, 0.15f, 1.0f);
     
     // Standard Buttons
     colors[ImGuiCol_Button]             = ImVec4(0.25f, 0.25f, 0.25f, 1.0f);

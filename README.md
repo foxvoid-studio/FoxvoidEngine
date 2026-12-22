@@ -116,7 +116,7 @@ mkdir build && cd build
 
 # Generate project files and compile
 cmake ..
-cmake --build.
+cmake --build .
 ```
 
 To run the engine:
