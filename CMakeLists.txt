@@ -15,19 +15,24 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 # =========================================================================
 include(FetchContent)
 
-# Fetch Raylib directly from GitHub
+# All git dependencies are pinned to a full commit SHA so that a build from
+# scratch always fetches exactly the same sources. Tags can be moved and
+# branches move all the time: never use them here.
+# To upgrade a dependency, replace the SHA and update the comment next to it.
+
+# Raylib 5.5 (2024-11-18)
 FetchContent_Declare(
     raylib
     GIT_REPOSITORY https://github.com/raysan5/raylib.git
-    GIT_TAG        5.5 # Lock to version 5.5 for stability
+    GIT_TAG        c1ab645ca298a2801097931d1079b10ff7eb9df8
 )
 FetchContent_MakeAvailable(raylib)
 
-# Fetch nlohmann/json (The best JSON parser for C++)
+# nlohmann/json v3.11.3 (2023-11-28)
 FetchContent_Declare(
     json
     GIT_REPOSITORY https://github.com/nlohmann/json.git
-    GIT_TAG        v3.11.3
+    GIT_TAG        9cca280a4d0ccf0c08f47a99aa71d1b0e52f8d03
 )
 FetchContent_MakeAvailable(json)
 
@@ -35,50 +40,47 @@ FetchContent_MakeAvailable(json)
 # We unconditionally fetch dependencies to avoid CMake variable scope issues, 
 # but we will only build the Editor target on Desktop.
 
-# 1. Fetch Dear ImGui
+# 1. Dear ImGui, docking branch, v1.93.1-docking + 89 commits (2026-12-16)
 FetchContent_Declare(
     imgui
     GIT_REPOSITORY https://github.com/ocornut/imgui.git
-    GIT_TAG        docking
+    GIT_TAG        59cd7cafc206d694cc0564d440778af9940ab4be
 )
 FetchContent_MakeAvailable(imgui)
 
-# 2. Fetch rlImGui
+# 2. rlImGui, Raylib_5_5 + 9 commits (2026-11-09)
 FetchContent_Declare(
     rlImGui
     GIT_REPOSITORY https://github.com/raylib-extras/rlImGui.git
-    GIT_TAG        main
+    GIT_TAG        5c17e70e98ae9f50ca94bdcad0e3b3536b46a203
 )
 set(IMGUI_DIR ${imgui_SOURCE_DIR}) 
 FetchContent_MakeAvailable(rlImGui)
 
-# 3. Fetch ImGuizmo
+# 3. ImGuizmo, 1.10 + 13 commits (2026-11-24)
+# Its sources are compiled directly into the editor target: SOURCE_SUBDIR points
+# to a folder without CMakeLists.txt so that its own CMake project is not added.
 FetchContent_Declare(
     imguizmo
     GIT_REPOSITORY https://github.com/CedricGuillemet/ImGuizmo.git
-    GIT_TAG        master
+    GIT_TAG        5b473bc30438dc128520b90b688745bca85c4a91
+    SOURCE_SUBDIR  _foxvoid_no_cmake
 )
-FetchContent_GetProperties(imguizmo)
-if(NOT imguizmo_POPULATED)
-    FetchContent_Populate(imguizmo)
-endif()
+FetchContent_MakeAvailable(imguizmo)
 
-# 4. Fetch ImGuiColorTextEdit
+# 4. ImGuiColorTextEdit (2025-11-24), no CMake project: sources only
 FetchContent_Declare(
     imgui_color_text_edit
     GIT_REPOSITORY https://github.com/BalazsJako/ImGuiColorTextEdit.git
-    GIT_TAG        master
+    GIT_TAG        ca2f9f1462e3b60e56351bc466acda448c5ea50d
 )
-FetchContent_GetProperties(imgui_color_text_edit)
-if(NOT imgui_color_text_edit_POPULATED)
-    FetchContent_Populate(imgui_color_text_edit)
-endif()
+FetchContent_MakeAvailable(imgui_color_text_edit)
 
-# Fetch Portable File Dialogs
+# Portable File Dialogs, 0.1.0 + 68 commits (2025-03-21)
 FetchContent_Declare(
     pfd
     GIT_REPOSITORY https://github.com/samhocevar/portable-file-dialogs.git
-    GIT_TAG        main
+    GIT_TAG        c12ea8c9a727f5320a2b4570aee863bbede2a204
 )
 FetchContent_MakeAvailable(pfd)
 
@@ -186,11 +188,13 @@ else()
     find_package(Python3 COMPONENTS Interpreter Development Development.Embed REQUIRED)
 endif()
 
-# 2. Fetch pybind11 directly from GitHub
+# 2. pybind11 v2.11.1 (2023-07-17)
+# Works with the system Python 3.14 (checked at runtime), although official
+# support for 3.14 only starts with pybind11 3.0.
 FetchContent_Declare(
     pybind11
     GIT_REPOSITORY https://github.com/pybind/pybind11.git
-    GIT_TAG        v2.11.1
+    GIT_TAG        8a099e44b3d5f85b20f05828d919d2332a8de841
 )
 FetchContent_MakeAvailable(pybind11)
 

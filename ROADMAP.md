@@ -1,22 +1,65 @@
 # ROADMAP — Foxvoid Engine
 
-> Chaque ticket = une conversation (voir `CLAUDE.md`).
+> Chaque ticket = une conversation (voir `CLAUDE.md`). Un ticket qui déborde est découpé, pas prolongé.
 > Les constats ci-dessous ont été faits le 2026-12-22 et sont **à revérifier au début de chaque ticket** : le code fait foi.
 > Statuts : `[ ]` à faire · `[~]` en cours · `[x]` terminé · `[-]` abandonné (avec la raison).
 
-Ordre conseillé : **ticket 2.2 en premier** (décidé après le hotfix 0.1 : tant que les dépendances ne sont pas figées, un `cmake` peut casser le build et rendre invérifiable le critère « les deux cibles compilent »), **puis chantier 1, puis le reste du chantier 2, puis chantier 3**. Le chantier 2 prépare le 3, notamment avec les tickets 2.3, 2.4 et 2.6.
+**Ordre des chantiers :**
+
+| Chantier | Objet | Résultat attendu |
+|---|---|---|
+| 0 | Filet de sécurité | Builds figés et CI verte |
+| 1 | Moteur agnostique | Plus aucune dépendance à Foxvoid.com |
+| 2 | Fragilités du dépôt | Base 2D saine |
+| 3 | Migration vers raylib 6 | Même moteur 2D, sur raylib 6 |
+| 4 | 3D low poly stylisée | **v1.0** |
+
+**Définition de la v1.0 :** une petite scène low poly avec un personnage animé, de la physique, des ombres, du brouillard, un HUD 2D et du son, scriptée entièrement en Python et exportée sur Linux, Windows, Web et Android.
+
+Toute idée qui ne sert pas cette définition va dans la section « Après la v1 ».
+
+### Règles valables pour tous les tickets
+- La CI est verte avant de clore un ticket.
+- **Aucune rétrocompatibilité avant la v1.0.** Le moteur n'est pas encore en v1.0 et aucun jeu important n'en dépend. L'API C++, l'API Python, `project.json` et les formats de scène et d'assets peuvent changer librement :
+  - pas de lecture d'anciens formats, de migration, d'alias, de fonction dépréciée ni de double chemin de code ;
+  - quand une API change, l'ancienne est **supprimée** dans le même ticket ;
+  - les projets de test et d'exemple, les templates de scripts et le smoke test sont adaptés dans le même ticket.
+- Les **fonctionnalités** 2D continuent de marcher, même si leur API ou leur format change.
+- Les « quatre cibles » sont **Linux, Windows, Web et Android**.
+- Toute modification de l'API Python met à jour les stubs et la documentation dans le même ticket.
+- Les opérations git sont faites par l'utilisateur. Claude ne propose que les commandes.
 
 ---
 
-## Hors roadmap — correctifs urgents
+## Chantier 0 — Filet de sécurité
 
-### [x] 0.1 — Hotfix build : couleurs d'onglets ImGui renommées
-- Un rebuild a récupéré imgui `docking` en 1.93.2 WIP (2026-12-16). Les alias `ImGuiCol_TabActive`, `TabUnfocused` et `TabUnfocusedActive`, renommés en 1.90.9, y ont été retirés.
-- Correctif : passage à `TabSelected`, `TabDimmed` et `TabDimmedSelected` dans `Editor::ApplyModernTheme()`. Les deux cibles compilent.
-- Deuxième casse, levée au lancement : `[imgui-error] AddFontDefault() font selection heuristic parameters changed`. rlImGui chargeait la police par défaut en 13 px, puis l'éditeur imposait Roboto en 28 px, et le choix entre police bitmap et vectorielle d'imgui ne concordait plus. Correctif : les polices de l'éditeur sont chargées dans un callback `rlImGuiSetLoadFontsCallback(LoadEditorFonts)`, ce qui empêche rlImGui d'appeler `AddFontDefault()`.
-- Note : rlImGui fusionne toujours sa propre police Font Awesome après le callback. C'est redondant mais sans effet visible. On peut la retirer avec `NO_FONT_AWESOME` en 2.2.
-- Vérifié en RDP le 2026-12-22 : l'éditeur démarre, charge un projet (TappyPlane) et le scripting Python 3.14 fonctionne.
-- Point resté ouvert, à traiter en 2.2 : le build utilise le **Python 3.14** du système (Fedora 43) avec pybind11 v2.11.1. La compilation passe, mais le comportement à l'exécution n'a pas été vérifié.
+**Objectif :** pouvoir supprimer et refactorer sans casser le moteur à l'aveugle.
+
+### [ ] 0.1 — Sort des modifications non commitées
+Au 2026-12-22, `ProjectSettings.*` (profils cloud dev/prod) et `PubManager.cpp` (pont JS pour les pubs) contiennent du travail non commité qui concerne exactement ce qui va être supprimé.
+- Décision de l'utilisateur : archiver ce travail sur une branche (par exemple `archive/foxvoid-platform`) ou l'abandonner.
+- Avant d'archiver sur le dépôt public, vérifier que ce travail ne contient ni token ni clé.
+- **Fini quand :** `main` part d'un arbre propre.
+
+### [x] 0.2 — Figer les dépendances
+- Plusieurs dépendances FetchContent suivent des branches mouvantes : imgui `docking`, rlImGui `main`, ImGuizmo `master`, ImGuiColorTextEdit `master` et portable-file-dialogs `main`. Il faut les **figer sur des commits précis**.
+- Figer aussi raylib sur sa version **actuelle**. La montée de version se fait au chantier 3, pas ici.
+- **Fini quand :** plus aucune dépendance ne pointe vers une branche, et un build depuis zéro donne exactement les mêmes versions.
+- **Fait le 2026-12-22.** Les huit dépendances Git sont figées sur un SHA complet, y compris celles qui étaient sur un tag (un tag peut être déplacé). Chaque SHA porte un commentaire avec son repère (tag et date) :
+  - raylib `c1ab645` (5.5), json `9cca280` (v3.11.3), pybind11 `8a099e4` (v2.11.1) ;
+  - imgui `59cd7cafc` (v1.93.1-docking+89), rlImGui `5c17e70`, ImGuizmo `5b473bc`, ImGuiColorTextEdit `ca2f9f1`, pfd `c12ea8c`.
+- `FetchContent_Populate` (déprécié, CMP0169) est remplacé par `FetchContent_MakeAvailable`. Pour ImGuizmo, `SOURCE_SUBDIR` pointe vers un dossier qui n'existe pas, afin de ne pas ajouter son propre projet CMake.
+- Les exports sont aussi couverts : chaque export relance FetchContent dans le dossier de build du projet (`Build.cpp:75`).
+- Ajout de `docs/building.md` (versions des toolchains hors CMake : emsdk 5.0.7, NDK, MinGW, Python). Ce fichier n'est pas encore dans `mkdocs.yml` : à faire au 1.5.
+- Vérification : configure et build depuis un dossier vide ; les deux cibles compilent et les SHA récupérés sont exactement ceux ci-dessus. Pas de CI à ce stade (elle arrive au 0.3).
+- Décision : pybind11 reste en v2.11.1, qui fonctionne avec Python 3.14 à l'exécution. Le passage en 3.x devient le ticket 2.8.
+
+### [ ] 0.3 — CI de compilation et smoke test
+- Aujourd'hui, la seule CI déploie la documentation MkDocs.
+- Ajouter un workflow GitHub Actions qui compile `FoxvoidEngine` et `FoxvoidStandalone` sous Linux.
+- Ajouter un **smoke test obligatoire** : le Standalone charge un projet minimal, exécute un script Python, tourne N frames et quitte avec le code 0. Prévoir un affichage virtuel (Xvfb, par exemple) sur le runner.
+- Ajouter le build Web si son coût est raisonnable. À défaut, il doit être en place avant le chantier 3.
+- **Fini quand :** la CI est verte sur `main` et devient rouge si le script Python de test échoue.
 
 ---
 
@@ -26,212 +69,337 @@ Ordre conseillé : **ticket 2.2 en premier** (décidé après le hotfix 0.1 : ta
 
 **À conserver :** `HttpClient` et son binding Python. Il est générique, et chaque jeu pourra parler à son propre backend.
 
-**Hors périmètre :** les URLs `github.com/foxvoid-studio/...` dans `CMakeLists.txt`, qui hébergent les dépendances Python Windows et WASM. C'est de l'hébergement de dépendances, pas la plateforme. On décidera en 2.2 s'il faut les déplacer.
+**Hors périmètre :** les URLs `github.com/foxvoid-studio/...` dans `CMakeLists.txt`, qui hébergent les dépendances Python Windows et WASM. C'est de l'hébergement de dépendances, pas la plateforme (voir 2.2).
 
-### [ ] 1.0 — Sort des modifications non commitées
-Au 2026-12-22, `ProjectSettings.*` (profils cloud dev/prod) et `PubManager.cpp` (pont JS pour les pubs) contiennent du travail non commité qui concerne exactement ce qui va être supprimé.
-- Décision de l'utilisateur : archiver ce travail sur une branche (par exemple `archive/foxvoid-platform`) ou l'abandonner.
-- Les opérations git sont faites par l'utilisateur. Claude ne propose que les commandes.
-- **Fini quand :** `main` part d'un arbre propre.
+**Principe d'ordre :** on retire d'abord le code qui *utilise* le cloud (éditeur), puis le code qui le *fournit*, puis sa configuration.
 
 ### [ ] 1.1 — Supprimer `PubManager` (publicités récompensées)
 - Fichiers concernés : `src/network/PubManager.*`, l'appel `PubManager::Initialize()` dans `src/core/Engine.cpp`, le binding dans `src/scripting/bindings/BindNetwork.cpp`, et les stubs (`PythonStubs.hpp` et `foxvoid/__init__.pyi`).
 - Cette suppression fait aussi disparaître une injection de commande : `system("xdg-open ...")` est appelé avec un `placementId` non échappé.
 - **Fini quand :** les deux cibles compilent et `grep -ri "PubManager\|RewardedAd\|showFoxvoidAd" src foxvoid docs` ne renvoie plus rien.
 
-### [ ] 1.2 — Supprimer `CloudManager` et `CloudItem`
+### [ ] 1.2 — Supprimer l'authentification dans l'éditeur
+- Fichiers concernés : le menu « Cloud » et la popup « Cloud Login » dans `src/editor/MainMenuBar.cpp`, et l'auto-login par refresh du token dans `src/editor/Editor.cpp` (vers les lignes 178 à 220).
+- Retirer aussi `GetLocalAccessToken`, `GetLocalRefreshToken`, `SaveLocalAuth` et le fichier `.foxvoid_auth.json`. Si l'une de ces fonctions est encore appelée par `CloudManager`, sa suppression attend le 1.3.
+- **Fini quand :** l'éditeur s'ouvre, charge un projet et n'émet plus aucune requête réseau au démarrage.
+
+### [ ] 1.3 — Supprimer `CloudManager` et `CloudItem`
 - Fichiers concernés : `src/cloud/` (le dossier entier), le glob `src/cloud/*.cpp` dans `CMakeLists.txt`, les bindings `CloudManager`/`CloudItem` dans `BindNetwork.cpp` (dont `push/pull_scriptable_object` et `pull_inventory`), et `CloudManager::Initialize` dans `src/main.cpp`.
 - Dans l'éditeur, `ProjectPanel.cpp` contient le template de script « Cloud Item Class », `IsCloudItemFile` et `ScriptType::CloudItem`.
 - Le code EM_JS qui lit `window.FoxvoidConfig` (JWT et game key) part aussi.
 - `ScriptableObject` reste. Seule sa synchronisation cloud disparaît.
-- **Fini quand :** les deux cibles compilent et il ne reste plus aucune référence à `Cloud` dans `src/`.
-
-### [ ] 1.3 — Supprimer l'authentification dans l'éditeur
-- Fichiers concernés : le menu « Cloud » et la popup « Cloud Login » dans `src/editor/MainMenuBar.cpp`, et l'auto-login par refresh du token dans `src/editor/Editor.cpp` (vers les lignes 178 à 220).
-- Il faut aussi retirer `GetLocalAccessToken`, `GetLocalRefreshToken`, `SaveLocalAuth` et le fichier `.foxvoid_auth.json`.
-- **Fini quand :** l'éditeur s'ouvre, charge un projet existant et n'émet plus aucune requête réseau au démarrage.
+- Conséquence assumée : `push_save`/`pull_save` n'ont plus d'équivalent tant que le `SaveManager` local n'existe pas (voir « Après la v1 »).
+- **Fini quand :** les deux cibles compilent et `grep -r "CloudManager\|CloudItem\|FoxvoidConfig" src foxvoid` ne renvoie plus rien.
 
 ### [ ] 1.4 — Nettoyer `ProjectSettings` et le format `project.json`
 - Retirer la section `cloud`, ainsi que `api_url`, `game_slug`, `game_key` et les fallbacks `https://foxvoid.com`.
-- Compatibilité : un `project.json` existant qui contient une clé `cloud` doit continuer à se charger. Il faut décider si la clé est ignorée ou supprimée au prochain `Save()`.
+- Aucun code pour les anciens `project.json` : les projets de test qui contiennent une clé `cloud` sont nettoyés à la main.
 - `CreateNewProject` ne doit plus générer de section `cloud`.
-- **Fini quand :** un ancien projet et un nouveau projet s'ouvrent tous les deux sans erreur.
+- **Fini quand :** un nouveau projet se crée, se sauvegarde et s'ouvre sans erreur, et `grep -rniw "cloud" src foxvoid` ne renvoie plus rien.
 
-### [ ] 1.5 — Remplacer la sauvegarde cloud par une sauvegarde locale *(optionnel, à confirmer)*
-Les scripts qui utilisaient `push_save`/`pull_save` n'ont plus d'équivalent.
-- Proposition : un `SaveManager` local, en JSON dans un dossier utilisateur propre à chaque plateforme, avec IDBFS ou `localStorage` sur le Web et le stockage interne sur Android. Une API Python simple : `save(key, data)`, `load(key)`, `has(key)`.
-- **Fini quand :** un `ScriptableObject` peut être sauvegardé puis relu sur desktop et sur le Web.
-
-### [ ] 1.6 — Audit final et documentation
-- Grep global : `foxvoid.com`, `Foxvoid Studio`, `jwt`, `token`, `game_key`, `ads`.
-- Mettre à jour `README.md`, `docs/index.md`, `docs/scripting_api.md`, `mkdocs.yml` et les stubs.
+### [ ] 1.5 — Audit final, secrets et documentation
+- Grep global **par mot entier**, sinon `ads` trouve `loads` et `threads` :
+  - `grep -rniw "jwt\|game_key\|game_slug\|ads" src foxvoid docs web`
+  - `grep -rni "foxvoid\.com" .` (hors `.git` et dossiers de build)
+  - relire à la main les résultats de `token`, car des parseurs peuvent utiliser ce mot légitimement.
+- **Secrets :** vérifier que l'historique git public ne contient ni `.foxvoid_auth.json`, ni `game_key`, ni JWT, par exemple avec `git log --all --oneline -- .foxvoid_auth.json` et `git log --all --oneline -G"game_key"`. Un secret trouvé est **révoqué** ; le retirer de l'historique ne suffit pas.
+- Mettre à jour `README.md`, `docs/index.md`, `docs/scripting_api.md`, `mkdocs.yml` et les stubs. Ajouter `docs/building.md` (créé au 0.2) à la navigation de `mkdocs.yml`.
 - Vérifier `web/web_shell.html` et le template Android pour y chercher des restes éventuels.
-- **Fini quand :** le grep est vide (hors nom du moteur et module `foxvoid`) et la documentation correspond au code.
+- **Fini quand :** chaque résultat restant des greps est justifié, aucun secret actif n'est exposé et la documentation correspond au code.
 
 ---
 
 ## Chantier 2 — Corriger les fragilités du dépôt
 
-**Objectif :** réduire la dette qui posera problème plus tard, en particulier pour la 3D. Chaque point a été repéré lors d'une première lecture et **doit être confirmé** au début du ticket.
+**Objectif :** réduire la dette qui posera problème plus tard. Chaque point a été repéré lors d'une première lecture et **doit être confirmé** au début du ticket.
 
 ### [ ] 2.1 — Hygiène du dépôt
 - `imgui.ini` et `recent_projects.json` sont suivis par git alors que ce sont des états locaux. Il faut les sortir du suivi (`git rm --cached`) et compléter le `.gitignore`.
 - Ajouter au `.gitignore` les fichiers d'auth résiduels s'il en reste après le chantier 1.
 - Le `README.md` contient des erreurs : URL de clone factice, `cmake --build.` sans espace, « Custom AABB » alors que la physique fait du SAT avec des polygones, cercles et capsules, et « CMake 3.15 » alors que `CMakeLists.txt` exige la 3.20.
-- `todo.md` est à intégrer à cette roadmap (voir 2.8), puis à supprimer.
+- Ajouter au `README.md` une phrase visible sur la philosophie de scripting : **le gameplay s'écrit en Python, le C++ est réservé aux systèmes du moteur**, avec un exemple court de composant Python.
+- Supprimer `todo.md` : son contenu est repris dans le 2.7.
+- Chercher le code de compatibilité **déjà présent** (`legacy`, `deprecated`, `compat`, `fallback`, lecture d'anciens formats) et le supprimer. Attention : un fallback lié à une plateforme n'est pas de la rétrocompatibilité.
+- rlImGui fusionne sa propre police Font Awesome après le callback `LoadEditorFonts` (ajouté lors d'un hotfix, le 2026-12-22). C'est redondant : la retirer avec `target_compile_definitions(FoxvoidEngine PRIVATE NO_FONT_AWESOME)`, en vérifiant qu'aucune icône de l'éditeur ne s'en sert.
+- **Fini quand :** les commandes du `README.md`, copiées telles quelles, compilent et lancent le moteur.
 
-### [ ] 2.2 — Builds reproductibles
-- Plusieurs dépendances FetchContent suivent des branches mouvantes : imgui `docking`, rlImGui `main`, ImGuizmo `master`, ImGuiColorTextEdit `master` et portable-file-dialogs `main`. Un build peut casser du jour au lendemain. Il faut les **figer sur des commits précis**.
-- `target_compile_definitions(FoxvoidEngine PRIVATE NDEBUG)` force NDEBUG même en Debug, ce qui désactive les `assert`. Il vaut mieux s'appuyer sur `CMAKE_BUILD_TYPE`.
-- Décider de l'hébergement des archives Python Windows et WASM, aujourd'hui sur `github.com/foxvoid-studio`.
-- **pybind11 et Python 3.14** : vérifier que pybind11 v2.11.1 fonctionne avec le Python 3.14 du système. Sinon, monter pybind11 à une version qui le gère, ou figer la version de Python recherchée par `find_package`. Attention à la cohérence avec les Python embarqués pour les exports (3.11 pour Windows et WASM, 3.10 pour Android).
-- Partir des commits récupérés le 2026-12-22, qui compilent : imgui `59cd7cafc`, rlImGui `5c17e70`, ImGuizmo `5b473bc`, pfd `c12ea8c`, ImGuiColorTextEdit `ca2f9f1`.
-- **Fini quand :** un build depuis zéro sur une machine propre donne exactement les mêmes versions.
+### [ ] 2.2 — Mode Debug et archives Python
+- `target_compile_definitions(FoxvoidEngine PRIVATE NDEBUG)` force NDEBUG même en Debug, ce qui désactive les `assert`. Il vaut mieux s'appuyer sur `CMAKE_BUILD_TYPE`. Ajouter un type par défaut (RelWithDebInfo, décidé au 0.2) quand `CMAKE_BUILD_TYPE` est vide et que le générateur n'a qu'une configuration.
+- Réactiver les `assert` peut révéler des bugs existants : les corriger ici s'ils sont petits, sinon ouvrir un ticket.
+- Hébergement des archives Python Windows et WASM : **décidé au 0.2**, on les garde sur `github.com/foxvoid-studio` et on vérifie leur intégrité avec `URL_HASH`. Hashes vérifiés le 2026-12-22 (identiques aux copies de `vendor/`, Python 3.11.9) :
+  - `python_win.zip` : `SHA256=88154d9d3065e470f87c201d67ea779696d4f6de1304d75a2c3e7181972a8dd4`
+  - `python_wasm.zip` : `SHA256=2e10a55592b5e2431e26cbb40455071dff9682020524e1bfaa31414916ce7513`
+- `WebBuilder.cpp` (vers la ligne 28) refuse l'export si `vendor/python_wasm` n'existe pas, alors que CMake télécharge sa propre copie : retirer ce contrôle, qui bloque une machine propre.
+- `WindowsBuilder.cpp` a deux sources pour Python 3.11.9 : il télécharge le paquet NuGet dans `vendor/python_win` et passe des `-DPython3_*` que `CMakeLists.txt` écrase aussitôt avec l'archive FetchContent. Seules les DLL de `vendor/` servent. Vérifier que l'archive `foxvoid-studio` contient les DLL, les copier depuis là et supprimer le téléchargement NuGet ainsi que les `-D` inutiles. Si ça déborde, découper.
+- **Fini quand :** un `assert(false)` arrête le programme en Debug et n'a aucun effet en Release, et les deux archives sont vérifiées par leur hash.
 
-### [ ] 2.3 — Performance de `GetComponent<T>()`
+### [ ] 2.3 — Source unique pour les stubs Python
+À faire avant les tickets qui élargissent l'API (2.5 et tout le chantier 4).
+- Les stubs existent en double : `src/scripting/PythonStubs.hpp` (une chaîne C++ écrite dans les projets) et `foxvoid/__init__.pyi`. Le risque de divergence est permanent.
+- Piste : garder `foxvoid/__init__.pyi` comme source et générer `PythonStubs.hpp` au build (CMake `file(READ)` puis `configure_file`). Attention à la longueur maximale des littéraux de chaîne avec MSVC.
+- **Fini quand :** modifier le `.pyi` suffit à mettre à jour les stubs écrits dans un nouveau projet.
+
+### [ ] 2.4 — Performance de `GetComponent<T>()`
 - `GetComponent` fait un parcours linéaire avec `dynamic_cast`. Il est appelé dans le comparateur de tri de `Scene::Render` (environ n·log n casts par frame) et plusieurs fois par objet et par frame dans `PhysicsEngine::Update`.
 - Pistes :
+  - un tri sur une clé précalculée, par exemple un vecteur de paires (z, GameObject*), à faire en premier car c'est simple et sans risque ;
   - un cache des composants par `std::type_index` dans `GameObject` ;
-  - un tri sur une clé précalculée, par exemple un vecteur de paires (z, GameObject*) ;
   - plus tard, des listes de composants par type tenues par la `Scene`.
-- **Fini quand :** le profiler de l'éditeur montre un gain sur une scène de test avec plus de 1000 objets, sans changer l'API publique ni l'API Python.
+- **Piège :** `std::type_index` ne correspond qu'au type exact. Une recherche par **classe de base** (par exemple un collider générique) doit continuer à fonctionner, donc prévoir un repli sur `dynamic_cast` ou une mise en cache du résultat par type demandé.
+- **Piège :** le cache doit être invalidé à l'ajout et au retrait d'un composant.
+- **Fini quand :** le profiler de l'éditeur montre un gain sur une scène de test avec plus de 1000 objets, et la recherche par classe de base est vérifiée.
 
-### [ ] 2.4 — Physique 2D : pas de temps fixe et gravité configurable
-- `PhysicsEngine::Update` intègre avec le `deltaTime` variable de la frame. C'est non déterministe et ça favorise l'effet tunnel quand le framerate chute. Il faut passer à un **pas fixe avec accumulateur**, et éventuellement un `fixed_update` côté Python.
+### [ ] 2.5 — Physique 2D : pas de temps fixe et gravité configurable
+- `PhysicsEngine::Update` intègre avec le `deltaTime` variable de la frame. C'est non déterministe et ça favorise l'effet tunnel quand le framerate chute. Il faut passer à un **pas fixe avec accumulateur**.
+- **Interpolation au rendu :** sans elle, le mouvement saccade quand la fréquence d'affichage n'est pas celle de la physique. Conserver l'état précédent et l'état courant, et afficher entre les deux. Une téléportation ne doit pas être interpolée.
+- Plafonner le nombre de pas par frame, pour éviter la spirale où la physique prend toujours plus de retard.
+- Exposer un `fixed_update` côté Python.
 - La gravité est codée en dur (il y a un `TODO` dans `PhysicsEngine.cpp`). Elle doit aller dans `ProjectSettings`, avec un champ dans l'éditeur.
 - La taille des cellules de la `SpatialHashGrid` est fixée à 100 px. On peut la rendre configurable, ou au minimum la documenter.
-- Ce ticket prépare le 3.13, car Jolt suppose lui aussi un pas fixe.
+- Ce ticket prépare l'intégration de Jolt (4.14), qui utilisera le même pas fixe.
+- **Fini quand :** un saut atteint la même hauteur à 30, 60 et 144 FPS, et le mouvement reste fluide à 144 Hz.
 
-### [ ] 2.5 — Cycle de vie de `HttpClient` et du GIL
+### [ ] 2.6 — Cycle de vie de `HttpClient` et du GIL
 - Sur desktop, chaque requête lance un `std::thread` détaché. Si le moteur s'arrête (ou si l'interpréteur Python est finalisé) pendant une requête, le callback peut viser un objet ou un interpréteur détruit, et le programme peut planter à la fermeture.
-- Pistes : suivre les requêtes en vol, les annuler ou les attendre dans `Engine::~Engine`, avant `ScriptEngine::Shutdown()` ; ignorer les callbacks qui arrivent après l'arrêt.
-- Vérifier la gestion du GIL dans les bindings (`SAFE_GIL_ACQUIRE`), puisque les callbacks repassent par `MainThreadDispatcher`.
+- Pistes : suivre les requêtes en vol, les annuler ou les attendre (avec un délai maximum) dans `Engine::~Engine`, avant `ScriptEngine::Shutdown()` ; ignorer les callbacks qui arrivent après l'arrêt.
+- Vérifier la gestion du GIL dans les bindings (`SAFE_GIL_ACQUIRE`), puisque les callbacks repassent par `MainThreadDispatcher`. La **destruction** d'un callback Python demande elle aussi le GIL.
+- **Fini quand :** fermer le moteur pendant une requête lente ne provoque ni plantage ni blocage, vérifié plusieurs fois de suite.
 
-### [ ] 2.6 — Découpler `Component` de la 2D
-- L'interface de base `Component` contient `OnCollision(const Collision2D&)` et inclut donc `physics/colliders/Collision2D.hpp`. C'est un obstacle à la 3D.
-- Pistes : un type de collision générique, ou deux hooks (`OnCollision2D` et `OnCollision3D`), ou un passage par `EventBus`. La décision se prend dans la conversation.
-- `Scene::Render` trie par `Transform2d::zIndex`. Il faut prévoir comment un objet sans `Transform2d` (donc un objet 3D) sera traité.
-- **Fini quand :** `Component.hpp` n'inclut plus rien de spécifique à la 2D et le comportement 2D reste identique.
-
-### [ ] 2.7 — Source unique pour les stubs Python
-- Les stubs existent en double : `src/scripting/PythonStubs.hpp` (une chaîne C++ écrite dans les projets) et `foxvoid/__init__.pyi`. Le risque de divergence est permanent, et la 3D va beaucoup élargir l'API.
-- Piste : garder `foxvoid/__init__.pyi` comme source et générer `PythonStubs.hpp` au build (CMake `file(READ)` puis `configure_file`).
-
-### [ ] 2.8 — TileMap : couches encodées en base64
-Ce ticket reprend `todo.md`.
+### [ ] 2.7 — TileMap : couches encodées en base64
+Ce ticket reprend `todo.md`. Il est fait avant la v1 parce qu'il change le format de scène : après, il faudrait gérer l'ancien.
 - Sérialiser les couches en base64 (ou en base64 compressé) au lieu de longues listes d'entiers dans le JSON.
-- Garder le chargement de l'ancien format pour la compatibilité.
+- Le nouveau format **remplace** l'ancien. Les scènes de test sont recréées ou converties une fois, avec un script jetable non commité.
+- **Fini quand :** une TileMap à plusieurs couches est identique après sauvegarde et rechargement, et le code de l'ancien format a disparu.
 
-### [ ] 2.10 — Échec propre quand la fenêtre ne s'ouvre pas
-- Constaté le 2026-12-22 en lançant l'éditeur via SSH sans affichage : GLFW échoue (« DISPLAY missing ») et le programme part en **segfault** au lieu de s'arrêter proprement.
-- Cause probable : `Engine::Engine` appelle `InitAudioDevice()`, `LoadRenderTexture()` et crée l'`Editor` (`Engine.cpp:65-77`) **avant** de vérifier `IsWindowReady()` à la ligne 81.
-- **Ordre de fermeture :** à la fermeture de l'éditeur, des textures et des FBO (`Editor::m_sceneTexture`, texture ID 7) sont libérés **après** `CloseWindow()`, donc sans contexte OpenGL. Cause probable : le membre `m_editor` n'est détruit qu'après la fin du corps de `Engine::~Engine`. Il faut le réinitialiser explicitement (`m_editor.reset()`) avant `CloseWindow()`, et vérifier aussi les autres ressources GPU.
-- **Audio absent :** si `InitAudioDevice()` échoue (session RDP sans sortie son, par exemple), le moteur continue, ce qui est bien, mais `CloseAudioDevice()` émet un warning. Il faut tester `IsAudioDeviceReady()`.
-- **Fini quand :** sans affichage, l'éditeur et le Standalone affichent une erreur claire et quittent avec un code non nul. La fermeture normale ne libère plus aucune ressource GPU après `CloseWindow()`.
-
-### [ ] 2.9 — CI de compilation
-- Aujourd'hui, la seule CI déploie la documentation MkDocs.
-- Ajouter un workflow GitHub Actions qui compile les cibles `FoxvoidEngine` et `FoxvoidStandalone` sous Linux, et ajouter le Web plus tard si le coût est raisonnable.
-- Optionnel : un smoke test qui lance le Standalone sur un projet minimal et le quitte après N frames.
+### [ ] 2.8 — Monter pybind11 en 3.x
+Ajouté au 0.2. À faire après le 0.3, pour que le smoke test valide la montée.
+- Le moteur utilise pybind11 v2.11.1 (figé au 0.2) avec le Python 3.14 du système. Ça fonctionne à l'exécution, mais le support officiel de 3.13 arrive en 2.13 et celui de 3.14 en 3.0. La dernière version au 2026-12-22 est la v3.1.0.
+- Relire les bindings (`src/scripting/bindings/`) pour les API retirées ou changées en 3.0.
+- Vérifier la cohérence avec les Python embarqués des exports (3.11 pour Windows et Web, 3.10 pour Android), tous supportés par pybind11 3.x.
+- Pour tester sans toucher au dépôt : `-DFETCHCONTENT_SOURCE_DIR_PYBIND11=<clone>` dans un dossier de build à part.
+- **Fini quand :** pybind11 est figé sur un SHA de la série 3.x, les quatre cibles compilent et le smoke test passe.
 
 ---
 
-## Chantier 3 — Intégrer la 3D low poly stylisée
+## Chantier 3 — Migration vers raylib 6
 
-**Ligne directrice :** du **simple mais stylisé**. Raylib (OpenGL 3.3, GLES 2/3 et WebGL) plus le scripting Python ne visent pas le photoréalisme, et on ne le vise pas.
+**Objectif :** exactement le même moteur 2D, sur raylib 6. **Aucune fonctionnalité 3D n'est ajoutée au moteur ici** : une régression doit pouvoir être attribuée à la migration sans hésiter.
+
+**Pourquoi maintenant :** raylib 6.0 a revu ses structures de modèles et d'animation (`Model`, `ModelSkeleton`, `ModelAnimation`). Écrire la 3D sur l'ancienne version obligerait à la reprendre.
+
+### [ ] 3.1 — Inventaire et état de référence
+- Choisir la dernière version stable de la série 6 au moment du ticket, et lire ses notes de version et son `CHANGELOG`.
+- Lister les fonctions, structures, options de build et éventuels patchs raylib utilisés par le moteur, puis repérer ceux qui changent. Zones à surveiller : modes de fenêtre et plein écran, système de configuration du build, callbacks de chargement de fichiers (VFS), rlgl.
+- Trouver une version de **rlImGui** compatible avec raylib 6, ainsi que la version d'imgui qui va avec.
+- **Avant de migrer**, enregistrer un état de référence sur l'ancienne version : captures de scènes 2D, temps de frame, taille des exports.
+- **Fini quand :** la liste des changements à faire et l'état de référence existent.
+
+### [ ] 3.2 — Migration desktop
+- Mettre à jour raylib et rlImGui, figés sur des versions précises, et adapter le code.
+- Vérifier l'éditeur (docking, gizmos, render textures, redimensionnement, plein écran, écran haute densité), l'audio, les polices, les entrées clavier/souris/manette et le chargement depuis le `.pak`.
+- **Fini quand :** l'éditeur et le Standalone tournent sous Linux et Windows, avec un rendu 2D identique aux captures de référence.
+
+### [ ] 3.3 — Migration Web et Android, et choix GLES
+- Porter les deux exports sur raylib 6.
+- **Décision proposée : WebGL2 / GLES3 uniquement**, donc abandon de WebGL1 / GLES2. Les shaders et les ombres du chantier 4 en seront plus simples. Vérifier que raylib 6 permet GLES3 sur Android, et relever les options de build exactes dans sa documentation.
+- Porter les shaders 2D existants vers **GLSL 330** (desktop) et **GLSL 300 es** (Web et Android).
+- Si GLES3 pose problème sur Android, consigner la raison ici et prévoir GLSL 100 pour cette cible.
+- **Fini quand :** le même projet 2D tourne sur les quatre cibles et le choix GLES est écrit dans `CLAUDE.md`.
+
+### [ ] 3.4 — Prototype jetable : personnage animé sur les quatre cibles
+Ce code n'entre **pas** dans le moteur. Il sert à découvrir les mauvaises surprises avant de concevoir la 3D.
+- Charger depuis le `.pak` un GLB animé, exporté du logiciel réellement utilisé (Blockbench ou Blender), et l'afficher avec skinning GPU sur les quatre cibles.
+- Afficher **deux instances du même modèle avec deux animations différentes**.
+- Noter ce qui bloque : matériaux, textures intégrées, hiérarchie de nœuds, nombre d'os, performances, mémoire.
+- **Fini quand :** les résultats sont notés et prêts à servir au 4.0.
+
+---
+
+## Chantier 4 — Intégrer la 3D low poly stylisée
+
+**Ligne directrice :** du **simple mais stylisé**. Le photoréalisme n'est pas visé.
 
 Les cibles visuelles :
 - flat shading ou Lambert, couleurs par sommet et palettes ;
 - brouillard, ombres simples ;
-- toon, outline et pixellisation en option ;
-- un rendu basse résolution façon « PS1 » est possible grâce à la render texture que le moteur utilise déjà.
+- toon, outline, pixellisation et rendu façon « PS1 » : après la v1.
 
 **Ce qu'on ne fera pas :** PBR, GI, SSR, réflexions, LOD automatiques, streaming de monde. Le moteur doit pouvoir faire **des scènes 2D, 3D, ou 3D avec un HUD 2D**, et le HUD existant reste réutilisé tel quel.
 
 **Contraintes transverses :**
-- Shaders compatibles **GLSL 330** (desktop) **et GLSL 100/300 es** (Web et Android), selon le schéma `GLSL_VERSION` de raylib.
-- Assets chargeables depuis le `.pak` en Standalone : vérifier le chargement des modèles glTF depuis la mémoire ou le VFS.
-- Chaque composant 3D suit la checklist « nouveau composant natif » de `CLAUDE.md`.
+- **Web et Android ne sont pas une étape finale.** Tout ticket qui touche au rendu, aux assets ou à la physique est vérifié sur les quatre cibles avant d'être clos.
+- **La scène de démo grandit à chaque ticket.** Elle commence au 4.3 et devient le projet exemple du 4.19.
+- Shaders selon le choix du 3.3 (GLSL 330 et GLSL 300 es).
+- Assets chargeables depuis le `.pak` en Standalone.
+- Chaque composant 3D suit la checklist « nouveau composant natif » de `CLAUDE.md` : sérialisation, inspecteur, undo/redo, binding Python, stubs, documentation.
 
-### [ ] 3.0 — Document de conception 3D
-- Claude rédige `docs/design/3d.md` dans la conversation, puisque c'est un fichier de contexte autorisé.
+### [ ] 4.0 — Document de conception 3D
+- Claude rédige `docs/design/3d.md` dans la conversation, puisque c'est un fichier de contexte autorisé. S'appuyer sur les résultats du 3.4.
 - Décisions à prendre :
   - **coexistence 2D/3D** : par scène ou dans une même scène ;
-  - **ordre des passes** de rendu : 3D, puis 2D monde, puis HUD ;
+  - **ordre des passes** de rendu : ombres, 3D opaque, 3D transparente, 2D monde, HUD ;
+  - **collisions** : hooks `OnCollision2D`/`OnCollision3D`, type générique ou `EventBus` ;
   - **représentation de la rotation** : quaternion en interne, Euler dans l'inspecteur ;
   - **unités** (1 unité = 1 mètre) et **repère** (Y vers le haut, comme raylib) ;
-  - **format d'asset** : glTF/GLB recommandé ;
-  - **budget de lumières** ;
-  - **physique** : Jolt ou alternative.
+  - **format d'asset** : GLB recommandé (un seul fichier, textures intégrées) ;
+  - **budgets** : lumières, os par squelette, triangles et draw calls de la scène de référence ;
+  - **physique** : Jolt, isolé derrière une interface `PhysicsWorld3d`.
 - **Fini quand :** le document est validé. Les tickets suivants s'y réfèrent.
 
-### [ ] 3.1 — `Transform3d`
+### [ ] 4.1 — Découpler `Component` de la 2D
+- L'interface de base `Component` contient `OnCollision(const Collision2D&)` et inclut donc `physics/colliders/Collision2D.hpp`. Appliquer la solution choisie au 4.0.
+- `Scene::Render` trie par `Transform2d::zIndex`. Un objet sans `Transform2d` (donc un objet 3D) doit être traité proprement.
+- **Pas de compatibilité avec les scripts Python 2D existants.** Choisir les noms de hooks les plus clairs pour la 2D et la 3D, supprimer les anciens, et adapter les scripts de test et les templates.
+- **Fini quand :** `Component.hpp` n'inclut plus rien de spécifique à la 2D, aucun ancien hook ne subsiste, et les collisions et le tri 2D fonctionnent avec la nouvelle API.
+
+### [ ] 4.2 — `Transform3d`
 - Position en `Vector3`, rotation en `Quaternion`, échelle en `Vector3`. Hiérarchie parent/enfant avec matrices globales en cache, invalidées quand le transform change.
 - Sérialisation, inspecteur (Euler en degrés), binding Python et stubs.
 - Commande undo/redo `Transform3dCommand`.
+- **Fini quand :** une hiérarchie de trois niveaux suit correctement son parent, survit à une sauvegarde et un rechargement, et ses modifications s'annulent.
 
-### [ ] 3.2 — `Camera3d` et passe de rendu 3D
+### [ ] 4.3 — `Camera3d` et passe de rendu 3D
 - Composant `Camera3d` : perspective ou orthographique, FOV, plans near et far, caméra principale.
 - Dans `Engine::Render`, une passe `BeginMode3D` avant la passe 2D monde, puis le HUD.
-- Un hook `Render3D()` séparé de `Render()`, ou une autre solution, selon le résultat de 2.6 et 3.0.
+- Un hook `Render3D()` séparé de `Render()`, ou une autre solution, selon le 4.0.
 - Raycast écran vers monde exposé à Python, par exemple pour cliquer sur un objet.
+- **Créer la scène de démo** : pour l'instant, une caméra, une grille et un HUD 2D.
+- **Fini quand :** la scène de démo s'affiche sur les quatre cibles, avec le HUD par-dessus la 3D.
 
-### [ ] 3.3 — Assets 3D dans `AssetManager` et `AssetRegistry`
-- Chargement et cache des `Model` et `ModelAnimation` (glTF/GLB, OBJ), libérés au shutdown.
-- Fichiers `.meta`, inclusion dans le `.pak`, chargement en Standalone sur les quatre plateformes.
-- Affichage des modèles dans le `ProjectPanel` de l'éditeur.
+### [ ] 4.4 — Assets 3D dans `AssetManager` et `AssetRegistry`
+- Chargement et cache des `Model` et `ModelAnimation` (GLB en priorité, OBJ pour le statique), libérés au shutdown.
+- Fichiers `.meta`, inclusion dans le `.pak`, chargement en Standalone sur les quatre cibles.
+- Affichage des modèles dans le `ProjectPanel` de l'éditeur, avec rechargement quand le fichier change.
+- Message d'erreur clair pour un fichier non pris en charge.
+- **Fini quand :** un GLB texturé, chargé depuis le `.pak`, s'affiche sur les quatre cibles.
 
-### [ ] 3.4 — `MeshRenderer` et primitives
+### [ ] 4.5 — `MeshRenderer` et primitives
 - Afficher un `Model` d'asset, ou une primitive générée (`GenMeshCube`, `Plane`, `Sphere`, `Cylinder`).
-- Matériau simple : couleur, texture optionnelle, couleurs par sommet, et un drapeau `unlit`.
+- Matériau simple : couleur, texture optionnelle, couleurs par sommet, et un drapeau `unlit`. La couleur est propre à l'instance, pas au modèle partagé.
+- **Tri des objets transparents** de l'arrière vers l'avant, après les opaques.
+- **Frustum culling** simple par boîte englobante.
 - Binding Python : changer de mesh ou de couleur.
+- Garder la soumission des meshes séparée du composant, pour permettre plus tard l'instancing.
+- **Fini quand :** deux instances du même modèle ont deux couleurs différentes, un objet transparent s'affiche correctement devant un opaque, et le profiler montre que les objets hors champ ne sont pas dessinés.
 
-### [ ] 3.5 — Éclairage stylisé
+### [ ] 4.6 — Éclairage stylisé
 - Shader « lit » maison : lumière directionnelle, lumière ambiante (ou hémisphérique : ciel et sol), quelques lumières ponctuelles en nombre limité, brouillard linéaire ou exponentiel.
 - Un mode flat shading (normales par face) et un mode lissé.
 - Composants `DirectionalLight` et `PointLight`, et réglages d'environnement (ambiance, brouillard, couleur du ciel) au niveau de la scène.
+- **Fini quand :** la scène de démo est éclairée et embrumée de la même façon sur les quatre cibles, en flat et en lissé.
 
-### [ ] 3.6 — Éditeur : vue de scène 3D
+### [ ] 4.7 — Éditeur : caméra et vue de scène 3D
 - `EditorCamera3d` : orbite, pan, zoom, et un mode vol libre façon WASD.
-- Grille au sol, axes, icônes pour les lumières et les caméras.
-- Sélection par rayon : AABB d'abord, puis précision au mesh.
+- Grille au sol et axes.
 - Bascule de la vue de scène entre 2D et 3D.
+- **Fini quand :** on navigue librement dans la scène de démo, et la vue 2D fonctionne comme avant.
 
-### [ ] 3.7 — Éditeur : gizmo 3D et undo/redo
+### [ ] 4.8 — Éditeur : sélection et icônes 3D
+- Sélection par rayon : AABB d'abord, puis précision au mesh.
+- Icônes cliquables pour les lumières et les caméras, contour ou boîte autour de l'objet sélectionné.
+- **Fini quand :** cliquer sélectionne l'objet visible le plus proche, y compris quand des boîtes englobantes se chevauchent.
+
+### [ ] 4.9 — Éditeur : gizmo 3D et undo/redo
 - ImGuizmo en mode 3D (translation, rotation, échelle, espace local ou monde, snapping), branché sur `Transform3dCommand`.
 - Création rapide d'objets 3D : primitives, lumières, caméra.
+- **Fini quand :** un glissement complet du gizmo donne une seule entrée d'undo, y compris sur un objet enfant.
 
-### [ ] 3.8 — Animation squelettique : `Animator3d`
-- Lecture des animations glTF, avec un skinning GPU si raylib 5.5 le permet sur toutes les cibles et un fallback CPU sinon.
-- États et clips, boucle, vitesse, fondu simple entre deux clips.
+### [ ] 4.10 — `Animator3d` : lecture
+- Lecture des animations glTF avec le skinning GPU de raylib 6, et un fallback CPU si une cible l'exige.
+- **Pose par instance :** deux objets qui partagent un modèle ne doivent pas partager leur pose.
+- Clips, boucle, vitesse, lecture et arrêt depuis Python.
+- **Fini quand :** deux personnages issus du même GLB jouent deux animations différentes en même temps, sur les quatre cibles.
+
+### [ ] 4.11 — `Animator3d` : états, fondus et événements
+- États et transitions, fondu simple entre deux clips.
 - Événements d'animation vers `OnAnimationEvent`, comme `Animator2d`.
+- **Fini quand :** le personnage de démo passe du repos à la marche sans à-coup, et un événement de pas déclenche un son.
 
-### [ ] 3.9 — Ombres
-- Une seule shadow map pour la lumière directionnelle, avec PCF léger. Vérifier le support des textures de profondeur en WebGL et GLES2, avec un fallback si besoin.
-- Réglages : résolution, biais, distance.
+### [ ] 4.12 — Ombres : shadow map de base
+- Une seule shadow map pour la lumière directionnelle, sans filtrage.
+- Prendre en compte les objets animés dans la passe d'ombre.
+- Composants : un objet peut projeter et recevoir, ou non.
+- **Fini quand :** le personnage animé projette une ombre correcte sur les quatre cibles.
 
-### [ ] 3.10 — Post-process stylisé *(optionnel)*
-- Pixellisation (rendu en basse résolution, puis upscale au plus proche voisin), outline (profondeur et normales), rampe toon, posterisation et dithering.
-- Une pile d'effets configurable par caméra ou par scène.
+### [ ] 4.13 — Ombres : qualité et réglages
+- PCF léger, réglages de résolution, de biais et de distance.
+- Stabiliser l'ombre quand la caméra bouge.
+- Option pour désactiver les ombres, notamment sur Android.
+- **Fini quand :** l'ombre ne scintille pas quand la caméra bouge et ne présente ni acné ni décollement visible sur la scène de démo.
 
-### [ ] 3.11 — Physique 3D : intégration de Jolt
-- Ajouter Jolt par FetchContent avec un commit figé, et vérifier qu'il compile pour les quatre cibles (Emscripten et Android compris).
-- Monde physique à pas fixe (voir 2.4) et synchronisation Jolt ↔ `Transform3d`.
+### [ ] 4.14 — Physique 3D : intégration de Jolt
+- Ajouter Jolt par FetchContent avec un commit figé, derrière une **option CMake** pour qu'un jeu 2D ne l'embarque pas.
+- Interface `PhysicsWorld3d` : **aucun type Jolt** dans les composants ni dans les bindings Python.
+- Compiler Jolt et le moteur avec les mêmes définitions `JPH_*` et des options cohérentes (RTTI, exceptions, SIMD).
+- Vérifier les quatre cibles, avec un job system **mono-thread sur le Web**.
+- Pas fixe et interpolation partagés avec la 2D (voir 2.5), synchronisation Jolt ↔ `Transform3d`.
+- **Fini quand :** un cube tombe et s'immobilise sur un sol statique sur les quatre cibles, et un build sans Jolt compile toujours.
 
-### [ ] 3.12 — Physique 3D : corps rigides et colliders
-- `RigidBody3d` (statique, cinématique, dynamique).
-- Colliders box, sphere, capsule, mesh (statique uniquement) et convex hull.
-- Triggers et événements de collision vers les composants et Python (selon le résultat de 2.6).
-- `raycast_3d` exposé à Python.
+### [ ] 4.15 — Physique 3D : corps rigides et colliders simples
+- `RigidBody3d` (statique, cinématique, dynamique), avec une API Python cohérente avec `RigidBody2d`. Si l'API 2D est maladroite, la corriger ici plutôt que de copier ses défauts.
+- Colliders box, sphere et capsule.
+- **Affichage debug des colliders** dans l'éditeur et en jeu.
+- **Fini quand :** une pile de cinq cubes reste stable, et les colliders affichés correspondent aux objets.
 
-### [ ] 3.13 — `CharacterController3d`
-- Basé sur `JPH::CharacterVirtual` : pentes, marches, état « au sol ».
-- API Python proche de `RigidBody2d`, pour que le portage des contrôleurs de joueur reste naturel.
+### [ ] 4.16 — Physique 3D : meshes, triggers et requêtes
+- Colliders mesh (statique uniquement) et convex hull.
+- Triggers et événements de collision vers les composants et Python (selon 4.0 et 4.1). Les callbacks Jolt peuvent arriver pendant le pas de simulation : mettre les événements en file et les distribuer après.
+- Couches de collision simples et `raycast_3d` exposé à Python.
+- **Fini quand :** un script Python reçoit les entrées et sorties d'un trigger, et un raycast touche un décor en triangles.
 
-### [ ] 3.14 — Exports 3D
-- Vérifier le rendu, les shaders et les assets 3D en Web (WebGL2) et sur Android (GLES3).
-- Mesurer les performances sur une scène low poly de référence.
+### [ ] 4.17 — `CharacterController3d`
+- Basé sur `JPH::CharacterVirtual`, sans l'exposer : pentes, marches, état « au sol ».
+- API Python proche de `RigidBody2d` : mêmes noms pour les mêmes notions.
+- **Fini quand :** un contrôleur écrit uniquement en Python fait marcher et sauter le personnage sur des pentes et des marches, sur les quatre cibles.
 
-### [ ] 3.15 — Projet exemple et documentation
-- Un petit projet low poly de démonstration : terrain, personnage animé, lumière, ombres, brouillard, HUD 2D.
-- Mettre à jour `README.md` (le moteur n'est plus « 2D game engine ») et `docs/scripting_api.md`.
+### [ ] 4.18 — Validation finale des exports et performances
+Les exports ont été vérifiés à chaque ticket. Ici, on mesure et on corrige.
+- Mesurer la scène de démo sur les quatre cibles : temps de frame, mémoire, taille du téléchargement Web, temps de démarrage.
+- Comparer aux budgets du 4.0 et mesurer le coût des appels C++/Python avec quelques centaines de scripts actifs.
+- Tester au moins un appareil Android modeste et plusieurs navigateurs.
+- **Fini quand :** les mesures sont documentées et les dépassements de budget corrigés ou acceptés explicitement.
+
+### [ ] 4.19 — Projet exemple, documentation et v1.0
+- **Dernier nettoyage :** relire l'API Python et les formats de fichiers dans leur ensemble. C'est la dernière occasion de renommer ou de supprimer sans contrainte.
+- Vérifier qu'il ne reste ni code de compatibilité, ni API dépréciée, ni code mort.
+- Ajouter un champ `format_version: 1` à `project.json`, aux scènes et aux prefabs. Un fichier sans ce champ, ou avec une autre version, est refusé avec un message clair. La question de la compatibilité ne se posera qu'à partir d'ici.
+- Finaliser la scène de démo : terrain, personnage animé, lumière, ombres, brouillard, physique, son, HUD 2D, le tout scripté en Python.
+- Mettre à jour `README.md` (le moteur n'est plus « 2D game engine ») et `docs/scripting_api.md`, et ajouter un guide « premier projet 3D ».
+- **Fini quand :** une personne extérieure peut cloner, compiler et lancer la démo en suivant uniquement la documentation. Taguer la **v1.0**.
+
+---
+
+## Après la v1
+
+Idées notées pour ne pas les perdre. **Rien ici ne bloque la v1**, et aucun de ces points n'est commencé avant son tag.
+
+- **HUD décrit en XML.** Un langage de balises qui crée directement les composants UI existants. Le parsing est la partie facile ; le vrai sujet est la **mise en page** (ancrages, tailles relatives, conteneurs). Ne pas viser la compatibilité HTML/CSS.
+- **TileMap 3D.** Demande de l'instancing ou de la fusion de meshes, ainsi que des colliders fusionnés.
+- **`SaveManager` local.** JSON dans un dossier utilisateur propre à chaque plateforme, avec IDBFS ou `localStorage` sur le Web et le stockage interne sur Android. API Python : `save(key, data)`, `load(key)`, `has(key)`. À avancer si un jeu en a besoin plus tôt.
+- **Post-process stylisé.** Pixellisation (rendu basse résolution puis upscale au plus proche voisin), rendu façon « PS1 », outline (profondeur et normales), rampe toon, posterisation, dithering, avec une pile d'effets par caméra ou par scène.
+- **Modules C++ optionnels côté jeu**, compilés statiquement avec le jeu. Pas de plugins DLL.
+
+---
+
+## Annexe — Correspondance avec l'ancienne numérotation
+
+| Ancien | Nouveau | | Ancien | Nouveau |
+|---|---|---|---|---|
+| 1.0 | 0.1 | | 3.0 | 4.0 |
+| 1.1 | 1.1 | | 3.1 | 4.2 |
+| 1.2 | 1.3 | | 3.2 | 4.3 |
+| 1.3 | 1.2 | | 3.3 | 4.4 |
+| 1.4 | 1.4 | | 3.4 | 4.5 |
+| 1.5 | Après la v1 | | 3.5 | 4.6 |
+| 1.6 | 1.5 | | 3.6 | 4.7 et 4.8 |
+| 2.1 | 2.1 | | 3.7 | 4.9 |
+| 2.2 | 0.2 et 2.2 | | 3.8 | 4.10 et 4.11 |
+| 2.3 | 2.4 | | 3.9 | 4.12 et 4.13 |
+| 2.4 | 2.5 | | 3.10 | Après la v1 |
+| 2.5 | 2.6 | | 3.11 | 4.14 |
+| 2.6 | 4.1 | | 3.12 | 4.15 et 4.16 |
+| 2.7 | 2.3 | | 3.13 | 4.17 |
+| 2.8 | 2.7 | | 3.14 | 4.18 et règle transverse |
+| 2.9 | 0.3 | | 3.15 | 4.3 (début) et 4.19 |
+
+Nouveaux tickets : 3.1 à 3.4 (raylib 6), 2.8 (pybind11 3.x, ajouté au 0.2).

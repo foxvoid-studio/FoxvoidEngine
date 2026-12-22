@@ -63,7 +63,7 @@ Puis fais-moi ta proposition architecturale, sans code.
 
 ## 4. Le projet
 
-**Foxvoid Engine** est un moteur de jeu C++20 bâti sur **raylib 5.5**. Il comprend un éditeur **Dear ImGui** (branche docking, plus ImGuizmo et ImGuiColorTextEdit) et un scripting **Python** via **pybind11**. Il est aujourd'hui 2D, et la 3D **low poly stylisée** est prévue (voir `ROADMAP.md`, chantier 3). Le moteur garde son nom, mais **la plateforme Foxvoid.com doit disparaître** du code (chantier 1).
+**Foxvoid Engine** est un moteur de jeu C++20 bâti sur **raylib 5.5**. Il comprend un éditeur **Dear ImGui** (branche docking, plus ImGuizmo et ImGuiColorTextEdit) et un scripting **Python** via **pybind11**. Il est aujourd'hui 2D, et la 3D **low poly stylisée** est prévue (voir `ROADMAP.md`, chantier 4, après la migration vers raylib 6 au chantier 3). Toutes les dépendances FetchContent sont figées sur un SHA complet : jamais de branche ni de tag dans `GIT_TAG`. Le moteur garde son nom, mais **la plateforme Foxvoid.com doit disparaître** du code (chantier 1).
 
 ### Build
 
