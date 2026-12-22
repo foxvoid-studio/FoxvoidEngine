@@ -70,7 +70,7 @@ Au 2026-12-22, `ProjectSettings.*` (profils cloud dev/prod) et `PubManager.cpp` 
   - Décisions : les actions GitHub sont figées sur un SHA complet (`actions/checkout` v7.0.1), comme FetchContent. Pas de cache pour l'instant. Le build Web devient le ticket 0.4.
   - Limite : le chemin réellement exporté (`.pak` et `VFSFinder`) n'est pas couvert par le smoke test. Voir le 0.4.
 
-### [ ] 0.4 — Build Web en CI
+### [x] 0.4 — Build Web en CI
 Découpé du 0.3. À faire avant le chantier 3.
 - Ajouter un job qui compile `FoxvoidStandalone` avec Emscripten, sur la version d'emsdk de `docs/building.md` (5.0.7), avec ses actions figées sur un SHA.
 - Obstacle : le lien fait un `--preload-file ${CMAKE_BINARY_DIR}/data.pak` (`CMakeLists.txt`), et ce fichier n'est produit que par l'exporteur de l'éditeur. Il faut choisir entre :
@@ -78,6 +78,21 @@ Découpé du 0.3. À faire avant le chantier 3.
   - un empaqueteur en ligne de commande, qui couvrirait aussi le chemin `.pak` du smoke test desktop.
 - Facultatif : exécuter le build Web dans un navigateur headless.
 - **Fini quand :** la CI compile la cible Web à chaque push et pull request sur `main`, et reste verte.
+- **Fait le 2026-12-22.** C'est l'empaqueteur en ligne de commande qui a été retenu.
+  - **Empaquetage** : l'écriture du pak sort de `Build::RunThread` et va dans `src/core/assets/PakWriter.*`, qui reçoit une fonction donnant l'UUID d'un asset.
+    - L'éditeur lui passe `AssetRegistry::GetUUIDForPath`, qui crée toujours les `.meta` manquants.
+    - La nouvelle cible **`FoxvoidPacker`** (`tools/packer/main.cpp`, desktop natif uniquement, dépend seulement de nlohmann) lit les `.meta` et échoue s'il en manque un. L'empaquetage ne modifie donc pas le projet.
+    - Les fichiers sont triés, donc le pak est reproductible. Un chemin de plus de 255 caractères est une erreur au lieu d'une troncature silencieuse.
+    - Un `static_assert(sizeof(PakEntry) == 280)` garantit le format entre l'hôte et le WASM.
+    - Au passage, l'ancien `throw std::runtime_error`, que le `catch(filesystem_error&)` n'attrapait pas, ne peut plus faire planter l'éditeur.
+  - **CI, job `linux`** : il empaquette `tests/smoke` avant tout run (le run génère `foxvoid/__init__.pyi`, sans `.meta`). Il relance ensuite le smoke test depuis un dossier qui ne contient que `data.pak`, sans argument de projet (VFS et `VFSFinder`), puis envoie le pak en artifact (`upload-artifact` v7.0.2, figé sur un SHA).
+  - **CI, job `web`** (`needs: linux`) : emsdk cloné dans `vendor/emsdk` au commit du tag 5.0.7, puis `emsdk install/activate 5.0.7`. Il récupère le pak (`download-artifact` v8.0.2), configure avec les options du `WebBuilder`, compile `FoxvoidStandalone` et vérifie que `.html`, `.js`, `.wasm` et `.data` existent.
+  - **CMake** : `LINK_DEPENDS` sur `data.pak`. Le jeu Web est relinké quand seuls les assets changent, ce qui n'arrivait pas avant (un export pouvait garder d'anciens assets), et un pak absent donne une erreur claire. Il n'y a pas de contrôle au configure, parce que l'éditeur configure avant d'empaqueter. Ajout de `URL_HASH SHA256` sur les zips Python Windows et WASM.
+  - **Bug trouvé par le smoke test `.pak` et corrigé ici** (la correction est courte, donc pas de 0.5). `ScriptComponent::LoadScript` retrouvait la classe en lisant le `.py` sur le disque. En mode pak, il retombait sur le nom du fichier, donc **tout jeu exporté dont la classe ne portait pas le nom du fichier était cassé**. Il lit maintenant la source depuis le VFS quand le jeu est empaqueté.
+  - `WebBuilder` n'exige plus `vendor/python_wasm`, que CMake télécharge lui-même.
+  - Vérification en local : desktop (pack, smoke test disque, test négatif, smoke test `.pak`, `.meta` manquant qui donne une erreur) et build Web complet avec emsdk 5.0.7. La CI GitHub doit encore le confirmer au premier push.
+  - À noter pour plus tard : `ScriptComponent::Deserialize` ignore le `className` de la scène, et la classe est toujours redétectée depuis la source (la première ligne `class `). Avec plusieurs classes dans un fichier, seule la première est trouvée. À revoir avec le format de scène (chantier 2).
+  - Reporté : exécution du build Web dans un navigateur headless, et le cache de CI (deux builds complets à la suite).
 
 ---
 
@@ -420,4 +435,4 @@ Idées notées pour ne pas les perdre. **Rien ici ne bloque la v1**, et aucun de
 | 2.8 | 2.7 | | 3.14 | 4.18 et règle transverse |
 | 2.9 | 0.3 | | 3.15 | 4.3 (début) et 4.19 |
 
-Nouveaux tickets : 3.1 à 3.4 (raylib 6), 2.8 (pybind11 3.x, ajouté au 0.2), 0.4 (build Web en CI, découpé du 0.3).
+Nouveaux tickets : 3.1 à 3.4 (raylib 6), 2.8 (pybind11 3.x, ajouté au 0.2), 0.4 (build Web en CI, découpé du 0.3 ; fait, avec l'empaqueteur `FoxvoidPacker`).

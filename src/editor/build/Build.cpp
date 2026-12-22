@@ -2,7 +2,7 @@
 
 #include "core/utils/ProjectSettings.hpp"
 #include "core/assets/AssetRegistry.hpp"
-#include "core/assets/PakEntry.hpp"
+#include "core/assets/PakWriter.hpp"
 
 // Include our specific builders
 #include "IBuilder.hpp"
@@ -113,78 +113,19 @@ void Build::RunThread(std::string startSceneStr, std::string outputDirStr, std::
 
     try {
         // The packer (Virtual File System)
-        std::filesystem::path pakPath = buildDir / "data.pak";
-        std::ofstream pakFile(pakPath, std::ios::binary);
+        // UUIDs come from the editor's registry, which creates missing .meta files on the fly
+        PakWriter::Result pak = PakWriter::Write(projectRoot, buildDir / "data.pak",
+            [](const std::filesystem::path& path) { return (uint64_t)AssetRegistry::GetUUIDForPath(path); });
 
-        if (pakFile.is_open()) {
-            std::vector<std::filesystem::path> filesToPack;
-
-            filesToPack.push_back(projectRoot / "project.json");
-
-            for (const auto& entry : std::filesystem::recursive_directory_iterator(projectRoot / "assets")) {
-                if (entry.is_regular_file()) {
-                    std::string ext = entry.path().extension().string();
-                    std::string name = entry.path().filename().string();
-                    
-                    if (ext != ".meta" && ext != ".pyc" && name[0] != '.') {
-                        filesToPack.push_back(entry.path());
-                    }
-                }
-            }
-
-            uint32_t numFiles = static_cast<uint32_t>(filesToPack.size());
-            pakFile.write(reinterpret_cast<const char*>(&numFiles), sizeof(uint32_t));
-
-            std::vector<PakEntry> toc;
-
-            uint64_t tocOffset = pakFile.tellp();
-            uint64_t tocSize = numFiles * sizeof(PakEntry);
-            pakFile.seekp(tocOffset + tocSize);
-
-            for (const auto& filePath : filesToPack) {
-                UUID fileUUID = 0;
-                std::string relPath;
-
-                if (filePath.filename() == "project.json") {
-                    fileUUID = UUID(1);
-                    relPath = "project.json";
-                }
-                else {
-                    fileUUID = AssetRegistry::GetUUIDForPath(filePath);
-                    relPath = std::filesystem::relative(filePath, projectRoot).generic_string();
-                }
-                
-                if (fileUUID != 0) {
-                    std::ifstream sourceFile(filePath, std::ios::binary | std::ios::ate);
-                    if (sourceFile.is_open()) {
-                        uint64_t fileSize = sourceFile.tellg();
-                        sourceFile.seekg(0);
-
-                        uint64_t currentOffset = pakFile.tellp();
-
-                        // Get relative path for the TOC
-                        std::string entryRelPath = std::filesystem::relative(filePath, projectRoot).generic_string();
-
-                        PakEntry entry = {(uint64_t)fileUUID, currentOffset, fileSize, {0}};
-                        strncpy(entry.path, entryRelPath.c_str(), sizeof(entry.path) - 1);
-
-                        toc.push_back(entry);
-
-                        std::vector<char> buffer(fileSize);
-                        sourceFile.read(buffer.data(), fileSize);
-                        pakFile.write(buffer.data(), fileSize);
-
-                        sourceFile.close();
-                    }
-                }
-            }
-
-            pakFile.seekp(tocOffset);
-            pakFile.write(reinterpret_cast<const char*>(toc.data()), toc.size() * sizeof(PakEntry));
-            pakFile.close();
-        } else {
-            throw std::runtime_error("Could not create data.pak file.");
+        if (!pak.success) {
+            LogError("Packing failed: " + pak.error);
+            std::lock_guard<std::mutex> lock(s_buildMutex);
+            s_buildStatusMsg = "FAILED while packing assets.";
+            s_buildProgress = -1;
+            s_isBuilding = false;
+            return;
         }
+        LogMessage("Packed " + std::to_string(pak.fileCount) + " files into data.pak");
 
         // Step 3: Compilation (OS Specific, handled by the builder)
         {

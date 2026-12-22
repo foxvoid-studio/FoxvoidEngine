@@ -92,6 +92,8 @@ if (CMAKE_CROSSCOMPILING AND WIN32)
     FetchContent_Declare(
         python_win_deps
         URL "https://github.com/foxvoid-studio/FoxvoidEngine/releases/download/dependencies-v1/python_win.zip"
+        # A release asset can be replaced: the hash pins its exact content
+        URL_HASH SHA256=88154d9d3065e470f87c201d67ea779696d4f6de1304d75a2c3e7181972a8dd4
     )
     FetchContent_MakeAvailable(python_win_deps)
     
@@ -155,6 +157,8 @@ elseif (EMSCRIPTEN)
     FetchContent_Declare(
         python_wasm_deps
         URL "https://github.com/foxvoid-studio/FoxvoidEngine/releases/download/dependencies-v1/python_wasm.zip"
+        # A release asset can be replaced: the hash pins its exact content
+        URL_HASH SHA256=2e10a55592b5e2431e26cbb40455071dff9682020524e1bfaa31414916ce7513
     )
     FetchContent_MakeAvailable(python_wasm_deps)
     
@@ -259,6 +263,21 @@ if (NOT ANDROID AND NOT EMSCRIPTEN)
     target_compile_definitions(FoxvoidEngine PRIVATE NDEBUG)
 endif()
 
+
+# =========================================================================
+# ASSET PACKER (FoxvoidPacker) - Native Desktop Only
+# =========================================================================
+# Command line tool that builds a data.pak from a project folder without the
+# editor. The CI uses it to run the packed path and to link the Web build.
+if (NOT ANDROID AND NOT EMSCRIPTEN AND NOT CMAKE_CROSSCOMPILING)
+    add_executable(FoxvoidPacker
+        tools/packer/main.cpp
+        src/core/assets/PakWriter.cpp
+    )
+    target_link_libraries(FoxvoidPacker PRIVATE nlohmann_json::nlohmann_json)
+    target_include_directories(FoxvoidPacker PRIVATE src)
+endif()
+
 # =========================================================================
 # STANDALONE BUILD TARGET (FoxvoidStandalone)
 # =========================================================================
@@ -297,6 +316,13 @@ if (EMSCRIPTEN)
     # Output an HTML file containing the WebGL Canvas context
     set_target_properties(FoxvoidStandalone PROPERTIES SUFFIX ".html")
 
+    # The game assets are preloaded at link time. data.pak is written into the build
+    # folder by the editor exporter or by FoxvoidPacker. Declaring it as a link
+    # dependency relinks the game when only the assets change, and gives a clear
+    # "missing data.pak" error instead of an emcc failure.
+    set(FOXVOID_WEB_PAK "${CMAKE_BINARY_DIR}/data.pak")
+    set_property(TARGET FoxvoidStandalone APPEND PROPERTY LINK_DEPENDS "${FOXVOID_WEB_PAK}")
+
     target_link_libraries(FoxvoidStandalone PRIVATE 
         "${python_wasm_deps_SOURCE_DIR}/lib/libmpdec.a"
         "${python_wasm_deps_SOURCE_DIR}/lib/libexpat.a"
@@ -326,7 +352,7 @@ if (EMSCRIPTEN)
         "SHELL:--preload-file ${python_wasm_deps_SOURCE_DIR}/lib/python3.11@/lib/python3.11"
         
         # Inject our Game Assets (data.pak) into the VFS right next to the executable
-        "SHELL:--preload-file ${CMAKE_BINARY_DIR}/data.pak@/data.pak"
+        "SHELL:--preload-file ${FOXVOID_WEB_PAK}@/data.pak"
     )
 endif()
 

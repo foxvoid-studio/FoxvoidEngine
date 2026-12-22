@@ -38,8 +38,21 @@ jobs:
       - name: Configure
         run: cmake -B build -DPython3_EXECUTABLE=/usr/bin/python3
 
-      - name: Build (FoxvoidEngine and FoxvoidStandalone)
+      - name: Build (FoxvoidEngine, FoxvoidStandalone and FoxvoidPacker)
         run: cmake --build build -j "$(nproc)"
+
+      # Packed before any run: running the project generates files (Python stubs) without .meta
+      - name: Pack the smoke project
+        run: ./build/FoxvoidPacker tests/smoke "$RUNNER_TEMP/pak/data.pak"
+
+      # actions/upload-artifact v7.0.2
+      - name: Upload data.pak for the Web build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: smoke-data-pak
+          path: ${{ runner.temp }}/pak/data.pak
+          if-no-files-found: error
+          retention-days: 1
 
       - name: Smoke test
         working-directory: tests/smoke
@@ -58,4 +71,65 @@ jobs:
             echo "::error::The run succeeded although the Python script raised an exception."
             exit 1
           fi
+
+      # Same run as an exported game: no project argument, so the Standalone mounts
+      # the data.pak of the current folder (VFS, VFSFinder) and nothing comes from disk
+      - name: Smoke test from data.pak
+        working-directory: ${{ runner.temp }}/pak
+        timeout-minutes: 5
+        run: |
+          xvfb-run -a "$GITHUB_WORKSPACE/build/FoxvoidStandalone" --frames 120 2>&1 | tee "$RUNNER_TEMP/smoke-pak.log"
+          grep -q "\[AssetRegistry\] VFS Mounted" "$RUNNER_TEMP/smoke-pak.log"
+          grep -q "\[SmokeTest\] OK" "$RUNNER_TEMP/smoke-pak.log"
+
+  web:
+    name: Web build
+    needs: linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+
+    env:
+      # Same SDK as docs/building.md. The clone is pinned to the commit of the 5.0.7 tag.
+      EMSDK_VERSION: "5.0.7"
+      EMSDK_COMMIT: 41190c21c662e9cc1962aea94e71cbae9fd2fc87
+
+    steps:
+      # actions/checkout v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      # Same layout as a developer machine (vendor/emsdk)
+      - name: Install Emscripten SDK
+        run: |
+          git clone https://github.com/emscripten-core/emsdk.git vendor/emsdk
+          git -C vendor/emsdk checkout --detach "$EMSDK_COMMIT"
+          vendor/emsdk/emsdk install "$EMSDK_VERSION"
+          vendor/emsdk/emsdk activate "$EMSDK_VERSION"
+
+      # actions/download-artifact v8.0.2
+      - name: Download data.pak
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: smoke-data-pak
+          path: build-web
+
+      - name: Configure
+        run: |
+          test -f build-web/data.pak
+          source vendor/emsdk/emsdk_env.sh
+          # Same options as the editor exporter (src/editor/build/WebBuilder.cpp)
+          emcmake cmake -B build-web -DCMAKE_BUILD_TYPE=Release -DPLATFORM=Web -DPYBIND11_FINDPYTHON=OFF
+
+      - name: Build (FoxvoidStandalone)
+        run: |
+          source vendor/emsdk/emsdk_env.sh
+          cmake --build build-web --target FoxvoidStandalone -j "$(nproc)"
+
+      - name: Check the Web output
+        run: |
+          for file in FoxvoidStandalone.html FoxvoidStandalone.js FoxvoidStandalone.wasm FoxvoidStandalone.data; do
+            if [ ! -s "build-web/$file" ]; then
+              echo "::error::Missing Web output: $file"
+              exit 1
+            fi
+          done
           

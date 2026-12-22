@@ -61,34 +61,46 @@ void ScriptComponent::LoadScript(UUID scriptUUID, const std::string& className) 
     m_scriptFilePath = path.string();
 
     if (m_className.empty()) {
-            m_className = m_scriptName;
+        m_className = m_scriptName;
+
+        // Read the script source: from data.pak in an exported game, from disk otherwise
+        std::string source;
+        if (AssetRegistry::IsPacked()) {
+            std::vector<unsigned char> data = AssetRegistry::GetFileData(m_scriptFilePath);
+            source.assign(data.begin(), data.end());
+        } else {
             std::ifstream file(m_scriptFilePath);
             if (file.is_open()) {
-                std::string line;
-                while (std::getline(file, line)) {
-                    // Find the first character that is not a space or a tab
-                    size_t firstNonSpace = line.find_first_not_of(" \t");
-                    
-                    // Skip empty lines or lines starting with a Python comment
-                    if (firstNonSpace == std::string::npos || line[firstNonSpace] == '#') {
-                        continue;
-                    }
-
-                    // Check if the line strictly begins with the keyword "class "
-                    if (line.compare(firstNonSpace, 6, "class ") == 0) {
-                        size_t start = firstNonSpace + 6;
-                        
-                        // Extract the class name up to the parenthesis, colon, or line end
-                        size_t end = line.find_first_of("(: \r\n", start);
-                        if (end != std::string::npos) {
-                            m_className = line.substr(start, end - start);
-                            break; 
-                        }
-                    }
-                }
-                file.close();
+                std::stringstream buffer;
+                buffer << file.rdbuf();
+                source = buffer.str();
             }
         }
+
+        std::istringstream stream(source);
+        std::string line;
+        while (std::getline(stream, line)) {
+            // Find the first character that is not a space or a tab
+            size_t firstNonSpace = line.find_first_not_of(" \t");
+
+            // Skip empty lines or lines starting with a Python comment
+            if (firstNonSpace == std::string::npos || line[firstNonSpace] == '#') {
+                continue;
+            }
+
+            // Check if the line strictly begins with the keyword "class "
+            if (line.compare(firstNonSpace, 6, "class ") == 0) {
+                size_t start = firstNonSpace + 6;
+
+                // Extract the class name up to the parenthesis, colon, or line end
+                size_t end = line.find_first_of("(: \r\n", start);
+                if (end != std::string::npos) {
+                    m_className = line.substr(start, end - start);
+                    break;
+                }
+            }
+        }
+    }
 
     try {
         py::module_ mod = py::module_::import(m_scriptName.c_str());

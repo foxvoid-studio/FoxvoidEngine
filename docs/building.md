@@ -29,6 +29,8 @@ installs. To force the system Python:
 ## Smoke test
 
 `tests/smoke/` is a minimal project used by the CI (`.github/workflows/ci.yml`).
+The CI runs it twice: from the project folder, then packed into a `data.pak`
+like an exported game. It also builds the Web target with that `data.pak`.
 The Standalone loads it, runs its Python script, executes a fixed number of
 frames and quits. Run it from the project folder, because asset paths are
 relative to the working directory:
@@ -44,3 +46,28 @@ On a machine without a display, prefix the command with `xvfb-run -a`.
 error raised by a script (load, `start`, `update`, callbacks) makes the exit
 code non-zero. Setting `FOXVOID_SMOKE_FAIL=1` makes the smoke script fail on
 purpose: the CI uses it to check that a failing script turns the run red.
+
+
+## Packing a project
+
+`FoxvoidPacker` (built with the desktop targets) writes a `data.pak` without the
+editor. It reads the UUIDs from the `.meta` files and fails if one is missing:
+open the project once in the editor to generate them.
+
+    ./build/FoxvoidPacker tests/smoke /tmp/smoke-pak/data.pak
+
+Run without a project argument, the Standalone loads the `data.pak` of the
+current folder, as an exported game does:
+
+    cd /tmp/smoke-pak
+    ../path/to/build/FoxvoidStandalone --frames 120
+
+## Web build without the editor
+
+The Web link preloads `data.pak` from the build folder, so pack a project
+into it before building:
+
+    source vendor/emsdk/emsdk_env.sh
+    emcmake cmake -B build-web -DCMAKE_BUILD_TYPE=Release -DPLATFORM=Web -DPYBIND11_FINDPYTHON=OFF
+    ./build/FoxvoidPacker tests/smoke build-web/data.pak
+    cmake --build build-web --target FoxvoidStandalone

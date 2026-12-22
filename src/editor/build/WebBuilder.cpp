@@ -24,14 +24,7 @@ bool WebBuilder::Configure(const std::string& buildDir, const std::string& engin
         return false;
     }
 
-    // 2. Locate our compiled Python Wasm
-    std::filesystem::path pythonWasmDir = std::filesystem::path(engineRoot) / "vendor" / "python_wasm";
-    if (!std::filesystem::exists(pythonWasmDir)) {
-        Build::LogError("Python Wasm libraries not found in vendor/python_wasm! Please compile them first.");
-        return false;
-    }
-
-    // 3. Build the CMake command
+    // 2. Build the CMake command
     // Notice we use `emcmake cmake` which wraps the standard cmake command with WebAssembly environment variables
     std::string emcmake = (emsdkPath / "upstream" / "emscripten" / "emcmake").string();
     
