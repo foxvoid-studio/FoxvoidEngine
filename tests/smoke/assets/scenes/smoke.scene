@@ -1,0 +1,28 @@
+{
+    "gameObjects": [
+        {
+            "id": 1,
+            "parentId": 0,
+            "isActive": true,
+            "name": "SmokeObject",
+            "tag": "Untagged",
+            "components": [
+                {
+                    "type": "Transform2d",
+                    "x": 10.0,
+                    "y": 20.0,
+                    "scaleX": 1.0,
+                    "scaleY": 1.0,
+                    "rotation": 0.0,
+                    "zIndex": 0
+                },
+                {
+                    "type": "ScriptComponent",
+                    "scriptUUID": 8215550731234007001,
+                    "className": "Smoke",
+                    "properties": {}
+                }
+            ]
+        }
+    ]
+}

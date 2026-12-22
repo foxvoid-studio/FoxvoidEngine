@@ -24,4 +24,23 @@ CMake uses the first `python3` it finds. With pyenv or a virtualenv in the
 installs. To force the system Python:
 
     cmake -B build -DPython3_EXECUTABLE=/usr/bin/python3.14
-    
+
+
+## Smoke test
+
+`tests/smoke/` is a minimal project used by the CI (`.github/workflows/ci.yml`).
+The Standalone loads it, runs its Python script, executes a fixed number of
+frames and quits. Run it from the project folder, because asset paths are
+relative to the working directory:
+
+    cmake --build build -j
+    cd tests/smoke
+    ../../build/FoxvoidStandalone . --frames 120
+
+The test passes when the exit code is 0 and the output contains `[SmokeTest] OK`.
+On a machine without a display, prefix the command with `xvfb-run -a`.
+
+`--frames N` stops the main loop after N frames. In that mode, any Python
+error raised by a script (load, `start`, `update`, callbacks) makes the exit
+code non-zero. Setting `FOXVOID_SMOKE_FAIL=1` makes the smoke script fail on
+purpose: the CI uses it to check that a failing script turns the run red.

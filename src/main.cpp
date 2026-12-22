@@ -4,7 +4,9 @@
 #include <filesystem>
 #include <fstream>
 #include <sstream>
+#include <string>
 #include "scripting/PythonStubs.hpp"
+#include "scripting/ScriptEngine.hpp"
 #include <raylib.h>
 #include "cloud/CloudManager.hpp"
 
@@ -12,7 +14,6 @@
 #include "input/InputManager.hpp"
 #include "core/GameStateManager.hpp"
 #include "core/assets/AssetRegistry.hpp"
-#include "scripting/ScriptEngine.hpp"
 #endif
 
 int main(int argc, char** argv) {
@@ -45,12 +46,40 @@ int main(int argc, char** argv) {
     ProjectSettings::SetEngineRoot(std::filesystem::current_path());
 #endif
 
+    // Parse the command line:
+    //   <project>   path to a project folder or to its project.json
+    //   --frames N  stop after N frames; any Python error then makes the exit code non-zero
+    std::string projectArg;
+    int maxFrames = 0;
+
+    for (int i = 1; i < argc; ++i) {
+        std::string arg = argv[i];
+
+        if (arg == "--frames") {
+            if (i + 1 < argc) {
+                try {
+                    maxFrames = std::stoi(argv[++i]);
+                } catch (const std::exception&) {
+                    maxFrames = 0;
+                }
+            }
+            if (maxFrames <= 0) {
+                std::cerr << "[Main] --frames expects a positive frame count." << std::endl;
+                return 1;
+            }
+        } else if (projectArg.empty()) {
+            projectArg = arg;
+        } else {
+            std::cerr << "[Main] Ignoring unexpected argument: " << arg << std::endl;
+        }
+    }
+
     std::filesystem::path projectPath;
 
     // Determine the project path
-    if (argc > 1) {
+    if (!projectArg.empty()) {
         // If passed via command line (useful for debugging or shortcuts)
-        projectPath = argv[1];
+        projectPath = projectArg;
         if (std::filesystem::is_directory(projectPath)) {
             projectPath /= "project.json";
         }
@@ -84,7 +113,7 @@ int main(int argc, char** argv) {
             return -1;
 #endif
         }
-    } else if (argc > 1) {
+    } else if (!projectArg.empty()) {
         std::cerr << "Error: Provided project path is invalid: " << projectPath << std::endl;
     }
 
@@ -105,6 +134,8 @@ int main(int argc, char** argv) {
             ProjectSettings::GetWindowHeight(), 
             ProjectSettings::GetProjectName()
         );
+
+        engine.SetMaxFrames(maxFrames);
 
 #ifdef STANDALONE_MODE
         // Initialize the global Asset Registry
@@ -142,6 +173,14 @@ int main(int argc, char** argv) {
             crashLog.close();
         }
         return -1;
+    }
+
+    // In a frame-limited run (CI smoke test), any Python error fails the run.
+    // The check happens after the Engine is destroyed, so shutdown errors count too.
+    if (maxFrames > 0 && ScriptEngine::GetErrorCount() > 0) {
+        std::cerr << "[Main] " << ScriptEngine::GetErrorCount()
+                  << " Python script error(s) during the run." << std::endl;
+        return 1;
     }
 
     return 0;

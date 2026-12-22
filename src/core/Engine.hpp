@@ -51,6 +51,10 @@ class Engine {
         void SetPlaying(bool playing);
         bool IsPlaying() const;
 
+        // Stops the main loop after the given number of frames (0 = no limit).
+        // Used by the CI smoke test through the --frames command line option.
+        void SetMaxFrames(int maxFrames) { m_maxFrames = maxFrames; }
+
         // Allows the editor to query the currently loaded scene file
         const std::string& GetCurrentScenePath() const { return m_currentScenePath; }
 
@@ -65,6 +69,10 @@ class Engine {
 
         // Engine state
         bool m_isRunning;
+
+        // Frame limit (0 = unlimited) and number of frames executed so far
+        int m_maxFrames = 0;
+        int m_frameCount = 0;
 
         // Play / Edit mode state
         // True when  the game is running, False when in Editor mode

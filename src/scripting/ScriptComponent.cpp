@@ -9,6 +9,7 @@
 
 #include "core/assets/AssetRegistry.hpp"
 #include "scene/GameObject.hpp"
+#include "scripting/ScriptEngine.hpp"
 #include "scene/ComponentRegistry.hpp"
 
 #ifndef STANDALONE_MODE
@@ -106,7 +107,7 @@ void ScriptComponent::LoadScript(UUID scriptUUID, const std::string& className) 
         }
 
     } catch (const py::error_already_set& e) {
-        std::cerr << "[ScriptComponent] LoadScript Error (" << m_scriptName << "):\n" << e.what() << std::endl;
+        ScriptEngine::ReportError("[ScriptComponent] LoadScript Error (" + m_scriptName + ")", e);
     }
 }
 
@@ -127,7 +128,7 @@ void ScriptComponent::Start() {
             m_instance.attr("start")();
         }
     } catch (const py::error_already_set& e) {
-        std::cerr << "[ScriptComponent] Start Error:\n" << e.what() << std::endl;
+        ScriptEngine::ReportError("[ScriptComponent] Start Error", e);
     }
 }
 
@@ -154,7 +155,7 @@ void ScriptComponent::Update(float deltaTime) {
             m_instance.attr("update")(deltaTime);
         }
     } catch (const py::error_already_set& e) {
-        std::cerr << "[ScriptComponent] Update Error:\n" << e.what() << std::endl;
+        ScriptEngine::ReportError("[ScriptComponent] Update Error", e);
     }
 }
 
@@ -168,7 +169,7 @@ void ScriptComponent::OnCollision(const Collision2D& collision) {
             m_instance.attr("on_collision")(collision);
         }
     } catch (const py::error_already_set& e) {
-        std::cerr << "[ScriptComponent] OnCollision Error:\n" << e.what() << std::endl;
+        ScriptEngine::ReportError("[ScriptComponent] OnCollision Error", e);
     }
 }
 
@@ -182,7 +183,7 @@ void ScriptComponent::OnAnimationEvent(const std::string& eventName) {
             m_instance.attr("on_animation_event")(eventName);
         }
     } catch (const py::error_already_set& e) {
-        std::cerr << "[ScriptComponent] OnAnimationEvent Error:\n" << e.what() << std::endl;
+        ScriptEngine::ReportError("[ScriptComponent] OnAnimationEvent Error", e);
     }
 }
 
@@ -193,8 +194,7 @@ void ScriptComponent::OnGUIClick(const std::string& buttonName) {
             // Call the Python method: def on_gui_click(self, button_name: str):
             m_instance.attr("on_gui_click")(buttonName);
         } catch (py::error_already_set& e) {
-            std::cerr << "[ScriptComponent] Python error in on_gui_click (" << owner->name << "):\n" 
-                      << e.what() << std::endl;
+            ScriptEngine::ReportError("[ScriptComponent] Python error in on_gui_click (" + owner->name + ")", e);
         }
     }
 }
@@ -872,7 +872,7 @@ void ScriptComponent::Deserialize(const nlohmann::json& j) {
                 m_lastWriteTime = std::filesystem::last_write_time(m_scriptFilePath);
             }
         } catch (const py::error_already_set& e) {
-            std::cerr << "[ScriptComponent] Deserialize Instantiation Error:\n" << e.what() << std::endl;
+            ScriptEngine::ReportError("[ScriptComponent] Deserialize Instantiation Error", e);
             return;
         }
     }

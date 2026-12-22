@@ -1,0 +1,13 @@
+{
+    "project": {
+        "name": "Foxvoid Smoke Test",
+        "version": "1.0.0"
+    },
+    "display": {
+        "width": 640,
+        "height": 360
+    },
+    "build": {
+        "start_scene": "assets/scenes/smoke.scene"
+    }
+}
