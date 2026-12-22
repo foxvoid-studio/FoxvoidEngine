@@ -120,4 +120,4 @@ foxvoid/__init__.pyi   stubs Python (doublon de PythonStubs.hpp)
 
 ### Fichiers à ne pas committer par erreur
 
-`imgui.ini` et `recent_projects.json` sont des états locaux de l'éditeur, qui sont encore suivis par git (voir le ticket 2.1). Il faut les signaler s'ils apparaissent dans un diff de ticket.
+`imgui.ini` et `recent_projects.json` sont des états locaux de l'éditeur. Ils sont ignorés depuis le ticket 0.1. Il faut les signaler s'ils réapparaissent dans un diff, par exemple après un `git add -f`.

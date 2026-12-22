@@ -12,3 +12,8 @@ vendor/python_android/
 vendor/python_wasm/
 vendor/python_win
 vendor/Python-3.11.9
+
+
+# Local editor state
+imgui.ini
+recent_projects.json

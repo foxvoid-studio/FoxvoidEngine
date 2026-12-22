@@ -35,11 +35,13 @@ Toute idée qui ne sert pas cette définition va dans la section « Après la v1
 
 **Objectif :** pouvoir supprimer et refactorer sans casser le moteur à l'aveugle.
 
-### [ ] 0.1 — Sort des modifications non commitées
+### [x] 0.1 — Sort des modifications non commitées
 Au 2026-12-22, `ProjectSettings.*` (profils cloud dev/prod) et `PubManager.cpp` (pont JS pour les pubs) contiennent du travail non commité qui concerne exactement ce qui va être supprimé.
 - Décision de l'utilisateur : archiver ce travail sur une branche (par exemple `archive/foxvoid-platform`) ou l'abandonner.
 - Avant d'archiver sur le dépôt public, vérifier que ce travail ne contient ni token ni clé.
 - **Fini quand :** `main` part d'un arbre propre.
+- **Fait le 2026-12-22.** Le travail est **abandonné** (`git restore`), sans archive. Il ne contenait ni token ni clé. Il ajoutait une migration de l'ancien format `cloud`, qui de toute façon est interdite avant la v1.0.
+- Une partie du 2.1 a été avancée ici : `imgui.ini` et `recent_projects.json` sont sortis du suivi (`git rm --cached`) et ajoutés au `.gitignore`. Sans ça, `imgui.ini` resalissait l'arbre à chaque lancement de l'éditeur.
 
 ### [x] 0.2 — Figer les dépendances
 - Plusieurs dépendances FetchContent suivent des branches mouvantes : imgui `docking`, rlImGui `main`, ImGuizmo `master`, ImGuiColorTextEdit `master` et portable-file-dialogs `main`. Il faut les **figer sur des commits précis**.
@@ -114,7 +116,7 @@ Au 2026-12-22, `ProjectSettings.*` (profils cloud dev/prod) et `PubManager.cpp` 
 **Objectif :** réduire la dette qui posera problème plus tard. Chaque point a été repéré lors d'une première lecture et **doit être confirmé** au début du ticket.
 
 ### [ ] 2.1 — Hygiène du dépôt
-- `imgui.ini` et `recent_projects.json` sont suivis par git alors que ce sont des états locaux. Il faut les sortir du suivi (`git rm --cached`) et compléter le `.gitignore`.
+- ~~Sortir `imgui.ini` et `recent_projects.json` du suivi.~~ Fait au 0.1.
 - Ajouter au `.gitignore` les fichiers d'auth résiduels s'il en reste après le chantier 1.
 - Le `README.md` contient des erreurs : URL de clone factice, `cmake --build.` sans espace, « Custom AABB » alors que la physique fait du SAT avec des polygones, cercles et capsules, et « CMake 3.15 » alors que `CMakeLists.txt` exige la 3.20.
 - Ajouter au `README.md` une phrase visible sur la philosophie de scripting : **le gameplay s'écrit en Python, le C++ est réservé aux systèmes du moteur**, avec un exemple court de composant Python.
