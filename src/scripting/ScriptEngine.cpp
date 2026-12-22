@@ -13,6 +13,7 @@ PYBIND11_EMBEDDED_MODULE(foxvoid, m) {
 }
 
 py::scoped_interpreter* ScriptEngine::s_interpreter = nullptr;
+int ScriptEngine::s_errorCount = 0;
 
 void ScriptEngine::Initialize() {
     // Prevent double initialization
@@ -44,7 +45,7 @@ void ScriptEngine::Initialize() {
 
             std::cout << "[ScriptEngine] Python (pybind11) Initialized." << std::endl;
         } catch (const py::error_already_set& e) {
-            std::cerr << "[ScriptEngine] Failed to initialize Python:\n" << e.what() << std::endl;
+            ReportError("[ScriptEngine] Failed to initialize Python", e);
         }
     }
 }
@@ -79,4 +80,13 @@ void ScriptEngine::LoadModule(const std::string& moduleName) {
         // pybind11 provides excellent error traces directly from Python
         std::cerr << "[ScriptEngine] Python Error while loading module '" << moduleName << "':\n" << e.what() << std::endl;
     }
+}
+
+void ScriptEngine::ReportError(const std::string& message, const std::exception& e) {
+    s_errorCount++;
+    std::cerr << message << ":\n" << e.what() << std::endl;
+}
+
+int ScriptEngine::GetErrorCount() {
+    return s_errorCount;
 }

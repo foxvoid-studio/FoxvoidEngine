@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    # Explicit bash enables "-eo pipefail", so a failing command before "| tee" fails the step
+    shell: bash
+
+jobs:
+  linux:
+    name: Linux build and smoke test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+
+    steps:
+      # actions/checkout v7.0.1, pinned to a full commit SHA like every dependency
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev \
+            libgl1-mesa-dev libasound2-dev python3-dev xvfb
+
+      - name: Configure
+        run: cmake -B build -DPython3_EXECUTABLE=/usr/bin/python3
+
+      - name: Build (FoxvoidEngine and FoxvoidStandalone)
+        run: cmake --build build -j "$(nproc)"
+
+      - name: Smoke test
+        working-directory: tests/smoke
+        timeout-minutes: 5
+        run: |
+          xvfb-run -a ../../build/FoxvoidStandalone . --frames 120 2>&1 | tee "$RUNNER_TEMP/smoke.log"
+          grep -q "\[SmokeTest\] OK" "$RUNNER_TEMP/smoke.log"
+
+      - name: Smoke test fails on a Python error
+        working-directory: tests/smoke
+        timeout-minutes: 5
+        env:
+          FOXVOID_SMOKE_FAIL: "1"
+        run: |
+          if xvfb-run -a ../../build/FoxvoidStandalone . --frames 60; then
+            echo "::error::The run succeeded although the Python script raised an exception."
+            exit 1
+          fi
+          

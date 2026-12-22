@@ -22,7 +22,16 @@ public:
     // Imports a Python module (equivalent to a .py file)
     static void LoadModule(const std::string& moduleName);
 
+    // Logs a script error and counts it.
+    // Frame-limited runs (--frames N) fail when this count is not zero.
+    static void ReportError(const std::string& message, const std::exception& e);
+
+    // Number of script errors reported since startup
+    static int GetErrorCount();
+
 private:
     // Pointer to keep the interpreter alive for the duration of the game
     static py::scoped_interpreter* s_interpreter;
+
+    static int s_errorCount;
 };

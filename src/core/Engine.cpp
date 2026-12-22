@@ -133,6 +133,12 @@ void Engine::MainLoopStep() {
     // Update input states for the NEXT frame,
     // AFTER all scripts and logic have finished evaluating!
     InputManager::Update();
+
+    // Frame-limited run (--frames N): leave the loop cleanly so that the
+    // normal shutdown path (Python, audio, window) is exercised as well
+    if (m_maxFrames > 0 && ++m_frameCount >= m_maxFrames) {
+        m_isRunning = false;
+    }
 }
 
 void Engine::Run() {

@@ -56,12 +56,28 @@ Au 2026-12-22, `ProjectSettings.*` (profils cloud dev/prod) et `PubManager.cpp` 
 - Vérification : configure et build depuis un dossier vide ; les deux cibles compilent et les SHA récupérés sont exactement ceux ci-dessus. Pas de CI à ce stade (elle arrive au 0.3).
 - Décision : pybind11 reste en v2.11.1, qui fonctionne avec Python 3.14 à l'exécution. Le passage en 3.x devient le ticket 2.8.
 
-### [ ] 0.3 — CI de compilation et smoke test
+### [x] 0.3 — CI de compilation et smoke test
 - Aujourd'hui, la seule CI déploie la documentation MkDocs.
 - Ajouter un workflow GitHub Actions qui compile `FoxvoidEngine` et `FoxvoidStandalone` sous Linux.
 - Ajouter un **smoke test obligatoire** : le Standalone charge un projet minimal, exécute un script Python, tourne N frames et quitte avec le code 0. Prévoir un affichage virtuel (Xvfb, par exemple) sur le runner.
 - Ajouter le build Web si son coût est raisonnable. À défaut, il doit être en place avant le chantier 3.
 - **Fini quand :** la CI est verte sur `main` et devient rouge si le script Python de test échoue.
+- **Fait le 2026-12-22.** `.github/workflows/ci.yml` (push et pull request sur `main`, `ubuntu-24.04`, environ 4 minutes sans cache) compile les deux cibles, puis lance le smoke test sous `xvfb-run`.
+  - Les exceptions Python étaient affichées puis ignorées : le Standalone renvoyait toujours 0. Ajout de l'option **`--frames N`**, qui arrête la boucle après N frames et sort par l'arrêt normal du moteur, et de `ScriptEngine::ReportError`, qui compte les erreurs de script. Avec `--frames`, une erreur ou plus donne le code de sortie 1. Sans `--frames`, rien ne change.
+  - `ReportError` est appelé dans les `catch` d'exécution de `ScriptComponent` (chargement, `Deserialize`, `start`, `update`, callbacks) et dans `ScriptEngine::Initialize`. Le hot reload, la restauration de propriétés, `ScriptableObject` et `DataManager` affichent toujours sans compter.
+  - Le projet `tests/smoke/` est lu depuis le disque, sans `.pak`, et doit être lancé depuis son dossier, parce que les chemins `assets/...` sont relatifs au dossier courant. Ses `.meta` sont committés, avec des UUID fixes. La CI vérifie le code de sortie et le marqueur `[SmokeTest] OK`, qui détecte un script qui n'a jamais tourné.
+  - Ajout hors plan : une **vérification négative**. Avec `FOXVOID_SMOKE_FAIL=1`, le script lève une exception et l'étape exige un code de sortie non nul. Le critère « rouge si le script échoue » est ainsi vérifié à chaque run.
+  - Décisions : les actions GitHub sont figées sur un SHA complet (`actions/checkout` v7.0.1), comme FetchContent. Pas de cache pour l'instant. Le build Web devient le ticket 0.4.
+  - Limite : le chemin réellement exporté (`.pak` et `VFSFinder`) n'est pas couvert par le smoke test. Voir le 0.4.
+
+### [ ] 0.4 — Build Web en CI
+Découpé du 0.3. À faire avant le chantier 3.
+- Ajouter un job qui compile `FoxvoidStandalone` avec Emscripten, sur la version d'emsdk de `docs/building.md` (5.0.7), avec ses actions figées sur un SHA.
+- Obstacle : le lien fait un `--preload-file ${CMAKE_BINARY_DIR}/data.pak` (`CMakeLists.txt`), et ce fichier n'est produit que par l'exporteur de l'éditeur. Il faut choisir entre :
+  - un `data.pak` factice, pour compiler seulement ;
+  - un empaqueteur en ligne de commande, qui couvrirait aussi le chemin `.pak` du smoke test desktop.
+- Facultatif : exécuter le build Web dans un navigateur headless.
+- **Fini quand :** la CI compile la cible Web à chaque push et pull request sur `main`, et reste verte.
 
 ---
 
@@ -404,4 +420,4 @@ Idées notées pour ne pas les perdre. **Rien ici ne bloque la v1**, et aucun de
 | 2.8 | 2.7 | | 3.14 | 4.18 et règle transverse |
 | 2.9 | 0.3 | | 3.15 | 4.3 (début) et 4.19 |
 
-Nouveaux tickets : 3.1 à 3.4 (raylib 6), 2.8 (pybind11 3.x, ajouté au 0.2).
+Nouveaux tickets : 3.1 à 3.4 (raylib 6), 2.8 (pybind11 3.x, ajouté au 0.2), 0.4 (build Web en CI, découpé du 0.3).
