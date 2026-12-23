@@ -140,11 +140,15 @@ Découpé du 0.3. À faire avant le chantier 3.
   - Après la suppression du glob, un dossier de build déjà configuré doit être reconfiguré (`cmake -B build`).
   - `ProjectSettings::GetApiUrl`, `GetGameSlug` et `GetGameKey` n'ont plus d'appelant. Ils partent au 1.4.
 
-### [ ] 1.4 — Nettoyer `ProjectSettings` et le format `project.json`
+### [x] 1.4 — Nettoyer `ProjectSettings` et le format `project.json`
 - Retirer la section `cloud`, ainsi que `api_url`, `game_slug`, `game_key` et les fallbacks `https://foxvoid.com`.
 - Aucun code pour les anciens `project.json` : les projets de test qui contiennent une clé `cloud` sont nettoyés à la main.
 - `CreateNewProject` ne doit plus générer de section `cloud`.
 - **Fini quand :** un nouveau projet se crée, se sauvegarde et s'ouvre sans erreur, et `grep -rniw "cloud" src foxvoid` ne renvoie plus rien.
+- **Fait le 2026-12-23.** Les six accesseurs `Get`/`Set` `ApiUrl`, `GameSlug` et `GameKey` sont supprimés, de même que la section `cloud` de `CreateNewProject`. `ProjectHubPanel` et `tests/smoke/project.json` n'avaient pas besoin de changer.
+  - Ajout hors plan : l'exemple `https://foxvoid.com/...` d'un commentaire de `HttpClient.cpp` est remplacé par `example.com`. Il n'en reste plus aucune occurrence dans `src`.
+  - Limite connue : `Save()` réécrit `s_config` tel quel. Un ancien projet qui a une section `cloud` la conserve donc jusqu'à ce qu'on la retire à la main. C'est voulu : pas de migration.
+  - Vérification : création, sauvegarde et réouverture d'un projet dans l'éditeur ; le `project.json` généré n'a pas de clé `cloud`.
 
 ### [ ] 1.5 — Audit final, secrets et documentation
 - Grep global **par mot entier**, sinon `ads` trouve `loads` et `threads` :

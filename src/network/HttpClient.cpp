@@ -66,7 +66,7 @@ void SetupWasmHeaders(emscripten_fetch_attr_t& attr, const std::unordered_map<st
 
 #ifndef __EMSCRIPTEN__
 
-// Helper to split a full URL (e.g. "https://foxvoid.com/engine/...") into Base URL and Path
+// Helper to split a full URL (e.g. "https://example.com/api/...") into Base URL and Path
 void ParseUrl(const std::string& fullUrl, std::string& baseUrl, std::string& path) {
     size_t protocolEnd = fullUrl.find("://");
     size_t pathStart = fullUrl.find("/", protocolEnd != std::string::npos ? protocolEnd + 3 : 0);
