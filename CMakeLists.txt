@@ -10,6 +10,16 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
+# Default build type for single-config generators (Makefiles, Ninja).
+# Must stay before the first FetchContent: raylib overwrites an empty CMAKE_BUILD_TYPE.
+# RelWithDebInfo defines NDEBUG: use -DCMAKE_BUILD_TYPE=Debug to enable the asserts.
+get_property(FOXVOID_IS_MULTI_CONFIG GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
+if (NOT FOXVOID_IS_MULTI_CONFIG AND NOT CMAKE_BUILD_TYPE)
+    message(STATUS "No build type specified: using RelWithDebInfo")
+    set(CMAKE_BUILD_TYPE RelWithDebInfo CACHE STRING "Choose the type of build." FORCE)
+    set_property(CACHE CMAKE_BUILD_TYPE PROPERTY STRINGS Debug Release MinSizeRel RelWithDebInfo)
+endif()
+
 # =========================================================================
 # DEPENDENCY MANAGEMENT (FetchContent)
 # =========================================================================
@@ -261,7 +271,7 @@ if (NOT ANDROID AND NOT EMSCRIPTEN)
 
     # Our LoadEditorFonts callback already merges fa-solid-900.ttf into the editor font:
     # stop rlImGui from merging its own embedded copy of Font Awesome on top of it
-    target_compile_definitions(FoxvoidEngine PRIVATE NDEBUG NO_FONT_AWESOME)
+    target_compile_definitions(FoxvoidEngine PRIVATE NO_FONT_AWESOME)
 endif()
 
 
@@ -310,6 +320,18 @@ target_include_directories(FoxvoidStandalone PRIVATE src)
 
 if (CMAKE_CROSSCOMPILING AND WIN32)
     target_link_options(FoxvoidStandalone PRIVATE -static -static-libgcc -static-libstdc++)
+
+    # The game needs the Python runtime next to its executable. The DLLs come from the
+    # archive pinned above, and a missing file fails the build.
+    add_custom_command(TARGET FoxvoidStandalone POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${python_win_deps_SOURCE_DIR}/tools/python311.dll"
+            "${python_win_deps_SOURCE_DIR}/tools/vcruntime140.dll"
+            "${python_win_deps_SOURCE_DIR}/tools/vcruntime140_1.dll"
+            "$<TARGET_FILE_DIR:FoxvoidStandalone>"
+        COMMENT "Copying the Python runtime DLLs"
+        VERBATIM
+    )
 endif()
 
 # WebAssembly Specific Linker Flags

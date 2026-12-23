@@ -17,6 +17,17 @@ Embedded Python versions for exports:
 - Windows and Web: Python 3.11.9 (downloaded by CMake)
 - Android: Python 3.10 (BeeWare support package 3.10-b2, downloaded by the editor)
 
+## Build types
+
+Without `CMAKE_BUILD_TYPE`, CMake uses `RelWithDebInfo`: optimized, with debug
+symbols, but **without asserts**. To enable the asserts (engine, ImGui,
+pybind11, json), use a separate Debug folder:
+
+    cmake -B build-debug -DCMAKE_BUILD_TYPE=Debug
+    cmake --build build-debug -j
+
+The editor exporters always build in `Release`.
+
 ## Python discovery on desktop
 
 CMake uses the first `python3` it finds. With pyenv or a virtualenv in the

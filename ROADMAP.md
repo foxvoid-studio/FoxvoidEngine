@@ -202,7 +202,7 @@ Découpé du 0.3. À faire avant le chantier 3.
   - **Reste ouvert, sans ticket :** un `Button` avec `isHUD` à true mais sans RectTransform prend toujours sa hitbox depuis Transform2d en espace écran (`Button.cpp`, vers la ligne 41). C'est le même cas que les fallbacks HUD supprimés, mais il faut changer la condition, pas seulement supprimer du code. Le constructeur de `ScriptComponent` mériterait de résoudre le module par l'`AssetRegistry` plutôt que par un chemin supposé.
   - Vérification : build complet à partir d'un clone neuf, avec les sources des dépendances déjà téléchargées parce que le réseau était coupé dans l'environnement de test. L'éditeur, lancé depuis la racine, démarre sans erreur, et `FoxvoidStandalone` affiche `[SmokeTest] OK` dans `tests/smoke`.
 
-### [ ] 2.2 — Mode Debug et archives Python
+### [x] 2.2 — Mode Debug et archives Python
 - `target_compile_definitions(FoxvoidEngine PRIVATE NDEBUG)` force NDEBUG même en Debug, ce qui désactive les `assert`. Il vaut mieux s'appuyer sur `CMAKE_BUILD_TYPE`. Ajouter un type par défaut (RelWithDebInfo, décidé au 0.2) quand `CMAKE_BUILD_TYPE` est vide et que le générateur n'a qu'une configuration.
 - Réactiver les `assert` peut révéler des bugs existants : les corriger ici s'ils sont petits, sinon ouvrir un ticket.
 - Hébergement des archives Python Windows et WASM : **décidé au 0.2**, on les garde sur `github.com/foxvoid-studio` et on vérifie leur intégrité avec `URL_HASH`. Hashes vérifiés le 2026-12-22 (identiques aux copies de `vendor/`, Python 3.11.9) :
@@ -211,6 +211,14 @@ Découpé du 0.3. À faire avant le chantier 3.
 - `WebBuilder.cpp` (vers la ligne 28) refuse l'export si `vendor/python_wasm` n'existe pas, alors que CMake télécharge sa propre copie : retirer ce contrôle, qui bloque une machine propre.
 - `WindowsBuilder.cpp` a deux sources pour Python 3.11.9 : il télécharge le paquet NuGet dans `vendor/python_win` et passe des `-DPython3_*` que `CMakeLists.txt` écrase aussitôt avec l'archive FetchContent. Seules les DLL de `vendor/` servent. Vérifier que l'archive `foxvoid-studio` contient les DLL, les copier depuis là et supprimer le téléchargement NuGet ainsi que les `-D` inutiles. Si ça déborde, découper.
 - **Fini quand :** un `assert(false)` arrête le programme en Debug et n'a aucun effet en Release, et les deux archives sont vérifiées par leur hash.
+- **Fait le 2026-12-23.** Notes :
+  - **Déjà fait au 0.4** (commit `3bd34cb`) : les `URL_HASH` et le retrait du contrôle `vendor/python_wasm` dans `WebBuilder.cpp`. Les deux archives, retéléchargées, ont bien les hashes ci-dessus.
+  - Le type par défaut est défini **avant** le premier FetchContent : quand `CMAKE_BUILD_TYPE` est vide, raylib réécrit une valeur vide dans le cache.
+  - `RelWithDebInfo` définit `NDEBUG` : les `assert` ne sont actifs qu'avec `-DCMAKE_BUILD_TYPE=Debug`. La CI Linux compile donc en Debug, sinon le smoke test aurait perdu les `assert` qu'il avait faute de type de build.
+  - Le code du moteur n'a aucun `assert` : ceux qui se réactivent viennent d'ImGui, de pybind11 (contrôle du GIL) et de json. L'éditeur, lancé 12 à 15 s avec et sans projet, n'en déclenche aucun. Les panneaux n'ont pas été manipulés.
+  - `python_win.zip` contient les trois DLL. Une commande post-build de `CMakeLists.txt` les copie à côté du `.exe`, et une DLL absente fait échouer le build. `WindowsBuilder` ne télécharge plus rien, et `vendor/python_win` n'est plus utilisé.
+  - `/build-*/` est ajouté au `.gitignore`, pour `build-debug` et `build-web`.
+  - Vérification : compilation MinGW complète avec les options de `WindowsBuilder` et DLL présentes. Le `.exe` n'a pas été lancé sous Windows (voir 2.9).
 
 ### [ ] 2.3 — Source unique pour les stubs Python
 À faire avant les tickets qui élargissent l'API (2.5 et tout le chantier 4).
@@ -259,6 +267,13 @@ Ajouté au 0.2. À faire après le 0.3, pour que le smoke test valide la montée
 - Vérifier la cohérence avec les Python embarqués des exports (3.11 pour Windows et Web, 3.10 pour Android), tous supportés par pybind11 3.x.
 - Pour tester sans toucher au dépôt : `-DFETCHCONTENT_SOURCE_DIR_PYBIND11=<clone>` dans un dossier de build à part.
 - **Fini quand :** pybind11 est figé sur un SHA de la série 3.x, les quatre cibles compilent et le smoke test passe.
+
+### [ ] 2.9 — Bibliothèque standard Python dans l'export Windows
+Ajouté au 2.2. Hypothèse issue de la lecture du code, **à confirmer** en premier.
+- L'export Windows ne livre que `python311.dll` et les DLL VCRuntime, pas la bibliothèque standard. `ScriptEngine` crée l'interpréteur sans lui indiquer de chemin (`ScriptEngine.cpp`, vers la ligne 23). Sur un PC sans Python 3.11, l'initialisation risque d'échouer (module `encodings` introuvable).
+- Commencer par lancer un jeu exporté sur un Windows sans Python installé.
+- Piste : livrer la bibliothèque standard depuis `tools/Lib` de `python_win.zip`, et configurer le chemin avant de créer l'interpréteur.
+- **Fini quand :** un jeu exporté démarre et exécute un script Python sur un Windows sans Python.
 
 ---
 
