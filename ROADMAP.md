@@ -36,7 +36,7 @@ Toute idée qui ne sert pas cette définition va dans la section « Après la v1
 **Objectif :** pouvoir supprimer et refactorer sans casser le moteur à l'aveugle.
 
 ### [x] 0.1 — Sort des modifications non commitées
-Au 2026-12-22, `ProjectSettings.*` (profils cloud dev/prod) et `PubManager.cpp` (pont JS pour les pubs) contiennent du travail non commité qui concerne exactement ce qui va être supprimé.
+Au 2026-12-22, `ProjectSettings.*` (profils cloud dev/prod) et `PubManager.cpp` (pont JS pour les pubs) contiennent du travail non commité qui concerne exactement ce qui va être supprimé. (`PubManager` n'existe plus depuis le 1.1 ; `ProjectSettings` est traité au 1.4.)
 - Décision de l'utilisateur : archiver ce travail sur une branche (par exemple `archive/foxvoid-platform`) ou l'abandonner.
 - Avant d'archiver sur le dépôt public, vérifier que ce travail ne contient ni token ni clé.
 - **Fini quand :** `main` part d'un arbre propre.
@@ -106,10 +106,15 @@ Découpé du 0.3. À faire avant le chantier 3.
 
 **Principe d'ordre :** on retire d'abord le code qui *utilise* le cloud (éditeur), puis le code qui le *fournit*, puis sa configuration.
 
-### [ ] 1.1 — Supprimer `PubManager` (publicités récompensées)
+### [x] 1.1 — Supprimer `PubManager` (publicités récompensées)
 - Fichiers concernés : `src/network/PubManager.*`, l'appel `PubManager::Initialize()` dans `src/core/Engine.cpp`, le binding dans `src/scripting/bindings/BindNetwork.cpp`, et les stubs (`PythonStubs.hpp` et `foxvoid/__init__.pyi`).
 - Cette suppression fait aussi disparaître une injection de commande : `system("xdg-open ...")` est appelé avec un `placementId` non échappé.
 - **Fini quand :** les deux cibles compilent et `grep -ri "PubManager\|RewardedAd\|showFoxvoidAd" src foxvoid docs` ne renvoie plus rien.
+- **Fait le 2026-12-23.** Suppression sèche, sans stub de compatibilité : un script qui appelle `foxvoid.PubManager` lève désormais une `AttributeError`. Ce changement d'API est assumé avant la v1.0.
+  - Il n'y avait rien à retirer dans `docs/scripting_api.md` ni dans `web/web_shell.html`. `window.showFoxvoidAd` était fourni par la page de la plateforme, pas par le shell.
+  - Aucun changement CMake : le glob `src/network/*.cpp` utilise `CONFIGURE_DEPENDS`, et `httplib.h` reste, puisque `HttpClient.cpp` s'en sert.
+  - La copie des stubs dans `tests/smoke/assets/scripts/foxvoid/` n'est pas suivie par git : le moteur la régénère depuis `PythonStubs.hpp` au chargement du projet.
+  - `PyAsyncContext` et `EXECUTE_PYTHON_CALLBACK` restent dans `BindNetwork.cpp`, car le code Cloud s'en sert encore. Ils partent au 1.3 s'ils n'ont plus d'utilisateur.
 
 ### [ ] 1.2 — Supprimer l'authentification dans l'éditeur
 - Fichiers concernés : le menu « Cloud » et la popup « Cloud Login » dans `src/editor/MainMenuBar.cpp`, et l'auto-login par refresh du token dans `src/editor/Editor.cpp` (vers les lignes 178 à 220).
