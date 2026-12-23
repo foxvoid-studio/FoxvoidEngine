@@ -1,1 +1,0 @@
-Améliorer la tilemap pour enregistrer ses layers en base 64 plutôt qu'une très longue liste d'integer.
