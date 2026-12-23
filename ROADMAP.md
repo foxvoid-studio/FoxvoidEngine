@@ -150,7 +150,7 @@ Découpé du 0.3. À faire avant le chantier 3.
   - Limite connue : `Save()` réécrit `s_config` tel quel. Un ancien projet qui a une section `cloud` la conserve donc jusqu'à ce qu'on la retire à la main. C'est voulu : pas de migration.
   - Vérification : création, sauvegarde et réouverture d'un projet dans l'éditeur ; le `project.json` généré n'a pas de clé `cloud`.
 
-### [ ] 1.5 — Audit final, secrets et documentation
+### [x] 1.5 — Audit final, secrets et documentation
 - Grep global **par mot entier**, sinon `ads` trouve `loads` et `threads` :
   - `grep -rniw "jwt\|game_key\|game_slug\|ads" src foxvoid docs web`
   - `grep -rni "foxvoid\.com" .` (hors `.git` et dossiers de build)
@@ -159,6 +159,13 @@ Découpé du 0.3. À faire avant le chantier 3.
 - Mettre à jour `README.md`, `docs/index.md`, `docs/scripting_api.md`, `mkdocs.yml` et les stubs. Ajouter `docs/building.md` (créé au 0.2) à la navigation de `mkdocs.yml`.
 - Vérifier `web/web_shell.html` et le template Android pour y chercher des restes éventuels.
 - **Fini quand :** chaque résultat restant des greps est justifié, aucun secret actif n'est exposé et la documentation correspond au code.
+- **Fait le 2026-12-23.** Le chantier 1 était déjà propre dans le code. Le ticket se limite à la navigation MkDocs et à la resynchronisation des stubs.
+  - **Greps.** Le grep par mot entier ne renvoie rien. `foxvoid.com` n'apparaît que dans `CLAUDE.md` et `ROADMAP.md`, qui décrivent le chantier. Tous les résultats de `token` sont dans `src/network/httplib.h`, une bibliothèque tierce (parseurs HTTP, `set_bearer_token_auth`). Un grep plus large (`cloud`, `FoxvoidConfig`, `login`, `api_url`…) sur `src foxvoid docs web android tools tests .github cmake` ne trouve que `<cloud-backup>` dans `data_extraction_rules.xml` : c'est la règle de sauvegarde Android par défaut, sans rapport avec la plateforme.
+  - **Secrets (`git log --all`, toutes les branches, dont `gh-pages` et `experimental-3d`).** `.foxvoid_auth.json` n'a jamais été commité. `game_key` n'apparaît que dans du code ou avec la valeur `""`. La seule valeur de `api_url` est `http://127.0.0.1:8000`. Il n'y a ni JWT (motif `eyJ…`), ni `access_token`/`refresh_token`, ni en-tête `Bearer` avec une valeur. **Rien à révoquer.** L'ancien `recent_projects.json` reste dans l'historique avec des chemins locaux : ce n'est pas un secret, et on le laisse.
+  - **Web et Android.** `web/web_shell.html` ne contient que la configuration Emscripten standard. Le template Android n'a aucune trace de la plateforme. À noter : son `AndroidManifest.xml` ne déclare pas la permission `INTERNET`, donc `HttpClient` ne peut pas fonctionner sur Android (à traiter avec l'export Android).
+  - **Documentation.** `building.md` est ajouté à la navigation de `mkdocs.yml`. `README.md`, `docs/index.md` et `docs/scripting_api.md` (`::: foxvoid`, généré depuis le `.pyi`) ne contenaient rien de la plateforme. Leurs erreurs factuelles restent au 2.1, dont la note a été corrigée.
+  - **Stubs.** Le bloc `__readonly__` est recopié dans `PythonStubs.hpp`, qui est de nouveau identique au `.pyi`. `PersistentComponent` manque toujours dans les deux stubs : reporté au 2.3.
+  - **Point à vérifier après le push :** la branche `gh-pages` locale (déployée le 2026-12-22 à 21:55) contient encore `CloudManager` dans `scripting_api/index.html`. Si le job `docs.yml` qui suit ce push ne régénère pas le site, c'est que le déploiement échoue, et il faut ouvrir un ticket. Hors périmètre : `docs.yml` utilise `actions/checkout@v4` et `setup-python@v5` sans SHA, contrairement à la règle du 0.3. À figer au 2.1.
 
 ---
 
@@ -169,9 +176,10 @@ Découpé du 0.3. À faire avant le chantier 3.
 ### [ ] 2.1 — Hygiène du dépôt
 - ~~Sortir `imgui.ini` et `recent_projects.json` du suivi.~~ Fait au 0.1.
 - Ajouter au `.gitignore` les fichiers d'auth résiduels s'il en reste après le chantier 1.
-- Le `README.md` contient des erreurs : URL de clone factice, `cmake --build.` sans espace, « Custom AABB » alors que la physique fait du SAT avec des polygones, cercles et capsules, et « CMake 3.15 » alors que `CMakeLists.txt` exige la 3.20.
+- Le `README.md` **et `docs/index.md`**, qui en est une copie, contiennent des erreurs : URL de clone factice, `cmake --build.` sans espace (seulement dans `docs/index.md`, vers la ligne 119 : le README est correct), « Custom AABB » alors que la physique fait du SAT avec des polygones, cercles et capsules, et « CMake 3.15 » alors que `CMakeLists.txt` exige la 3.20.
 - Ajouter au `README.md` une phrase visible sur la philosophie de scripting : **le gameplay s'écrit en Python, le C++ est réservé aux systèmes du moteur**, avec un exemple court de composant Python.
 - Supprimer `todo.md` : son contenu est repris dans le 2.7.
+- Figer sur un SHA complet les actions de `.github/workflows/docs.yml` (`actions/checkout@v4`, `actions/setup-python@v5`), comme dans `ci.yml` (constaté au 1.5).
 - Chercher le code de compatibilité **déjà présent** (`legacy`, `deprecated`, `compat`, `fallback`, lecture d'anciens formats) et le supprimer. Attention : un fallback lié à une plateforme n'est pas de la rétrocompatibilité.
 - rlImGui fusionne sa propre police Font Awesome après le callback `LoadEditorFonts` (ajouté lors d'un hotfix, le 2026-12-22). C'est redondant : la retirer avec `target_compile_definitions(FoxvoidEngine PRIVATE NO_FONT_AWESOME)`, en vérifiant qu'aucune icône de l'éditeur ne s'en sert.
 - **Fini quand :** les commandes du `README.md`, copiées telles quelles, compilent et lancent le moteur.
@@ -189,7 +197,8 @@ Découpé du 0.3. À faire avant le chantier 3.
 ### [ ] 2.3 — Source unique pour les stubs Python
 À faire avant les tickets qui élargissent l'API (2.5 et tout le chantier 4).
 - Les stubs existent en double : `src/scripting/PythonStubs.hpp` (une chaîne C++ écrite dans les projets) et `foxvoid/__init__.pyi`. Le risque de divergence est permanent.
-- Elles ont **déjà divergé** (constaté au 1.3) : la doc de `__readonly__` (environ 10 lignes, dans la classe `Component`) n'existe que dans `foxvoid/__init__.pyi`. Faire un `diff` entre les deux sources avant de choisir laquelle sert de référence.
+- Elles avaient **déjà divergé** (constaté au 1.3) : la doc de `__readonly__` n'existait que dans `foxvoid/__init__.pyi`. *(Resynchronisé au 1.5 : le corps de la chaîne de `PythonStubs.hpp` est identique au `.pyi`.)* Refaire un `diff` entre les deux sources avant de choisir laquelle sert de référence.
+- `PersistentComponent` est exposé à Python (`BindCore.cpp`, vers la ligne 201) mais absent des deux stubs (constaté au 1.5). L'ajouter une fois la source unique en place.
 - Piste : garder `foxvoid/__init__.pyi` comme source et générer `PythonStubs.hpp` au build (CMake `file(READ)` puis `configure_file`). Attention à la longueur maximale des littéraux de chaîne avec MSVC.
 - **Fini quand :** modifier le `.pyi` suffit à mettre à jour les stubs écrits dans un nouveau projet.
 

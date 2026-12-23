@@ -21,5 +21,6 @@ plugins:
 
 nav:
   - Introduction: index.md
+  - Building: building.md
   - Python API Reference: scripting_api.md
   
