@@ -1,0 +1,1960 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Class Hierarchy Viewer</title>
+    <style>
+        /* =========================================================================
+           Theme Tokens (Dark by default, toggleable to Light)
+           ========================================================================= */
+        :root {
+            --bg-canvas: #0d1117;
+            --bg-dot: #21262d;
+            --bg-toolbar: rgba(22, 27, 34, 0.9);
+            --bg-card: #161b22;
+            --bg-card-header: #1c222b;
+            --bg-card-desc: #131820;
+            --bg-note: #272112;
+
+            --border-default: #30363d;
+            --border-accent: #58a6ff;
+            --border-abstract: #bc8cff;
+            --border-interface: #3fb950;
+            --border-note: #d29922;
+
+            --text-primary: #e6edf3;
+            --text-secondary: #8b949e;
+            --text-stereotype: #79c0ff;
+            --text-abstract: #d2a8ff;
+            --text-interface: #56d364;
+            --text-note: #f2cc60;
+            --text-keyword: #ff7b72;
+            --text-type: #79c0ff;
+            --text-method: #d2a8ff;
+
+            --edge-inheritance: #8b949e;
+            --edge-highlight: #58a6ff;
+            --edge-note: #d29922;
+            --edge-cycle: #f85149;
+            --warn-bg: rgba(210, 153, 34, 0.16);
+            --warn-border: #d29922;
+            --warn-text: #f2cc60;
+
+            --shadow-card: 0 8px 24px rgba(0, 0, 0, 0.35);
+            --shadow-card-hover: 0 0 0 1px var(--border-accent), 0 10px 28px rgba(0, 0, 0, 0.45);
+            --shadow-card-pinned: 0 0 0 2px var(--border-accent), 0 12px 30px rgba(0, 0, 0, 0.52);
+
+            /* Namespace palette presets (dark) */
+            --ns-blue-accent: #58a6ff;
+            --ns-blue-bg: rgba(56, 139, 253, 0.045);
+            --ns-blue-border: rgba(88, 166, 255, 0.36);
+
+            --ns-teal-accent: #39c5cf;
+            --ns-teal-bg: rgba(57, 197, 207, 0.045);
+            --ns-teal-border: rgba(57, 197, 207, 0.36);
+
+            --ns-violet-accent: #bc8cff;
+            --ns-violet-bg: rgba(163, 113, 247, 0.05);
+            --ns-violet-border: rgba(188, 140, 255, 0.36);
+
+            --ns-amber-accent: #d29922;
+            --ns-amber-bg: rgba(210, 153, 34, 0.045);
+            --ns-amber-border: rgba(210, 153, 34, 0.38);
+
+            --ns-rose-accent: #ff7b72;
+            --ns-rose-bg: rgba(248, 81, 73, 0.045);
+            --ns-rose-border: rgba(255, 123, 114, 0.36);
+
+            --ns-green-accent: #3fb950;
+            --ns-green-bg: rgba(63, 185, 80, 0.045);
+            --ns-green-border: rgba(63, 185, 80, 0.36);
+        }
+
+        [data-theme="light"] {
+            --bg-canvas: #f6f8fa;
+            --bg-dot: #d0d7de;
+            --bg-toolbar: rgba(255, 255, 255, 0.92);
+            --bg-card: #ffffff;
+            --bg-card-header: #f3f6fa;
+            --bg-card-desc: #f8fafc;
+            --bg-note: #fff8c5;
+
+            --border-default: #d0d7de;
+            --border-accent: #0969da;
+            --border-abstract: #8250df;
+            --border-interface: #1a7f37;
+            --border-note: #bf8700;
+
+            --text-primary: #1f2328;
+            --text-secondary: #57606a;
+            --text-stereotype: #0969da;
+            --text-abstract: #8250df;
+            --text-interface: #1a7f37;
+            --text-note: #6a4c00;
+            --text-keyword: #cf222e;
+            --text-type: #0550ae;
+            --text-method: #8250df;
+
+            --edge-inheritance: #57606a;
+            --edge-highlight: #0969da;
+            --edge-note: #bf8700;
+            --edge-cycle: #cf222e;
+            --warn-bg: #fff8c5;
+            --warn-border: #bf8700;
+            --warn-text: #6a4c00;
+
+            --shadow-card: 0 6px 18px rgba(31, 35, 40, 0.08);
+            --shadow-card-hover: 0 0 0 1px var(--border-accent), 0 8px 22px rgba(31, 35, 40, 0.14);
+            --shadow-card-pinned: 0 0 0 2px var(--border-accent), 0 10px 26px rgba(31, 35, 40, 0.18);
+
+            --ns-blue-accent: #0969da;
+            --ns-blue-bg: rgba(9, 105, 218, 0.04);
+            --ns-blue-border: rgba(9, 105, 218, 0.34);
+
+            --ns-teal-accent: #0e7490;
+            --ns-teal-bg: rgba(14, 116, 144, 0.04);
+            --ns-teal-border: rgba(14, 116, 144, 0.34);
+
+            --ns-violet-accent: #8250df;
+            --ns-violet-bg: rgba(130, 80, 223, 0.04);
+            --ns-violet-border: rgba(130, 80, 223, 0.34);
+
+            --ns-amber-accent: #9a6700;
+            --ns-amber-bg: rgba(191, 135, 0, 0.045);
+            --ns-amber-border: rgba(191, 135, 0, 0.36);
+
+            --ns-rose-accent: #cf222e;
+            --ns-rose-bg: rgba(207, 34, 46, 0.04);
+            --ns-rose-border: rgba(207, 34, 46, 0.34);
+
+            --ns-green-accent: #1a7f37;
+            --ns-green-bg: rgba(26, 127, 55, 0.04);
+            --ns-green-border: rgba(26, 127, 55, 0.34);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+            background-color: var(--bg-canvas);
+            background-image: radial-gradient(var(--bg-dot) 1px, transparent 1px);
+            background-size: 22px 22px;
+            color: var(--text-primary);
+            overflow: hidden;
+            height: 100vh;
+            width: 100vw;
+            user-select: none;
+        }
+
+        /* =========================================================================
+           Top Toolbar
+           ========================================================================= */
+        .toolbar {
+            position: fixed;
+            top: 16px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 100;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 14px;
+            background: var(--bg-toolbar);
+            backdrop-filter: blur(10px);
+            border: 1px solid var(--border-default);
+            border-radius: 12px;
+            box-shadow: var(--shadow-card);
+        }
+
+        .toolbar-title {
+            font-size: 13px;
+            font-weight: 600;
+            padding-right: 10px;
+            border-right: 1px solid var(--border-default);
+            white-space: nowrap;
+        }
+
+        .toolbar-btn {
+            background: transparent;
+            color: var(--text-primary);
+            border: 1px solid var(--border-default);
+            border-radius: 7px;
+            padding: 5px 10px;
+            font-size: 12px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: background 0.15s, border-color 0.15s;
+        }
+
+        .toolbar-btn:hover {
+            background: var(--bg-card-header);
+            border-color: var(--border-accent);
+        }
+
+        .zoom-readout {
+            font-family: ui-monospace, SFMono-Regular, "JetBrains Mono", Consolas, monospace;
+            font-size: 12px;
+            color: var(--text-secondary);
+            min-width: 44px;
+            text-align: center;
+        }
+
+        .status-badge {
+            display: none;
+            font-size: 11.5px;
+            font-weight: 600;
+            padding: 4px 9px;
+            border-radius: 999px;
+            background: var(--warn-bg);
+            border: 1px solid var(--warn-border);
+            color: var(--warn-text);
+            white-space: nowrap;
+            cursor: help;
+        }
+
+        .status-badge.visible {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        /* =========================================================================
+           Interactive Pan & Zoom Viewport
+           Dedicated sibling layers guarantee a strict stacking order:
+             1. #namespaces-layer       (tinted backgrounds & dashed borders)
+             2. #connections-layer      (SVG inheritance & note links)
+             3. #namespace-labels-layer (pill labels)
+             4. #nodes-layer            (class cards & shared notes)
+           ========================================================================= */
+        #viewport {
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            cursor: grab;
+            position: relative;
+        }
+
+        #viewport.dragging {
+            cursor: grabbing;
+        }
+
+        #stage {
+            position: absolute;
+            top: 0;
+            left: 0;
+            transform-origin: 0 0;
+            will-change: transform;
+        }
+
+        #namespaces-layer,
+        #connections-layer,
+        #namespace-labels-layer,
+        #nodes-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+        }
+
+        #namespaces-layer { z-index: 1; pointer-events: none; }
+        #connections-layer { z-index: 2; pointer-events: none; overflow: visible; }
+        #namespace-labels-layer { z-index: 3; pointer-events: none; }
+        #nodes-layer { z-index: 4; }
+
+        /* =========================================================================
+           Namespaces & Pills
+           ========================================================================= */
+        .namespace-box {
+            position: absolute;
+            border: 1.5px dashed var(--ns-border);
+            background: var(--ns-bg);
+            border-radius: 14px;
+        }
+
+        .namespace-box[data-nested="true"] {
+            border-radius: 10px;
+        }
+
+        .namespace-pill {
+            position: absolute;
+            background: var(--bg-canvas);
+            border: 1px solid var(--ns-border);
+            color: var(--ns-accent);
+            font-family: ui-monospace, SFMono-Regular, "JetBrains Mono", Consolas, monospace;
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 0.02em;
+            padding: 2px 10px;
+            border-radius: 999px;
+            white-space: nowrap;
+            transform: translateY(-50%);
+        }
+
+        [data-ns-theme="blue"]   { --ns-accent: var(--ns-blue-accent);   --ns-bg: var(--ns-blue-bg);   --ns-border: var(--ns-blue-border); }
+        [data-ns-theme="teal"]   { --ns-accent: var(--ns-teal-accent);   --ns-bg: var(--ns-teal-bg);   --ns-border: var(--ns-teal-border); }
+        [data-ns-theme="violet"] { --ns-accent: var(--ns-violet-accent); --ns-bg: var(--ns-violet-bg); --ns-border: var(--ns-violet-border); }
+        [data-ns-theme="amber"]  { --ns-accent: var(--ns-amber-accent);  --ns-bg: var(--ns-amber-bg);  --ns-border: var(--ns-amber-border); }
+        [data-ns-theme="rose"]   { --ns-accent: var(--ns-rose-accent);   --ns-bg: var(--ns-rose-bg);   --ns-border: var(--ns-rose-border); }
+        [data-ns-theme="green"]  { --ns-accent: var(--ns-green-accent);  --ns-bg: var(--ns-green-bg);  --ns-border: var(--ns-green-border); }
+
+        /* =========================================================================
+           UML Class Cards
+           ========================================================================= */
+        .class-card {
+            position: absolute;
+            width: 280px;
+            background: var(--bg-card);
+            border: 1px solid var(--border-default);
+            border-top: 3px solid var(--border-accent);
+            border-radius: 10px;
+            box-shadow: var(--shadow-card);
+            overflow: hidden;
+            cursor: pointer;
+            transition: border-color 0.16s ease, opacity 0.2s ease, box-shadow 0.16s ease;
+        }
+
+        .class-card[data-kind="abstract"] {
+            border-top-color: var(--border-abstract);
+        }
+
+        .class-card[data-kind="interface"] {
+            border-top-color: var(--border-interface);
+        }
+
+        .class-card[data-kind="concrete"] {
+            border-top-color: var(--border-default);
+        }
+
+        .class-card:hover {
+            border-color: var(--border-accent);
+            box-shadow: var(--shadow-card-hover);
+        }
+
+        .class-card.pinned {
+            border-color: var(--border-accent);
+            box-shadow: var(--shadow-card-pinned);
+        }
+
+        .class-header {
+            background: var(--bg-card-header);
+            padding: 11px 12px;
+            text-align: center;
+            border-bottom: 1px solid var(--border-default);
+        }
+
+        .class-stereotype {
+            font-family: ui-monospace, SFMono-Regular, "JetBrains Mono", Consolas, monospace;
+            font-size: 10.5px;
+            color: var(--text-stereotype);
+            margin-bottom: 3px;
+            letter-spacing: 0.03em;
+        }
+
+        .class-card[data-kind="abstract"] .class-stereotype {
+            color: var(--text-abstract);
+        }
+
+        .class-card[data-kind="interface"] .class-stereotype {
+            color: var(--text-interface);
+        }
+
+        .class-name {
+            font-family: ui-monospace, SFMono-Regular, "JetBrains Mono", Consolas, monospace;
+            font-size: 11.5px;
+            font-weight: 700;
+            color: var(--text-primary);
+            overflow-wrap: anywhere;
+        }
+
+        .class-card[data-kind="base"] .class-name {
+            font-size: 13.5px;
+        }
+
+        .class-card[data-kind="abstract"] .class-name {
+            font-style: italic;
+            font-size: 12px;
+        }
+
+        .class-description {
+            background: var(--bg-card-desc);
+            padding: 9px 13px;
+            font-size: 11.5px;
+            line-height: 1.45;
+            color: var(--text-secondary);
+        }
+
+        .class-card.has-members .class-description {
+            border-bottom: 1px solid var(--border-default);
+        }
+
+        .class-members {
+            padding: 9px 13px;
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            font-family: ui-monospace, SFMono-Regular, "JetBrains Mono", Consolas, monospace;
+            font-size: 11.5px;
+        }
+
+        .class-members li {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            line-height: 1.4;
+        }
+
+        .tok-vis { color: var(--text-keyword); }
+        .tok-type { color: var(--text-type); }
+        .tok-name { color: var(--text-method); font-weight: 500; }
+
+        /* =========================================================================
+           Shared Note Cards
+           ========================================================================= */
+        .note-card {
+            position: absolute;
+            width: 340px;
+            background: var(--bg-note);
+            border: 1px dashed var(--border-note);
+            border-radius: 10px;
+            padding: 12px 15px;
+            box-shadow: var(--shadow-card);
+            cursor: pointer;
+            transition: opacity 0.2s ease, box-shadow 0.16s ease;
+        }
+
+        .note-card:hover,
+        .note-card.pinned {
+            box-shadow: 0 0 0 1.5px var(--border-note), var(--shadow-card);
+        }
+
+        .note-title {
+            font-size: 10.5px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--text-note);
+            margin-bottom: 5px;
+        }
+
+        .note-body {
+            font-size: 12px;
+            line-height: 1.45;
+            color: var(--text-primary);
+        }
+
+        /* =========================================================================
+           SVG Edges & Lineage Highlighting
+           ========================================================================= */
+        .edge-path {
+            fill: none;
+            stroke: var(--edge-inheritance);
+            stroke-width: 1.8;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            transition: stroke 0.18s ease, stroke-width 0.18s ease, opacity 0.18s ease;
+        }
+
+        .edge-path.note-link {
+            stroke: var(--edge-note);
+            stroke-width: 1.5;
+            stroke-dasharray: 6 5;
+        }
+
+        .edge-path.cycle-link {
+            stroke: var(--edge-cycle);
+            stroke-width: 2;
+            stroke-dasharray: 4 4;
+        }
+
+        .uml-arrow-head {
+            fill: var(--bg-canvas);
+            stroke: var(--edge-inheritance);
+            stroke-width: 1.8;
+            stroke-linejoin: round;
+            transition: stroke 0.18s ease, opacity 0.18s ease;
+        }
+
+        .uml-arrow-head.highlighted {
+            stroke: var(--edge-highlight);
+            opacity: 1;
+        }
+
+        .dimmed {
+            opacity: 0.18;
+        }
+
+        .edge-path.highlighted {
+            stroke: var(--edge-highlight);
+            stroke-width: 2.5;
+            opacity: 1;
+        }
+
+        .edge-path.note-link.highlighted {
+            stroke: var(--edge-note);
+            stroke-width: 2.2;
+            opacity: 1;
+        }
+
+        .edge-path.cycle-link.highlighted {
+            stroke: var(--edge-cycle);
+            stroke-width: 2.6;
+            opacity: 1;
+        }
+
+        .hint-badge {
+            position: fixed;
+            bottom: 16px;
+            right: 18px;
+            z-index: 100;
+            font-size: 11.5px;
+            color: var(--text-secondary);
+            background: var(--bg-toolbar);
+            border: 1px solid var(--border-default);
+            padding: 6px 12px;
+            border-radius: 8px;
+        }
+
+        .error-banner {
+            position: fixed;
+            top: 84px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 100;
+            max-width: 480px;
+            background: var(--bg-note);
+            border: 1px dashed var(--border-note);
+            border-radius: 10px;
+            padding: 14px 18px;
+            color: var(--text-primary);
+            box-shadow: var(--shadow-card);
+        }
+    </style>
+</head>
+
+<body>
+    <!-- Floating control bar -->
+    <div class="toolbar">
+        <span class="toolbar-title" id="toolbar-title">Class Hierarchy</span>
+        <button class="toolbar-btn" id="btn-zoom-out" title="Zoom out">−</button>
+        <span class="zoom-readout" id="zoom-readout">100%</span>
+        <button class="toolbar-btn" id="btn-zoom-in" title="Zoom in">+</button>
+        <button class="toolbar-btn" id="btn-fit" title="Fit diagram to screen">Fit</button>
+        <button class="toolbar-btn" id="btn-theme" title="Switch Dark / Light theme">Light</button>
+        <span class="status-badge" id="status-badge"></span>
+    </div>
+
+    <!-- Pan & Zoom viewport -->
+    <div id="viewport">
+        <div id="stage">
+            <div id="namespaces-layer"></div>
+            <svg id="connections-layer">
+                <g id="edges-layer"></g>
+                <g id="arrowheads-layer"></g>
+            </svg>
+            <div id="namespace-labels-layer"></div>
+            <div id="nodes-layer"></div>
+        </div>
+    </div>
+
+    <div class="hint-badge">Drag to pan · Scroll to zoom · Hover or click a card to trace lineage</div>
+
+    <!-- Load external data definition before running the renderer -->
+    <script src="./diagram-data.js"></script>
+
+    <script>
+        // =========================================================================
+        // 1. Constants & Shared State
+        // =========================================================================
+        const LAYOUT = {
+            STAGE_PAD_X: 72,
+            STAGE_PAD_TOP: 56,
+            STAGE_PAD_BOTTOM: 64,
+            CARD_GAP_X: 30,
+            NS_GAP_X: 34,
+            OUTER_NS_GAP_X: 72,
+            NS_PAD_X: 20,
+            NS_PAD_TOP: 34,
+            NS_PAD_BOTTOM: 20,
+            NS_PILL_CLEARANCE: 12,
+            ARROW_HEIGHT: 12,
+            ARROW_HALF_WIDTH: 7,
+            BUS_LANE_STEP: 14,
+            NOTE_GAP_Y: 44,
+            NOTE_GAP_X: 28
+        };
+
+        const DEFAULT_NS_THEMES = ["blue", "teal", "violet", "amber", "rose", "green"];
+
+        const viewportEl = document.getElementById("viewport");
+        const stageEl = document.getElementById("stage");
+        const namespacesLayerEl = document.getElementById("namespaces-layer");
+        const labelsLayerEl = document.getElementById("namespace-labels-layer");
+        const nodesLayerEl = document.getElementById("nodes-layer");
+        const svgEl = document.getElementById("connections-layer");
+        const edgesLayerEl = document.getElementById("edges-layer");
+        const arrowheadsLayerEl = document.getElementById("arrowheads-layer");
+        const zoomReadoutEl = document.getElementById("zoom-readout");
+        const statusBadgeEl = document.getElementById("status-badge");
+
+        const viewState = {
+            x: 0,
+            y: 0,
+            scale: 1,
+            dragging: false,
+            dragMoved: false,
+            downX: 0,
+            downY: 0,
+            startX: 0,
+            startY: 0
+        };
+
+        let stageWidth = 0;
+        let stageHeight = 0;
+        let pinnedNodeId = null;
+
+        // Indexed graph state rebuilt on render
+        let classMap = new Map();
+        let nodeEls = new Map();
+        let validEdges = [];
+        let cycleEdges = [];
+        let parentsByChild = new Map();
+        let childrenByParent = new Map();
+        let noteRegistry = [];
+
+        // =========================================================================
+        // 2. Helpers
+        // =========================================================================
+        function escapeHtml(text) {
+            return String(text)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;");
+        }
+
+        // Accepts undefined, null, "", "Parent", or ["ParentA", "ParentB"]
+        function normalizeExtends(value) {
+            if (!value) return [];
+            const list = Array.isArray(value) ? value : [value];
+            return [...new Set(list.map((v) => String(v).trim()).filter(Boolean))];
+        }
+
+        function splitNamespacePath(value) {
+            if (!value) return [];
+            return String(value)
+                .split("/")
+                .map((seg) => seg.trim())
+                .filter(Boolean);
+        }
+
+        function createSvgElement(tag, attrs = {}) {
+            const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+            for (const [key, value] of Object.entries(attrs)) {
+                el.setAttribute(key, value);
+            }
+            return el;
+        }
+
+        function roundOrthogonalPolyline(points, radius = 8) {
+            // Remove consecutive duplicate points and collinear intermediate points
+            const cleaned = [];
+            for (const pt of points) {
+                const prev = cleaned[cleaned.length - 1];
+                if (!prev || Math.hypot(pt.x - prev.x, pt.y - prev.y) > 0.5) {
+                    cleaned.push(pt);
+                }
+            }
+
+            const simplified = [];
+            for (let i = 0; i < cleaned.length; i++) {
+                const p = cleaned[i];
+                const prev = simplified[simplified.length - 1];
+                const next = cleaned[i + 1];
+                if (prev && next) {
+                    const sameX = Math.abs(prev.x - p.x) < 0.5 && Math.abs(p.x - next.x) < 0.5;
+                    const sameY = Math.abs(prev.y - p.y) < 0.5 && Math.abs(p.y - next.y) < 0.5;
+                    if (sameX || sameY) continue;
+                }
+                simplified.push(p);
+            }
+
+            if (simplified.length === 0) return "";
+            if (simplified.length === 1) return `M ${simplified[0].x} ${simplified[0].y}`;
+
+            const commands = [`M ${simplified[0].x} ${simplified[0].y}`];
+            for (let i = 1; i < simplified.length - 1; i++) {
+                const prev = simplified[i - 1];
+                const curr = simplified[i];
+                const next = simplified[i + 1];
+
+                const d1 = Math.hypot(curr.x - prev.x, curr.y - prev.y);
+                const d2 = Math.hypot(next.x - curr.x, next.y - curr.y);
+                const r = Math.min(radius, d1 / 2, d2 / 2);
+
+                const inX = curr.x - ((curr.x - prev.x) / d1) * r;
+                const inY = curr.y - ((curr.y - prev.y) / d1) * r;
+                const outX = curr.x + ((next.x - curr.x) / d2) * r;
+                const outY = curr.y + ((next.y - curr.y) / d2) * r;
+
+                commands.push(`L ${inX} ${inY}`);
+                commands.push(`Q ${curr.x} ${curr.y} ${outX} ${outY}`);
+            }
+
+            const last = simplified[simplified.length - 1];
+            commands.push(`L ${last.x} ${last.y}`);
+            return commands.join(" ");
+        }
+
+        // =========================================================================
+        // 3. DOM Creation for Cards & Notes
+        // =========================================================================
+        function createClassCard(cls) {
+            const hasMembers = Array.isArray(cls.members) && cls.members.length > 0;
+            const card = document.createElement("div");
+            card.className = hasMembers ? "class-card has-members" : "class-card";
+            card.dataset.nodeId = cls.id;
+            card.dataset.kind = cls.kind || "concrete";
+
+            const stereotypeHtml = cls.stereotype
+                ? `<div class="class-stereotype">&laquo;${escapeHtml(cls.stereotype)}&raquo;</div>`
+                : "";
+
+            const descriptionHtml = cls.description
+                ? `<div class="class-description">${escapeHtml(cls.description)}</div>`
+                : "";
+
+            const membersHtml = hasMembers
+                ? `<ul class="class-members">${cls.members
+                    .map(
+                        (m) => `
+                            <li>
+                                ${m.vis ? `<span class="tok-vis">${escapeHtml(m.vis)}</span>` : ""}
+                                ${m.returnType ? `<span class="tok-type">${escapeHtml(m.returnType)}</span>` : ""}
+                                <span class="tok-name">${escapeHtml(m.name)}</span>
+                            </li>`
+                    )
+                    .join("")}</ul>`
+                : "";
+
+            card.innerHTML = `
+                <div class="class-header">
+                    ${stereotypeHtml}
+                    <div class="class-name">${escapeHtml(cls.id)}</div>
+                </div>
+                ${descriptionHtml}
+                ${membersHtml}
+            `;
+
+            attachNodeInteractions(card, cls.id);
+            return card;
+        }
+
+        function createNoteCard(note) {
+            const card = document.createElement("div");
+            card.className = "note-card";
+            card.dataset.nodeId = note.id;
+
+            card.innerHTML = `
+                <div class="note-title">${escapeHtml(note.title)}</div>
+                <div class="note-body">${escapeHtml(note.body)}</div>
+            `;
+
+            attachNodeInteractions(card, note.id);
+            return card;
+        }
+
+        // =========================================================================
+        // 4. Graph Analysis: Longest-Path Ranking & Cycle/Typo Detection
+        // =========================================================================
+        function analyzeGraph(classes) {
+            classMap = new Map();
+            validEdges = [];
+            cycleEdges = [];
+            parentsByChild = new Map();
+            childrenByParent = new Map();
+
+            const missingRefs = [];
+            const duplicateIds = [];
+
+            for (const cls of classes) {
+                if (classMap.has(cls.id)) {
+                    duplicateIds.push(cls.id);
+                    continue;
+                }
+                classMap.set(cls.id, cls);
+                parentsByChild.set(cls.id, []);
+                childrenByParent.set(cls.id, []);
+            }
+
+            // Compute topological rank: 0 for roots, 1 + max(parentRank) for subclasses
+            const state = new Map(); // 0/undefined = unvisited, 1 = visiting, 2 = done
+            const rankMap = new Map();
+
+            function computeRank(id) {
+                if (state.get(id) === 2) return rankMap.get(id);
+                state.set(id, 1);
+
+                const cls = classMap.get(id);
+                const parentIds = normalizeExtends(cls.extends);
+                let maxParentRank = -1;
+
+                for (const parentId of parentIds) {
+                    if (parentId === id) {
+                        cycleEdges.push({ child: id, parent: parentId });
+                        continue;
+                    }
+                    if (!classMap.has(parentId)) {
+                        missingRefs.push(`${id} -> ${parentId}`);
+                        continue;
+                    }
+                    if (state.get(parentId) === 1) {
+                        // Back-edge detected: record separately to avoid infinite recursion
+                        cycleEdges.push({ child: id, parent: parentId });
+                        continue;
+                    }
+
+                    const parentRank = computeRank(parentId);
+                    maxParentRank = Math.max(maxParentRank, parentRank);
+                    validEdges.push({ child: id, parent: parentId });
+                    parentsByChild.get(id).push(parentId);
+                    childrenByParent.get(parentId).push(id);
+                }
+
+                const rank = Math.max(maxParentRank + 1, cls.row || 0);
+                rankMap.set(id, rank);
+                state.set(id, 2);
+                return rank;
+            }
+
+            for (const id of classMap.keys()) {
+                computeRank(id);
+            }
+
+            // Surface data warnings cleanly in the toolbar badge
+            const issues = [];
+            if (duplicateIds.length) issues.push(`Duplicate IDs: ${duplicateIds.join(", ")}`);
+            if (missingRefs.length) issues.push(`Missing parents: ${missingRefs.join(", ")}`);
+            if (cycleEdges.length) {
+                issues.push(`Cycles: ${cycleEdges.map((e) => `${e.child} -> ${e.parent}`).join(", ")}`);
+            }
+
+            if (issues.length > 0) {
+                statusBadgeEl.textContent = `⚠ ${issues.length} warning${issues.length > 1 ? "s" : ""}`;
+                statusBadgeEl.title = issues.join("\n");
+                statusBadgeEl.classList.add("visible");
+                console.warn("Diagram validation warnings:\n" + issues.join("\n"));
+            } else {
+                statusBadgeEl.classList.remove("visible");
+            }
+
+            return rankMap;
+        }
+
+        // =========================================================================
+        // 5. Layered Layout Engine with Nested Namespace Bounding Boxes
+        // =========================================================================
+        function buildNamespaceTree(rankMap) {
+            const topLevelNamespaces = [];
+            const topLevelMap = new Map();
+            const allNamespaces = [];
+            const nsByPath = new Map();
+            const unnamespacedByRank = new Map();
+            const nsConfig = DIAGRAM_DATA.namespaces || {};
+
+            function resolveTheme(path, fallbackIndex) {
+                const segments = splitNamespacePath(path);
+                for (let len = segments.length; len > 0; len--) {
+                    const candidate = segments.slice(0, len).join("/");
+                    if (nsConfig[candidate]?.theme) return nsConfig[candidate].theme;
+                }
+                return DEFAULT_NS_THEMES[fallbackIndex % DEFAULT_NS_THEMES.length];
+            }
+
+            for (const [id, cls] of classMap) {
+                const rank = rankMap.get(id);
+                const segments = splitNamespacePath(cls.namespace);
+
+                if (segments.length === 0) {
+                    if (!unnamespacedByRank.has(rank)) unnamespacedByRank.set(rank, []);
+                    unnamespacedByRank.get(rank).push(id);
+                    continue;
+                }
+
+                let currentParent = null;
+                let currentPath = "";
+                let currentNode = null;
+
+                segments.forEach((seg, depth) => {
+                    currentPath = currentPath ? `${currentPath}/${seg}` : seg;
+                    let node = nsByPath.get(currentPath);
+
+                    if (!node) {
+                        const rootIndex =
+                            depth === 0 ? topLevelNamespaces.length : topLevelNamespaces.indexOf(getTopAncestor(currentParent));
+
+                        node = {
+                            path: currentPath,
+                            name: seg,
+                            depth,
+                            parent: currentParent,
+                            children: [],
+                            childMap: new Map(),
+                            classesByRank: new Map(),
+                            allClassIds: [],
+                            minRank: Infinity,
+                            maxRank: -1,
+                            topStack: 0,
+                            bottomStack: 0,
+                            width: 0,
+                            innerWidth: 0,
+                            left: 0,
+                            right: 0,
+                            top: 0,
+                            bottom: 0,
+                            theme: resolveTheme(currentPath, rootIndex)
+                        };
+
+                        nsByPath.set(currentPath, node);
+                        allNamespaces.push(node);
+
+                        if (depth === 0) {
+                            topLevelNamespaces.push(node);
+                            topLevelMap.set(seg, node);
+                        } else {
+                            currentParent.children.push(node);
+                            currentParent.childMap.set(seg, node);
+                        }
+                    }
+
+                    currentParent = node;
+                    currentNode = node;
+                });
+
+                if (!currentNode.classesByRank.has(rank)) currentNode.classesByRank.set(rank, []);
+                currentNode.classesByRank.get(rank).push(id);
+
+                // Propagate rank range & membership up to ancestor namespaces
+                let ancestor = currentNode;
+                while (ancestor) {
+                    ancestor.allClassIds.push(id);
+                    ancestor.minRank = Math.min(ancestor.minRank, rank);
+                    ancestor.maxRank = Math.max(ancestor.maxRank, rank);
+                    ancestor = ancestor.parent;
+                }
+            }
+
+            function getTopAncestor(ns) {
+                let curr = ns;
+                while (curr && curr.parent) curr = curr.parent;
+                return curr;
+            }
+
+            function computeStacks(ns) {
+                let maxChildTopAtMin = 0;
+                let maxChildBottomAtMax = 0;
+
+                for (const child of ns.children) {
+                    computeStacks(child);
+                    if (child.minRank === ns.minRank) {
+                        maxChildTopAtMin = Math.max(maxChildTopAtMin, child.topStack);
+                    }
+                    if (child.maxRank === ns.maxRank) {
+                        maxChildBottomAtMax = Math.max(maxChildBottomAtMax, child.bottomStack);
+                    }
+                }
+
+                ns.topStack = LAYOUT.NS_PAD_TOP + maxChildTopAtMin;
+                ns.bottomStack = LAYOUT.NS_PAD_BOTTOM + maxChildBottomAtMax;
+            }
+
+            topLevelNamespaces.forEach(computeStacks);
+
+            return { topLevelNamespaces, allNamespaces, unnamespacedByRank };
+        }
+
+        function computeAndApplyLayout() {
+            namespacesLayerEl.innerHTML = "";
+            labelsLayerEl.innerHTML = "";
+            nodesLayerEl.innerHTML = "";
+            nodeEls = new Map();
+            noteRegistry = Array.isArray(DIAGRAM_DATA.notes) ? DIAGRAM_DATA.notes : [];
+
+            const rankMap = analyzeGraph(DIAGRAM_DATA.classes || []);
+            const maxRank = rankMap.size ? Math.max(...rankMap.values()) : 0;
+            const numRanks = maxRank + 1;
+
+            // 1. Mount class cards first to measure their real rendered dimensions
+            const nodeSize = new Map();
+            const classesByRank = Array.from({ length: numRanks }, () => []);
+
+            for (const [id, cls] of classMap) {
+                const el = createClassCard(cls);
+                nodesLayerEl.appendChild(el);
+                nodeEls.set(id, el);
+                nodeSize.set(id, { w: el.offsetWidth, h: el.offsetHeight });
+                classesByRank[rankMap.get(id)].push(id);
+            }
+
+            // Mount note cards to measure their real dimensions
+            const noteSize = new Map();
+            for (const note of noteRegistry) {
+                const el = createNoteCard(note);
+                nodesLayerEl.appendChild(el);
+                nodeEls.set(note.id, el);
+                noteSize.set(note.id, { w: el.offsetWidth, h: el.offsetHeight });
+            }
+
+            // 2. Build nested namespace tree and compute vertical rank bands
+            const { topLevelNamespaces, allNamespaces, unnamespacedByRank } = buildNamespaceTree(rankMap);
+
+            const rankHeight = new Array(numRanks).fill(0);
+            for (let r = 0; r < numRanks; r++) {
+                for (const id of classesByRank[r]) {
+                    rankHeight[r] = Math.max(rankHeight[r], nodeSize.get(id).h);
+                }
+            }
+
+            const rankOpenPad = new Array(numRanks).fill(0);
+            const rankClosePad = new Array(numRanks).fill(0);
+            for (const ns of allNamespaces) {
+                rankOpenPad[ns.minRank] = Math.max(
+                    rankOpenPad[ns.minRank],
+                    ns.topStack + LAYOUT.NS_PILL_CLEARANCE
+                );
+                rankClosePad[ns.maxRank] = Math.max(rankClosePad[ns.maxRank], ns.bottomStack + 4);
+            }
+
+            // Assign each parent that has children a dedicated horizontal bus lane below its rank
+            const busLaneInfo = new Map(); // parentId -> { rank, laneIndex, busY }
+            const rankY = new Array(numRanks).fill(0);
+
+            for (let r = 0; r < numRanks - 1; r++) {
+                const parentsOnRank = classesByRank[r].filter(
+                    (id) => (childrenByParent.get(id) || []).length > 0
+                );
+                const topSafe = Math.max(LAYOUT.ARROW_HEIGHT + 14, rankClosePad[r] + 10);
+                const busBand = Math.max(30, parentsOnRank.length * LAYOUT.BUS_LANE_STEP + 16);
+                const bottomSafe = Math.max(14, rankOpenPad[r + 1]);
+
+                rankY[r + 1] = rankY[r] + rankHeight[r] + topSafe + busBand + bottomSafe;
+
+                parentsOnRank.forEach((parentId, laneIndex) => {
+                    busLaneInfo.set(parentId, {
+                        rank: r,
+                        laneIndex,
+                        laneCount: parentsOnRank.length,
+                        bandStart: rankY[r] + rankHeight[r] + topSafe,
+                        bandEnd: rankY[r + 1] - bottomSafe
+                    });
+                });
+            }
+
+            // 3. Measure widths of all namespaces bottom-up
+            function measureNsWidth(ns) {
+                let childrenTotalW = 0;
+                for (const child of ns.children) {
+                    measureNsWidth(child);
+                    childrenTotalW += child.width;
+                }
+                if (ns.children.length > 1) {
+                    childrenTotalW += (ns.children.length - 1) * LAYOUT.NS_GAP_X;
+                }
+
+                // Check max horizontal space needed on any single rank inside this namespace
+                const ranksInNs = new Set(ns.classesByRank.keys());
+                for (const child of ns.children) {
+                    for (let r = child.minRank; r <= child.maxRank; r++) ranksInNs.add(r);
+                }
+
+                let maxRowW = 0;
+                for (const r of ranksInNs) {
+                    const directIds = ns.classesByRank.get(r) || [];
+                    const activeChildren = ns.children.filter((c) => r >= c.minRank && r <= c.maxRank);
+                    let rowW = 0;
+                    let parts = 0;
+
+                    for (const id of directIds) {
+                        rowW += nodeSize.get(id).w;
+                        parts++;
+                    }
+                    for (const c of activeChildren) {
+                        rowW += c.width;
+                        parts++;
+                    }
+                    if (parts > 1) {
+                        rowW += (parts - 1) * (activeChildren.length > 0 ? LAYOUT.NS_GAP_X : LAYOUT.CARD_GAP_X);
+                    }
+                    maxRowW = Math.max(maxRowW, rowW);
+                }
+
+                // Direct classes get their own column, to the right of every child namespace
+                let directW = 0;
+                for (const ids of ns.classesByRank.values()) {
+                    const rowW = ids.reduce((acc, id) => acc + nodeSize.get(id).w, 0) + (ids.length - 1) * LAYOUT.CARD_GAP_X;
+                    directW = Math.max(directW, rowW);
+                }
+                ns.directColumnW = ns.children.length > 0 && directW > 0 ? directW + LAYOUT.NS_GAP_X : 0;
+
+                ns.innerWidth = Math.max(maxRowW, childrenTotalW + ns.directColumnW);
+                ns.width = ns.innerWidth + 2 * LAYOUT.NS_PAD_X;
+            }
+
+            topLevelNamespaces.forEach(measureNsWidth);
+
+            // 4. Assign horizontal positions inside namespaces
+            const cardX = new Map();
+            const cardY = new Map();
+
+            for (let r = 0; r < numRanks; r++) {
+                for (const id of classesByRank[r]) {
+                    cardY.set(id, rankY[r]);
+                }
+            }
+
+            function placeNsSubtree(ns, startX) {
+                ns.left = startX;
+                ns.right = startX + ns.width;
+
+                const innerLeft = ns.left + LAYOUT.NS_PAD_X;
+                const innerRight = ns.right - LAYOUT.NS_PAD_X;
+
+                // Place nested child namespaces centered inside this namespace
+                if (ns.children.length > 0) {
+                    const childrenSum =
+                        ns.children.reduce((acc, c) => acc + c.width, 0) +
+                        (ns.children.length - 1) * LAYOUT.NS_GAP_X +
+                        ns.directColumnW;
+                    let cursorX = innerLeft + (ns.innerWidth - childrenSum) / 2;
+                    for (const child of ns.children) {
+                        placeNsSubtree(child, cursorX);
+                        cursorX += child.width + LAYOUT.NS_GAP_X;
+                    }
+                }
+
+                // Place direct member classes on each rank inside this namespace
+                for (const [r, ids] of ns.classesByRank) {
+                    const totalDirectW =
+                        ids.reduce((acc, id) => acc + nodeSize.get(id).w, 0) +
+                        (ids.length - 1) * LAYOUT.CARD_GAP_X;
+
+                    let cursorX;
+                    if (ns.children.length === 0) {
+                        cursorX = innerLeft + (innerRight - innerLeft - totalDirectW) / 2;
+                    } else {
+                        const rightmostChild = Math.max(...ns.children.map((c) => c.right));
+                        cursorX = rightmostChild + LAYOUT.NS_GAP_X;
+                    }
+
+                    for (const id of ids) {
+                        cardX.set(id, cursorX);
+                        cursorX += nodeSize.get(id).w + LAYOUT.CARD_GAP_X;
+                    }
+                }
+            }
+
+            let nsCursorX = 0;
+            for (const topNs of topLevelNamespaces) {
+                placeNsSubtree(topNs, nsCursorX);
+                nsCursorX += topNs.width + LAYOUT.OUTER_NS_GAP_X;
+            }
+
+            // 5. Place unnamespaced classes via barycenter centering (bottom-up then top-down)
+            function getCenterX(id) {
+                return cardX.get(id) + nodeSize.get(id).w / 2;
+            }
+
+            function avgCenterX(ids) {
+                const placed = ids.filter((id) => cardX.has(id));
+                if (placed.length === 0) return null;
+                return placed.reduce((acc, id) => acc + getCenterX(id), 0) / placed.length;
+            }
+
+            // Bottom-up pass centers abstract parents cleanly over their children
+            for (let r = numRanks - 1; r >= 0; r--) {
+                const freeIds = unnamespacedByRank.get(r) || [];
+                for (const id of freeIds) {
+                    const targetCenter = avgCenterX(childrenByParent.get(id) || []);
+                    if (targetCenter !== null) {
+                        cardX.set(id, targetCenter - nodeSize.get(id).w / 2);
+                    }
+                }
+            }
+
+            // Top-down pass places leaves / multiple-inheritance hybrids under their parents
+            for (let r = 0; r < numRanks; r++) {
+                const freeIds = unnamespacedByRank.get(r) || [];
+                for (const id of freeIds) {
+                    if (cardX.has(id)) continue;
+                    const targetCenter = avgCenterX(parentsByChild.get(id) || []);
+                    if (targetCenter !== null) {
+                        cardX.set(id, targetCenter - nodeSize.get(id).w / 2);
+                    } else {
+                        cardX.set(id, nsCursorX);
+                        nsCursorX += nodeSize.get(id).w + LAYOUT.CARD_GAP_X;
+                    }
+                }
+            }
+
+            // Shift an entire top-level namespace rigidly when resolving cross-rank collisions
+            function shiftNsRigid(ns, dx) {
+                ns.left += dx;
+                ns.right += dx;
+                for (const [, ids] of ns.classesByRank) {
+                    for (const id of ids) cardX.set(id, cardX.get(id) + dx);
+                }
+                for (const child of ns.children) shiftNsRigid(child, dx);
+            }
+
+            // Resolve horizontal collisions per rank (cards + active top-level namespaces)
+            for (let pass = 0; pass < 8; pass++) {
+                let moved = false;
+
+                for (let r = 0; r < numRanks; r++) {
+                    const items = [];
+
+                    for (const id of unnamespacedByRank.get(r) || []) {
+                        const w = nodeSize.get(id).w;
+                        items.push({
+                            kind: "card",
+                            id,
+                            left: cardX.get(id),
+                            right: cardX.get(id) + w,
+                            gapAfter: LAYOUT.CARD_GAP_X
+                        });
+                    }
+
+                    for (const topNs of topLevelNamespaces) {
+                        if (r >= topNs.minRank && r <= topNs.maxRank) {
+                            items.push({
+                                kind: "ns",
+                                ns: topNs,
+                                left: topNs.left,
+                                right: topNs.right,
+                                gapAfter: LAYOUT.NS_GAP_X + 14
+                            });
+                        }
+                    }
+
+                    items.sort((a, b) => a.left - b.left);
+
+                    for (let i = 1; i < items.length; i++) {
+                        const prev = items[i - 1];
+                        const curr = items[i];
+                        const minLeft = prev.right + prev.gapAfter;
+                        if (curr.left < minLeft - 0.5) {
+                            const dx = minLeft - curr.left;
+                            if (curr.kind === "card") {
+                                cardX.set(curr.id, curr.left + dx);
+                            } else {
+                                shiftNsRigid(curr.ns, dx);
+                            }
+                            curr.left += dx;
+                            curr.right += dx;
+                            moved = true;
+                        }
+                    }
+                }
+
+                if (!moved) break;
+            }
+
+            // Refine unnamespaced parent centering after any collision shifts (only if safe)
+            for (let r = numRanks - 1; r >= 0; r--) {
+                const freeIds = unnamespacedByRank.get(r) || [];
+                const sorted = [...freeIds].sort((a, b) => getCenterX(a) - getCenterX(b));
+                for (let i = 0; i < sorted.length; i++) {
+                    const id = sorted[i];
+                    const targetCenter = avgCenterX(childrenByParent.get(id) || []);
+                    if (targetCenter === null) continue;
+
+                    const w = nodeSize.get(id).w;
+                    let desiredLeft = targetCenter - w / 2;
+                    const minLeft = i > 0 ? cardX.get(sorted[i - 1]) + nodeSize.get(sorted[i - 1]).w + LAYOUT.CARD_GAP_X : -Infinity;
+                    const maxRight = i < sorted.length - 1 ? cardX.get(sorted[i + 1]) - LAYOUT.CARD_GAP_X : Infinity;
+
+                    // Keep within neighbor bounds to avoid re-introducing overlaps
+                    if (desiredLeft >= minLeft && desiredLeft + w <= maxRight) {
+                        cardX.set(id, desiredLeft);
+                    }
+                }
+            }
+
+            // Order parent bus lanes by parent X so horizontal stems read intuitively
+            for (let r = 0; r < numRanks - 1; r++) {
+                const parentsOnRank = classesByRank[r]
+                    .filter((id) => busLaneInfo.has(id))
+                    .sort((a, b) => getCenterX(a) - getCenterX(b));
+
+                parentsOnRank.forEach((parentId, idx) => {
+                    const info = busLaneInfo.get(parentId);
+                    const span = Math.max(0, info.bandEnd - info.bandStart);
+                    info.busY =
+                        parentsOnRank.length === 1
+                            ? info.bandStart + span / 2
+                            : info.bandStart + (span * idx) / (parentsOnRank.length - 1);
+                });
+            }
+
+            // 6. Compute exact namespace bounding boxes from final card positions
+            function updateNsBounds(ns) {
+                let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+
+                for (const [, ids] of ns.classesByRank) {
+                    for (const id of ids) {
+                        const x = cardX.get(id);
+                        const y = cardY.get(id);
+                        const { w, h } = nodeSize.get(id);
+                        minX = Math.min(minX, x);
+                        maxX = Math.max(maxX, x + w);
+                        minY = Math.min(minY, y);
+                        maxY = Math.max(maxY, y + h);
+                    }
+                }
+
+                for (const child of ns.children) {
+                    updateNsBounds(child);
+                    minX = Math.min(minX, child.left);
+                    maxX = Math.max(maxX, child.right);
+                    minY = Math.min(minY, child.top);
+                    maxY = Math.max(maxY, child.bottom);
+                }
+
+                ns.left = minX - LAYOUT.NS_PAD_X;
+                ns.right = maxX + LAYOUT.NS_PAD_X;
+                ns.top = minY - LAYOUT.NS_PAD_TOP;
+                ns.bottom = maxY + LAYOUT.NS_PAD_BOTTOM;
+            }
+
+            topLevelNamespaces.forEach(updateNsBounds);
+
+            // 7. Place shared notes neatly below their targets without hitting cards or namespaces
+            const notePos = new Map();
+            const placedNoteRects = [];
+
+            const globalMaxBottom = Math.max(
+                ...Array.from(classMap.keys()).map((id) => cardY.get(id) + nodeSize.get(id).h),
+                ...topLevelNamespaces.map((ns) => ns.bottom),
+                0
+            );
+
+            function overlapsObstacle(left, top, right, bottom) {
+                for (const [id] of classMap) {
+                    const x = cardX.get(id);
+                    const y = cardY.get(id);
+                    const { w, h } = nodeSize.get(id);
+                    if (left < x + w + 16 && right > x - 16 && top < y + h + 16 && bottom > y - 16) {
+                        return true;
+                    }
+                }
+                for (const ns of allNamespaces) {
+                    if (left < ns.right + 16 && right > ns.left - 16 && top < ns.bottom + 16 && bottom > ns.top - 16) {
+                        return true;
+                    }
+                }
+                for (const nr of placedNoteRects) {
+                    if (left < nr.right + LAYOUT.NOTE_GAP_X && right > nr.left - LAYOUT.NOTE_GAP_X && top < nr.bottom + 16 && bottom > nr.top - 16) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            for (const note of noteRegistry) {
+                const validTargets = (note.targets || []).filter((id) => classMap.has(id));
+                const { w, h } = noteSize.get(note.id);
+
+                let centerX = 0;
+                let preferredTop = globalMaxBottom + LAYOUT.NOTE_GAP_Y;
+
+                if (validTargets.length > 0) {
+                    centerX = validTargets.reduce((acc, id) => acc + getCenterX(id), 0) / validTargets.length;
+                    const maxTargetBottom = Math.max(
+                        ...validTargets.map((id) => cardY.get(id) + nodeSize.get(id).h)
+                    );
+
+                    // Find lowest containing namespace bottom covering these targets so note sits outside it
+                    let clearBottom = maxTargetBottom;
+                    for (const ns of allNamespaces) {
+                        if (validTargets.some((t) => ns.allClassIds.includes(t))) {
+                            clearBottom = Math.max(clearBottom, ns.bottom);
+                        }
+                    }
+
+                    preferredTop = clearBottom + LAYOUT.NOTE_GAP_Y;
+                }
+
+                let left = centerX - w / 2;
+                let top = preferredTop;
+
+                // Drop note into global bottom strip if preferred slot hits lower cards or namespaces
+                if (overlapsObstacle(left, top, left + w, top + h)) {
+                    top = globalMaxBottom + LAYOUT.NOTE_GAP_Y;
+                    while (overlapsObstacle(left, top, left + w, top + h)) {
+                        left += w + LAYOUT.NOTE_GAP_X;
+                    }
+                }
+
+                notePos.set(note.id, { x: left, y: top });
+                placedNoteRects.push({ left, top, right: left + w, bottom: top + h });
+            }
+
+            // 8. Normalize coordinates so stage always starts with clean outer padding
+            let minStageX = Infinity, maxStageX = -Infinity, minStageY = Infinity, maxStageY = -Infinity;
+
+            for (const [id] of classMap) {
+                const x = cardX.get(id);
+                const y = cardY.get(id);
+                const { w, h } = nodeSize.get(id);
+                minStageX = Math.min(minStageX, x);
+                maxStageX = Math.max(maxStageX, x + w);
+                minStageY = Math.min(minStageY, y);
+                maxStageY = Math.max(maxStageY, y + h);
+            }
+
+            for (const ns of allNamespaces) {
+                minStageX = Math.min(minStageX, ns.left);
+                maxStageX = Math.max(maxStageX, ns.right);
+                minStageY = Math.min(minStageY, ns.top - 16);
+                maxStageY = Math.max(maxStageY, ns.bottom);
+            }
+
+            for (const note of noteRegistry) {
+                const pos = notePos.get(note.id);
+                const { w, h } = noteSize.get(note.id);
+                minStageX = Math.min(minStageX, pos.x);
+                maxStageX = Math.max(maxStageX, pos.x + w);
+                minStageY = Math.min(minStageY, pos.y);
+                maxStageY = Math.max(maxStageY, pos.y + h);
+            }
+
+            if (!isFinite(minStageX)) {
+                minStageX = 0; maxStageX = 400; minStageY = 0; maxStageY = 200;
+            }
+
+            const shiftX = LAYOUT.STAGE_PAD_X - minStageX;
+            const shiftY = LAYOUT.STAGE_PAD_TOP - minStageY;
+
+            stageWidth = maxStageX - minStageX + LAYOUT.STAGE_PAD_X * 2;
+            stageHeight = maxStageY - minStageY + LAYOUT.STAGE_PAD_TOP + LAYOUT.STAGE_PAD_BOTTOM;
+
+            stageEl.style.width = `${stageWidth}px`;
+            stageEl.style.height = `${stageHeight}px`;
+            svgEl.setAttribute("width", stageWidth);
+            svgEl.setAttribute("height", stageHeight);
+
+            const cardBoxes = new Map();
+            for (const [id] of classMap) {
+                const x = cardX.get(id) + shiftX;
+                const y = cardY.get(id) + shiftY;
+                const { w, h } = nodeSize.get(id);
+                const el = nodeEls.get(id);
+                el.style.left = `${x}px`;
+                el.style.top = `${y}px`;
+                cardBoxes.set(id, { x, y, w, h, rank: rankMap.get(id) });
+            }
+
+            const noteBoxes = new Map();
+            for (const note of noteRegistry) {
+                const pos = notePos.get(note.id);
+                const { w, h } = noteSize.get(note.id);
+                const x = pos.x + shiftX;
+                const y = pos.y + shiftY;
+                const el = nodeEls.get(note.id);
+                el.style.left = `${x}px`;
+                el.style.top = `${y}px`;
+                noteBoxes.set(note.id, { x, y, w, h });
+            }
+
+            // Render namespace boxes (layer 1) and pill labels (layer 3) separately
+            for (const ns of allNamespaces) {
+                const boxEl = document.createElement("div");
+                boxEl.className = "namespace-box";
+                boxEl.dataset.nsTheme = ns.theme;
+                boxEl.dataset.nested = ns.depth > 0 ? "true" : "false";
+                boxEl.style.left = `${ns.left + shiftX}px`;
+                boxEl.style.top = `${ns.top + shiftY}px`;
+                boxEl.style.width = `${ns.right - ns.left}px`;
+                boxEl.style.height = `${ns.bottom - ns.top}px`;
+                namespacesLayerEl.appendChild(boxEl);
+
+                const pillEl = document.createElement("div");
+                pillEl.className = "namespace-pill";
+                pillEl.dataset.nsTheme = ns.theme;
+                pillEl.textContent = ns.name;
+                pillEl.style.left = `${ns.left + shiftX + 16}px`;
+                pillEl.style.top = `${ns.top + shiftY}px`;
+                labelsLayerEl.appendChild(pillEl);
+            }
+
+            const shiftedBusY = new Map();
+            for (const [parentId, info] of busLaneInfo) {
+                shiftedBusY.set(parentId, info.busY + shiftY);
+            }
+
+            drawConnections(cardBoxes, noteBoxes, shiftedBusY);
+        }
+
+        // =========================================================================
+        // 6. Orthogonal Obstacle-Aware SVG Edge Routing
+        // =========================================================================
+        function isXClear(x, boxes, margin = 12) {
+            return boxes.every((b) => x < b.x - margin || x > b.x + b.w + margin);
+        }
+
+        function findClearCorridorX(sx, ex, boxes, laneOffset) {
+            if (boxes.length === 0 || isXClear(sx, boxes, 10)) return sx;
+
+            const minLeft = Math.min(...boxes.map((b) => b.x));
+            const maxRight = Math.max(...boxes.map((b) => b.x + b.w));
+
+            const candidates = [
+                minLeft - 24 - laneOffset,
+                maxRight + 24 + laneOffset
+            ];
+
+            for (const b of boxes) {
+                candidates.push(b.x - 18 - laneOffset);
+                candidates.push(b.x + b.w + 18 + laneOffset);
+            }
+
+            const clearCandidates = candidates.filter((x) => isXClear(x, boxes, 10));
+            if (clearCandidates.length === 0) return sx;
+
+            clearCandidates.sort(
+                (a, b) =>
+                    Math.abs(a - sx) + 0.3 * Math.abs(a - ex) -
+                    (Math.abs(b - sx) + 0.3 * Math.abs(b - ex))
+            );
+            return clearCandidates[0];
+        }
+
+        function drawHollowArrowHead(parentId, tipX, tipY) {
+            const points = [
+                `${tipX},${tipY}`,
+                `${tipX - LAYOUT.ARROW_HALF_WIDTH},${tipY + LAYOUT.ARROW_HEIGHT}`,
+                `${tipX + LAYOUT.ARROW_HALF_WIDTH},${tipY + LAYOUT.ARROW_HEIGHT}`
+            ].join(" ");
+
+            arrowheadsLayerEl.appendChild(
+                createSvgElement("polygon", {
+                    points,
+                    class: "uml-arrow-head",
+                    "data-parent": parentId
+                })
+            );
+        }
+
+        function drawConnections(cardBoxes, noteBoxes, shiftedBusY) {
+            edgesLayerEl.innerHTML = "";
+            arrowheadsLayerEl.innerHTML = "";
+
+            const allCardList = Array.from(cardBoxes.entries()).map(([id, box]) => ({ id, ...box }));
+
+            // Spread outgoing ports evenly along the top edge for multiple inheritance
+            const portXByEdge = new Map();
+            for (const [childId, parentIds] of parentsByChild) {
+                if (parentIds.length === 0) continue;
+                const childBox = cardBoxes.get(childId);
+                const sortedParents = [...parentIds].sort(
+                    (a, b) =>
+                        cardBoxes.get(a).x + cardBoxes.get(a).w / 2 -
+                        (cardBoxes.get(b).x + cardBoxes.get(b).w / 2)
+                );
+                const span = Math.min(childBox.w * 0.56, Math.max(0, (sortedParents.length - 1) * 34));
+
+                sortedParents.forEach((parentId, i) => {
+                    const sx =
+                        sortedParents.length === 1
+                            ? childBox.x + childBox.w / 2
+                            : childBox.x + childBox.w / 2 - span / 2 + (span * i) / (sortedParents.length - 1);
+                    portXByEdge.set(`${childId}->${parentId}`, { sx, portIndex: i, portCount: sortedParents.length });
+                });
+            }
+
+            // Draw valid inheritance edges & one hollow triangle per parent
+            const parentsWithArrow = new Set();
+            let skipLaneCounter = 0;
+
+            for (const edge of validEdges) {
+                const childBox = cardBoxes.get(edge.child);
+                const parentBox = cardBoxes.get(edge.parent);
+                const port = portXByEdge.get(`${edge.child}->${edge.parent}`);
+                if (!childBox || !parentBox || !port) continue;
+
+                const sx = port.sx;
+                const sy = childBox.y;
+                const ex = parentBox.x + parentBox.w / 2;
+                const tipY = parentBox.y + parentBox.h;
+                const ey = tipY + LAYOUT.ARROW_HEIGHT;
+                const busY = shiftedBusY.get(edge.parent);
+
+                let points;
+                if (childBox.rank === parentBox.rank + 1) {
+                    // Direct adjacent rank: straight vertical stem into parent's shared bus
+                    points = [
+                        { x: sx, y: sy },
+                        { x: sx, y: busY },
+                        { x: ex, y: busY },
+                        { x: ex, y: ey }
+                    ];
+                } else {
+                    // Skip-level edge: detour cleanly through clear gaps around intermediate cards
+                    const intermediateBoxes = allCardList.filter(
+                        (b) => b.rank > parentBox.rank && b.rank < childBox.rank
+                    );
+                    const laneOffset = (skipLaneCounter++ % 4) * 7;
+                    const childExitY = sy - 16 - (port.portIndex % 2) * 8;
+                    const corridorX = findClearCorridorX(sx, ex, intermediateBoxes, laneOffset);
+
+                    points = [
+                        { x: sx, y: sy },
+                        { x: sx, y: childExitY },
+                        { x: corridorX, y: childExitY },
+                        { x: corridorX, y: busY },
+                        { x: ex, y: busY },
+                        { x: ex, y: ey }
+                    ];
+                }
+
+                edgesLayerEl.appendChild(
+                    createSvgElement("path", {
+                        d: roundOrthogonalPolyline(points, 9),
+                        class: "edge-path",
+                        "data-from": edge.child,
+                        "data-to": edge.parent
+                    })
+                );
+
+                parentsWithArrow.add(edge.parent);
+            }
+
+            for (const parentId of parentsWithArrow) {
+                const parentBox = cardBoxes.get(parentId);
+                drawHollowArrowHead(parentId, parentBox.x + parentBox.w / 2, parentBox.y + parentBox.h);
+            }
+
+            // Draw circular back-edges in dashed red so data issues are unmistakable
+            for (const edge of cycleEdges) {
+                const childBox = cardBoxes.get(edge.child);
+                const parentBox = cardBoxes.get(edge.parent);
+                if (!childBox || !parentBox) continue;
+
+                const sx = childBox.x + childBox.w;
+                const sy = childBox.y + childBox.h / 2;
+                const ex = parentBox.x + parentBox.w;
+                const ey = parentBox.y + parentBox.h / 2;
+                const curveX = Math.max(sx, ex) + 56;
+
+                edgesLayerEl.appendChild(
+                    createSvgElement("path", {
+                        d: `M ${sx} ${sy} C ${curveX} ${sy}, ${curveX} ${ey}, ${ex} ${ey}`,
+                        class: "edge-path cycle-link",
+                        "data-from": edge.child,
+                        "data-to": edge.parent
+                    })
+                );
+            }
+
+            // Draw dashed links from shared notes to their target cards
+            let noteLaneCounter = 0;
+            for (const note of noteRegistry) {
+                const noteBox = noteBoxes.get(note.id);
+                if (!noteBox) continue;
+
+                for (const targetId of note.targets || []) {
+                    const targetBox = cardBoxes.get(targetId);
+                    if (!targetBox) continue;
+
+                    const sx = noteBox.x + noteBox.w / 2;
+                    const sy = noteBox.y;
+                    const ex = targetBox.x + targetBox.w / 2;
+                    const ey = targetBox.y + targetBox.h;
+
+                    // Route around cards if another card lies vertically between note and target
+                    const minY = Math.min(sy, ey);
+                    const maxY = Math.max(sy, ey);
+                    const blockers = allCardList.filter(
+                        (b) => b.id !== targetId && b.y < maxY - 12 && b.y + b.h > minY + 12
+                    );
+
+                    let d;
+                    if (blockers.length === 0) {
+                        const cy = (sy + ey) / 2;
+                        d = `M ${sx} ${sy} C ${sx} ${cy}, ${ex} ${cy}, ${ex} ${ey}`;
+                    } else {
+                        const corridorX = findClearCorridorX(ex, sx, blockers, (noteLaneCounter++ % 3) * 8);
+                        const exitY = ey + 20;
+                        const entryY = sy - 20;
+                        d = roundOrthogonalPolyline(
+                            [
+                                { x: sx, y: sy },
+                                { x: sx, y: entryY },
+                                { x: corridorX, y: entryY },
+                                { x: corridorX, y: exitY },
+                                { x: ex, y: exitY },
+                                { x: ex, y: ey }
+                            ],
+                            9
+                        );
+                    }
+
+                    edgesLayerEl.appendChild(
+                        createSvgElement("path", {
+                            d,
+                            class: "edge-path note-link",
+                            "data-from": note.id,
+                            "data-to": targetId
+                        })
+                    );
+                }
+            }
+        }
+
+        // =========================================================================
+        // 7. Interactive Lineage Highlighting (Hover & Click-to-Pin)
+        // =========================================================================
+        function collectRelatedNodes(startId) {
+            const related = new Set([startId]);
+
+            // Walk ancestors recursively via BFS (cycle-safe)
+            let queue = [startId];
+            while (queue.length > 0) {
+                const current = queue.shift();
+                for (const parentId of parentsByChild.get(current) || []) {
+                    if (!related.has(parentId)) {
+                        related.add(parentId);
+                        queue.push(parentId);
+                    }
+                }
+                for (const ce of cycleEdges) {
+                    if (ce.child === current && !related.has(ce.parent)) {
+                        related.add(ce.parent);
+                    }
+                }
+            }
+
+            // Walk descendants recursively via BFS (cycle-safe)
+            queue = [startId];
+            while (queue.length > 0) {
+                const current = queue.shift();
+                for (const childId of childrenByParent.get(current) || []) {
+                    if (!related.has(childId)) {
+                        related.add(childId);
+                        queue.push(childId);
+                    }
+                }
+                for (const ce of cycleEdges) {
+                    if (ce.parent === current && !related.has(ce.child)) {
+                        related.add(ce.child);
+                    }
+                }
+            }
+
+            // Include directly attached notes and their targets
+            for (const note of noteRegistry) {
+                const targets = note.targets || [];
+                if (note.id === startId) {
+                    targets.forEach((t) => related.add(t));
+                } else if (targets.includes(startId)) {
+                    related.add(note.id);
+                }
+            }
+
+            return related;
+        }
+
+        function applyHighlight(focusId) {
+            if (!focusId) {
+                nodesLayerEl.querySelectorAll(".dimmed").forEach((el) => el.classList.remove("dimmed"));
+                svgEl.querySelectorAll(".dimmed, .highlighted").forEach((el) =>
+                    el.classList.remove("dimmed", "highlighted")
+                );
+                return;
+            }
+
+            const related = collectRelatedNodes(focusId);
+            const activeParents = new Set();
+
+            for (const [id, el] of nodeEls) {
+                el.classList.toggle("dimmed", !related.has(id));
+            }
+
+            const edges = Array.from(edgesLayerEl.querySelectorAll(".edge-path"));
+            for (const edge of edges) {
+                const isLinked = related.has(edge.dataset.from) && related.has(edge.dataset.to);
+                edge.classList.toggle("highlighted", isLinked);
+                edge.classList.toggle("dimmed", !isLinked);
+
+                if (isLinked) {
+                    // Paint active edges on top of dimmed overlapping stems
+                    edgesLayerEl.appendChild(edge);
+                    if (!edge.classList.contains("note-link") && !edge.classList.contains("cycle-link")) {
+                        activeParents.add(edge.dataset.to);
+                    }
+                }
+            }
+
+            arrowheadsLayerEl.querySelectorAll(".uml-arrow-head").forEach((arrow) => {
+                const isActive = activeParents.has(arrow.dataset.parent);
+                arrow.classList.toggle("highlighted", isActive);
+                arrow.classList.toggle("dimmed", !isActive);
+            });
+        }
+
+        function attachNodeInteractions(el, nodeId) {
+            el.addEventListener("mouseenter", () => {
+                if (!pinnedNodeId) applyHighlight(nodeId);
+            });
+
+            el.addEventListener("mouseleave", () => {
+                if (!pinnedNodeId) applyHighlight(null);
+            });
+
+            el.addEventListener("click", (e) => {
+                if (viewState.dragMoved) return;
+                e.stopPropagation();
+
+                if (pinnedNodeId === nodeId) {
+                    el.classList.remove("pinned");
+                    pinnedNodeId = null;
+                    applyHighlight(null);
+                } else {
+                    if (pinnedNodeId && nodeEls.has(pinnedNodeId)) {
+                        nodeEls.get(pinnedNodeId).classList.remove("pinned");
+                    }
+                    pinnedNodeId = nodeId;
+                    el.classList.add("pinned");
+                    applyHighlight(nodeId);
+                }
+            });
+        }
+
+        // =========================================================================
+        // 8. Pan, Zoom, Fit-to-Screen & Theme Controls
+        // =========================================================================
+        function applyTransform() {
+            stageEl.style.transform = `translate(${viewState.x}px, ${viewState.y}px) scale(${viewState.scale})`;
+            zoomReadoutEl.textContent = `${Math.round(viewState.scale * 100)}%`;
+        }
+
+        function fitToScreen() {
+            if (stageWidth === 0 || stageHeight === 0) return;
+
+            const vw = viewportEl.clientWidth;
+            const vh = viewportEl.clientHeight;
+            const topReserve = 68;
+            const bottomReserve = 42;
+            const availW = Math.max(100, vw - 32);
+            const availH = Math.max(100, vh - topReserve - bottomReserve);
+
+            const scale = Math.min(1, Math.min(availW / stageWidth, availH / stageHeight));
+            viewState.scale = Math.max(0.05, scale);
+            viewState.x = (vw - stageWidth * viewState.scale) / 2;
+            viewState.y = topReserve + (availH - stageHeight * viewState.scale) / 2;
+            applyTransform();
+        }
+
+        function zoomAtPoint(factor, clientX, clientY) {
+            const newScale = Math.min(2.4, Math.max(0.05, viewState.scale * factor));
+            const ratio = newScale / viewState.scale;
+
+            viewState.x = clientX - (clientX - viewState.x) * ratio;
+            viewState.y = clientY - (clientY - viewState.y) * ratio;
+            viewState.scale = newScale;
+            applyTransform();
+        }
+
+        viewportEl.addEventListener("mousedown", (e) => {
+            if (e.button !== 0) return;
+            viewState.dragging = true;
+            viewState.dragMoved = false;
+            viewState.downX = e.clientX;
+            viewState.downY = e.clientY;
+            viewState.startX = e.clientX - viewState.x;
+            viewState.startY = e.clientY - viewState.y;
+            viewportEl.classList.add("dragging");
+        });
+
+        window.addEventListener("mousemove", (e) => {
+            if (!viewState.dragging) return;
+            if (Math.hypot(e.clientX - viewState.downX, e.clientY - viewState.downY) > 4) {
+                viewState.dragMoved = true;
+            }
+            viewState.x = e.clientX - viewState.startX;
+            viewState.y = e.clientY - viewState.startY;
+            applyTransform();
+        });
+
+        window.addEventListener("mouseup", () => {
+            viewState.dragging = false;
+            viewportEl.classList.remove("dragging");
+        });
+
+        // Clicking empty canvas clears pinned lineage highlight
+        viewportEl.addEventListener("click", () => {
+            if (viewState.dragMoved || !pinnedNodeId) return;
+            if (nodeEls.has(pinnedNodeId)) nodeEls.get(pinnedNodeId).classList.remove("pinned");
+            pinnedNodeId = null;
+            applyHighlight(null);
+        });
+
+        viewportEl.addEventListener(
+            "wheel",
+            (e) => {
+                e.preventDefault();
+                zoomAtPoint(e.deltaY < 0 ? 1.1 : 0.9, e.clientX, e.clientY);
+            },
+            { passive: false }
+        );
+
+        document.getElementById("btn-zoom-in").addEventListener("click", () => {
+            zoomAtPoint(1.15, window.innerWidth / 2, window.innerHeight / 2);
+        });
+
+        document.getElementById("btn-zoom-out").addEventListener("click", () => {
+            zoomAtPoint(0.85, window.innerWidth / 2, window.innerHeight / 2);
+        });
+
+        document.getElementById("btn-fit").addEventListener("click", fitToScreen);
+
+        const themeBtn = document.getElementById("btn-theme");
+        themeBtn.addEventListener("click", () => {
+            const root = document.documentElement;
+            const nextTheme = root.dataset.theme === "dark" ? "light" : "dark";
+            root.dataset.theme = nextTheme;
+            themeBtn.textContent = nextTheme === "dark" ? "Light" : "Dark";
+        });
+
+        // =========================================================================
+        // 9. Bootstrapping
+        // =========================================================================
+        window.addEventListener("DOMContentLoaded", () => {
+            if (typeof DIAGRAM_DATA === "undefined") {
+                const err = document.createElement("div");
+                err.className = "error-banner";
+                err.innerHTML = `<div class="note-title">Missing Data File</div><div class="note-body">Could not load <code>./diagram-data.js</code>. Make sure it sits in the same folder as this page.</div>`;
+                document.body.appendChild(err);
+                return;
+            }
+
+            if (DIAGRAM_DATA.title) {
+                document.title = DIAGRAM_DATA.title;
+                document.getElementById("toolbar-title").textContent = DIAGRAM_DATA.title;
+            }
+
+            // Wait one frame for font/layout metrics before computing bounds & edges
+            requestAnimationFrame(() => {
+                computeAndApplyLayout();
+                fitToScreen();
+            });
+        });
+    </script>
+</body>
+
+</html>

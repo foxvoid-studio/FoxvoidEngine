@@ -19,8 +19,12 @@ plugins:
         python:
           paths: ["."]
 
+markdown_extensions:
+  - attr_list
+
 nav:
   - Introduction: index.md
   - Building: building.md
+  - Architecture: architecture.md
   - Python API Reference: scripting_api.md
   

@@ -29,7 +29,8 @@ Ce fichier définit **comment Claude travaille sur ce dépôt**. Il prime sur to
    - la liste explicite des fichiers ou blocs à supprimer.
    Le code respecte les conventions de la section 4.
 6. **Application.** L'utilisateur applique le code lui-même.
-7. **Relecture.** Claude lit `git status` et `git diff` et vérifie la conformité avec ce qui a été validé, les oublis (stubs Python, enregistrement de composant, CMake…), les erreurs évidentes et les fichiers modifiés par erreur (`imgui.ini`, etc.). S'il trouve un problème, il le signale et fournit la correction. On reboucle sur l'étape 6.
+7. **Relecture.** Claude lit `git status` et `git diff` et vérifie la conformité avec ce qui a été validé, les oublis (stubs Python, enregistrement de composant, CMake, schéma d'architecture…), les erreurs évidentes et les fichiers modifiés par erreur (`imgui.ini`, etc.). S'il trouve un problème, il le signale et fournit la correction. On reboucle sur l'étape 6.
+   Claude lance aussi `python3 tools/check_architecture.py`. Si le ticket ajoute, supprime, déplace ou modifie une classe, il fournit le bloc à changer dans `docs/architecture/diagram-data.js`. Le script ne contrôle pas les membres ni les descriptions : Claude les compare lui-même au diff.
    Si l'utilisateur le demande, Claude peut aussi lancer une compilation (`cmake --build build`) pour vérifier, sans rien modifier.
 8. **Clôture.** Une fois le diff validé :
    - Claude met à jour `ROADMAP.md` : il coche le ticket et ajoute des notes si la réalité a divergé du plan ;
@@ -98,6 +99,9 @@ src/
 ├── cloud/      CloudManager, CloudItem   ← plateforme Foxvoid.com, à supprimer (chantier 1)
 └── editor/     Editor, panels/, commands/ (undo/redo), build/ (exporteurs)
 foxvoid/__init__.pyi   stubs Python (doublon de PythonStubs.hpp)
+docs/                  site MkDocs, publié sur GitHub Pages à chaque push sur main
+└── architecture/      schéma interactif des classes (viewer.html, diagram-data.js)
+tools/                 packer (data.pak), check_architecture.py (schéma comparé à src/, lancé en CI)
 ```
 
 ### Conventions de code (à respecter dans le code fourni)
@@ -117,6 +121,7 @@ foxvoid/__init__.pyi   stubs Python (doublon de PythonStubs.hpp)
 4. Stubs Python dans `src/scripting/PythonStubs.hpp` **et** `foxvoid/__init__.pyi`, tant que le doublon existe.
 5. Si le composant est éditable à la souris, une commande d'undo/redo dans `src/editor/commands/`.
 6. Documentation dans `docs/scripting_api.md` si l'API Python change.
+7. Entrée dans `docs/architecture/diagram-data.js`, sinon la CI échoue.
 
 ### Fichiers à ne pas committer par erreur
 

@@ -220,6 +220,18 @@ Découpé du 0.3. À faire avant le chantier 3.
   - `/build-*/` est ajouté au `.gitignore`, pour `build-debug` et `build-web`.
   - Vérification : compilation MinGW complète avec les options de `WindowsBuilder` et DLL présentes. Le `.exe` n'a pas été lancé sous Windows (voir 2.9).
 
+### [x] 2.2b — Schéma d'architecture dans la documentation
+Ticket intermédiaire, ajouté le 2026-12-23.
+- Publier sur le site de documentation un schéma interactif des classes du moteur, et empêcher qu'il diverge du code.
+- **Fini quand :** le schéma est accessible depuis le menu de la documentation, et la CI échoue si une classe de `src/` n'y figure pas.
+- **Fait le 2026-12-23.** Notes :
+  - `docs/architecture/viewer.html` est le renderer, `docs/architecture/diagram-data.js` les données (111 classes), et `docs/architecture.md` la page du menu. `docs.yml` n'a pas changé : MkDocs copie ces fichiers tels quels.
+  - La clé `row` des données ne sert qu'à la mise en page. Sans elle, toutes les classes sans parent se placent sur une seule ligne (environ 30 000 px de large).
+  - `tools/check_architecture.py`, lancé au début du job Linux de la CI, compare les classes, les dossiers et les parents. Il **ne contrôle ni les membres ni les descriptions**, à vérifier à la relecture. Les types imbriqués sont ignorés, et ceux définis dans un `.cpp` sont facultatifs.
+  - `docs.yml` n'attend pas la CI : un schéma périmé serait publié, avec une CI rouge.
+  - **Reste ouvert, sans ticket :** le schéma ne montre que l'héritage. Des liens « utilise », affichés seulement au survol, montreraient aussi la composition.
+  - Vérification : rendu dans Edge sans chevauchement de cartes ni lien traversant une carte, build MkDocs local, et script testé sur une copie avec une classe ajoutée, supprimée, déplacée et un parent changé.
+
 ### [ ] 2.3 — Source unique pour les stubs Python
 À faire avant les tickets qui élargissent l'API (2.5 et tout le chantier 4).
 - Les stubs existent en double : `src/scripting/PythonStubs.hpp` (une chaîne C++ écrite dans les projets) et `foxvoid/__init__.pyi`. Le risque de divergence est permanent.
