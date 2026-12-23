@@ -381,12 +381,7 @@ void TileMap::Deserialize(const nlohmann::json& j) {
     
     ClearTilesets();
 
-    // Backward compatibility for old single-tileset maps
-    if (j.contains("tilesetUUID")) {
-        AddTileset(UUID(j["tilesetUUID"].get<uint64_t>()));
-    } 
-    // New multi-tileset loading
-    else if (j.contains("tilesets") && j["tilesets"].is_array()) {
+    if (j.contains("tilesets") && j["tilesets"].is_array()) {
         for (const auto& tsUUID : j["tilesets"]) {
             AddTileset(UUID(tsUUID.get<uint64_t>()));
         }

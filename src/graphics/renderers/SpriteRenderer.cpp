@@ -186,12 +186,8 @@ nlohmann::json SpriteRenderer::Serialize() const {
 }
 
 void SpriteRenderer::Deserialize(const nlohmann::json& j) {
-    // Backward compatibility: If the scene is old and uses texturePath, convert it on load!
     if (j.contains("textureUUID")) {
         SetTexture(UUID(j["textureUUID"].get<uint64_t>()));
-    } 
-    else if (j.contains("texturePath")) {
-        SetTexture(j["texturePath"].get<std::string>());
     }
 
     m_isVisible = j.value("isVisible", true);

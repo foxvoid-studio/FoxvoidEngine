@@ -259,7 +259,9 @@ if (NOT ANDROID AND NOT EMSCRIPTEN)
         ${imgui_color_text_edit_SOURCE_DIR}
     )
 
-    target_compile_definitions(FoxvoidEngine PRIVATE NDEBUG)
+    # Our LoadEditorFonts callback already merges fa-solid-900.ttf into the editor font:
+    # stop rlImGui from merging its own embedded copy of Font Awesome on top of it
+    target_compile_definitions(FoxvoidEngine PRIVATE NDEBUG NO_FONT_AWESOME)
 endif()
 
 

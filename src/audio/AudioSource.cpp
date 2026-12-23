@@ -338,23 +338,14 @@ void AudioSource::Deserialize(const nlohmann::json& j) {
     m_musicVolume = j.value("musicVolume", 1.0f);
     playOnStart = j.value("playOnStart", true);
     
-    // Backward compatibility for Music
     if (j.contains("musicUUID")) {
         LoadMusic(UUID(j["musicUUID"].get<uint64_t>()));
-    } else if (j.contains("musicPath")) {
-        LoadMusic(j["musicPath"].get<std::string>());
     }
 
-    // Backward compatibility for SFX
     if (j.contains("sfxUUIDs") && j["sfxUUIDs"].is_object()) {
         auto sfxMap = j["sfxUUIDs"].get<std::unordered_map<std::string, uint64_t>>();
         for (const auto& pair : sfxMap) {
             LoadSFX(pair.first, UUID(pair.second));
-        }
-    } else if (j.contains("sfxPaths") && j["sfxPaths"].is_object()) {
-        auto paths = j["sfxPaths"].get<std::unordered_map<std::string, std::string>>();
-        for (const auto& pair : paths) {
-            LoadSFX(pair.first, pair.second);
         }
     }
 }

@@ -797,16 +797,7 @@ void Animator2d::Deserialize(const nlohmann::json& j) {
             data.frames = it.value()["frames"].get<std::vector<int>>();
             data.frameDuration = it.value()["frameDuration"].get<float>();
             
-            // Backward Compatibility
-            // If the old scene file has a 'loop' boolean, convert it smoothly
-            if (it.value().contains("loopMode")) {
-                data.loopMode = static_cast<LoopMode>(it.value()["loopMode"].get<int>());
-            } else if (it.value().contains("loop")) {
-                bool oldLoop = it.value()["loop"].get<bool>();
-                data.loopMode = oldLoop ? LoopMode::Loop : LoopMode::Once;
-            } else {
-                data.loopMode = LoopMode::Loop; // Default fallback
-            }
+            data.loopMode = static_cast<LoopMode>(it.value().value("loopMode", static_cast<int>(LoopMode::Loop)));
 
             data.flipX = it.value().value("flipX", false);
             data.flipY = it.value().value("flipY", false);

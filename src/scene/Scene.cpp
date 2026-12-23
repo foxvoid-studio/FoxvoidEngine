@@ -339,15 +339,9 @@ GameObject* Scene::Instantiate(const std::string& prefabPath) {
         return nullptr;
     }
 
-    // Backward Compatibility
-    // If it's an old prefab (just a single object, not an array)
-    if (!j.contains("gameObjects")) {
-        std::string name = j.value("name", "New Prefab") + " (Clone)";
-        GameObject* newObj = CreateGameObject(name);
-        newObj->Deserialize(j);
-        newObj->RegenerateID();
-        newObj->pendingParentId = 0;
-        return newObj;
+    if (!j.contains("gameObjects") || !j["gameObjects"].is_array()) {
+        std::cerr << "[Scene] Invalid prefab format (missing 'gameObjects' array): " << prefabPath << std::endl;
+        return nullptr;
     }
     
     // We need to keep track of Old IDs vs New IDs to rebuild the parent-child links

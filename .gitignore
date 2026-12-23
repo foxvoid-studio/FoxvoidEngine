@@ -4,8 +4,6 @@
 
 !.vscode/settings.json
 
-todo
-
 # Ignore downloaded vendor binaries
 vendor/emsdk/
 vendor/python_android/

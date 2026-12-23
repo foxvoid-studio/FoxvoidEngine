@@ -72,7 +72,7 @@ void TextRenderer::RenderHUD() {
 
     Font f = m_isFontLoaded ? m_customFont : GetFontDefault();
 
-    // UI Elements should prefer RectTransform
+    // HUD text is laid out by its RectTransform
     if (RectTransform* rectTransform = owner->GetComponent<RectTransform>()) {
         
         // Get the absolute screen coordinates
@@ -82,13 +82,6 @@ void TextRenderer::RenderHUD() {
         Vector2 drawPos = { rec.x, rec.y };
         
         DrawTextEx(f, text.c_str(), drawPos, fontSize, spacing, color);
-        return; // Stop here!
-    }
-
-    // Fallback: Legacy Transform2d support
-    Transform2d* transform = owner->GetComponent<Transform2d>();
-    if (transform != nullptr) {
-        DrawTextEx(f, text.c_str(), transform->GetGlobalPosition(), fontSize, spacing, color);
     }
 }
 
@@ -199,11 +192,7 @@ void TextRenderer::Deserialize(const nlohmann::json& j) {
     color.b = j.value("color_b", 0);
     color.a = j.value("color_a", 255);
 
-    // Backward compatibility & UUID loading
     if (j.contains("fontUUID")) {
         SetFontPath(UUID(j["fontUUID"].get<uint64_t>()));
-    } 
-    else if (j.contains("fontPath")) {
-        SetFontPath(j["fontPath"].get<std::string>());
     }
 }

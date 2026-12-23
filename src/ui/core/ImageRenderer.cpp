@@ -57,7 +57,7 @@ void ImageRenderer::Render() {
     // Skip rendering if marked as HUD, if there's no owner, or no valid texture
     if (isHUD || !owner || m_texture.id == 0) return;
 
-    // Draw in world space using Legacy Transform2d
+    // World-space images follow their Transform2d
     if (Transform2d* transform = owner->GetComponent<Transform2d>()) {
         Rectangle sourceRec = { 0.0f, 0.0f, (float)m_texture.width, (float)m_texture.height };
         auto position = transform->GetGlobalPosition();
@@ -77,7 +77,7 @@ void ImageRenderer::Render() {
 void ImageRenderer::RenderHUD() {
     if (!isHUD || !owner || m_texture.id == 0) return;
 
-    // --- MODERN UI RENDERING (Preferred) ---
+    // HUD images are laid out by their RectTransform
     if (RectTransform* rectTransform = owner->GetComponent<RectTransform>()) {
         // Get the absolute screen rectangle calculated by the anchor/pivot system
         Rectangle destRec = rectTransform->GetScreenRect();
@@ -86,23 +86,6 @@ void ImageRenderer::RenderHUD() {
         // For UI, the drawing origin is always top-left (0,0) because the RectTransform 
         // has already handled the complex math for Anchors and Pivots!
         DrawTexturePro(m_texture, sourceRec, destRec, {0.0f, 0.0f}, 0.0f, color);
-        return;
-    }
-
-    // --- FALLBACK RENDERING (Legacy scenes) ---
-    if (Transform2d* transform = owner->GetComponent<Transform2d>()) {
-        Rectangle sourceRec = { 0.0f, 0.0f, (float)m_texture.width, (float)m_texture.height };
-        auto position = transform->GetGlobalPosition();
-        
-        Rectangle destRec = {
-            position.x, 
-            position.y,
-            m_texture.width * transform->scale.x,
-            m_texture.height * transform->scale.y
-        };
-        
-        Vector2 origin = { destRec.width / 2.0f, destRec.height / 2.0f };
-        DrawTexturePro(m_texture, sourceRec, destRec, origin, transform->rotation, color);
     }
 }
 
@@ -187,11 +170,8 @@ nlohmann::json ImageRenderer::Serialize() const {
 }
 
 void ImageRenderer::Deserialize(const nlohmann::json& j) {
-    // Backward compatibility for texture paths
     if (j.contains("textureUUID")) {
         SetTexture(UUID(j["textureUUID"].get<uint64_t>()));
-    } else if (j.contains("texturePath")) {
-        SetTexture(j["texturePath"].get<std::string>());
     }
     
     isHUD = j.value("isHUD", true);

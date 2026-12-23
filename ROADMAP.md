@@ -173,7 +173,7 @@ Découpé du 0.3. À faire avant le chantier 3.
 
 **Objectif :** réduire la dette qui posera problème plus tard. Chaque point a été repéré lors d'une première lecture et **doit être confirmé** au début du ticket.
 
-### [ ] 2.1 — Hygiène du dépôt
+### [x] 2.1 — Hygiène du dépôt
 - ~~Sortir `imgui.ini` et `recent_projects.json` du suivi.~~ Fait au 0.1.
 - Ajouter au `.gitignore` les fichiers d'auth résiduels s'il en reste après le chantier 1.
 - Le `README.md` **et `docs/index.md`**, qui en est une copie, contiennent des erreurs : URL de clone factice, `cmake --build.` sans espace (seulement dans `docs/index.md`, vers la ligne 119 : le README est correct), « Custom AABB » alors que la physique fait du SAT avec des polygones, cercles et capsules, et « CMake 3.15 » alors que `CMakeLists.txt` exige la 3.20.
@@ -183,6 +183,24 @@ Découpé du 0.3. À faire avant le chantier 3.
 - Chercher le code de compatibilité **déjà présent** (`legacy`, `deprecated`, `compat`, `fallback`, lecture d'anciens formats) et le supprimer. Attention : un fallback lié à une plateforme n'est pas de la rétrocompatibilité.
 - rlImGui fusionne sa propre police Font Awesome après le callback `LoadEditorFonts` (ajouté lors d'un hotfix, le 2026-12-22). C'est redondant : la retirer avec `target_compile_definitions(FoxvoidEngine PRIVATE NO_FONT_AWESOME)`, en vérifiant qu'aucune icône de l'éditeur ne s'en sert.
 - **Fini quand :** les commandes du `README.md`, copiées telles quelles, compilent et lancent le moteur.
+- **Fait le 2026-12-23.** Notes :
+  - **README : l'erreur principale n'était pas listée.** L'ancien README compilait dans `build/` et lançait `./FoxvoidEngine` depuis `build/`. Or la racine du moteur est le dossier de lancement (`main.cpp`, `SetEngineRoot(current_path())`) et les polices sont chargées en relatif (`assets/fonts/`). Ça ne marchait que grâce à une vieille copie, `build/assets/fonts/`, que rien ne crée. Le README lance désormais depuis la racine, avec `./build/FoxvoidEngine`, et lance `FoxvoidStandalone` depuis le dossier du projet.
+  - Autres corrections du README : arborescence (`input/`, `math/`, `network/`), liste des colliders, « ECS » remplacé par « component-based GameObject hierarchy », « zero overhead » retiré, prérequis système Linux. Il dit honnêtement que seul Linux est testé en CI et que les builds natifs Windows et macOS ne sont pas testés. L'URL publique est `github.com/foxvoid-studio/FoxvoidEngine` (`ikigami0513/FoxvoidEngine` pointe vers le même dépôt). `docs/index.md` reste une copie, qui ne diffère que par les chemins de `images/` et de `building.md`.
+  - Fichiers d'auth : rien à ajouter au `.gitignore`. `.foxvoid_auth.json` vivait dans les projets de jeu, et le 1.2 l'avait déjà retiré. La ligne `todo` du `.gitignore` est supprimée avec `todo.md`.
+  - `docs.yml` : checkout v7.0.1 (même SHA que `ci.yml`), setup-python **v7.1.0** (`6d4fd22b…`). La v7 était sortie, pas seulement la v6. Hors périmètre : `pip install mkdocs-material mkdocstrings[python]` ne fige aucune version.
+  - `NO_FONT_AWESOME` : les 37 `ICON_FA_*` de l'éditeur sont tous présents dans `assets/fonts/fa-solid-900.ttf` (table cmap vérifiée), et les plages de caractères sont identiques à celles de rlImGui. **Pour le 2.2 :** la ligne `target_compile_definitions(FoxvoidEngine PRIVATE NDEBUG NO_FONT_AWESOME)` doit garder `NO_FONT_AWESOME` quand on retire `NDEBUG`.
+  - Compatibilité supprimée, avec seulement le format actuel :
+    - les chemins au lieu des UUID (`texturePath` dans Sprite, SpriteSheet et Image, `fontPath`, `musicPath`, `sfxPaths`, un `scriptName` sans `scriptUUID`) ;
+    - un seul `tilesetUUID` au lieu de `tilesets` ;
+    - le booléen `loop` au lieu de `loopMode` ;
+    - les prefabs d'un seul objet (`Scene::Instantiate` journalise désormais une erreur et renvoie `nullptr`) ;
+    - le rendu HUD via Transform2d sans RectTransform (Shape, SpriteSheet, Text, Image).
+  - Gardé volontairement, parce que ce n'est pas un ancien format :
+    - le rendu en monde via Transform2d ;
+    - les boutons en monde de `Button` ;
+    - le « constructeur legacy » `ScriptComponent(moduleName, className)`, encore utilisé par l'ajout automatique des composants requis (`ScriptComponent.cpp`, vers la ligne 464), qui suppose `assets/scripts/<module>.py`.
+  - **Reste ouvert, sans ticket :** un `Button` avec `isHUD` à true mais sans RectTransform prend toujours sa hitbox depuis Transform2d en espace écran (`Button.cpp`, vers la ligne 41). C'est le même cas que les fallbacks HUD supprimés, mais il faut changer la condition, pas seulement supprimer du code. Le constructeur de `ScriptComponent` mériterait de résoudre le module par l'`AssetRegistry` plutôt que par un chemin supposé.
+  - Vérification : build complet à partir d'un clone neuf, avec les sources des dépendances déjà téléchargées parce que le réseau était coupé dans l'environnement de test. L'éditeur, lancé depuis la racine, démarre sans erreur, et `FoxvoidStandalone` affiche `[SmokeTest] OK` dans `tests/smoke`.
 
 ### [ ] 2.2 — Mode Debug et archives Python
 - `target_compile_definitions(FoxvoidEngine PRIVATE NDEBUG)` force NDEBUG même en Debug, ce qui désactive les `assert`. Il vaut mieux s'appuyer sur `CMAKE_BUILD_TYPE`. Ajouter un type par défaut (RelWithDebInfo, décidé au 0.2) quand `CMAKE_BUILD_TYPE` est vide et que le générateur n'a qu'une configuration.

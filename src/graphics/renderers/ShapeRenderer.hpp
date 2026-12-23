@@ -72,7 +72,7 @@ class ShapeRenderer : public Component {
         void RenderHUD() override {
             if (!isHUD || !owner) return;
 
-            // UI Elements should prefer RectTransform
+            // HUD shapes are laid out by their RectTransform
             if (RectTransform* rectTransform = owner->GetComponent<RectTransform>()) {
                 Rectangle rec = rectTransform->GetScreenRect();
                 
@@ -80,35 +80,6 @@ class ShapeRenderer : public Component {
                     DrawRectangleRounded(rec, roundness, segments, color);
                 } else {
                     DrawRectangleRec(rec, color);
-                }
-
-                return;
-            }
-
-            // Fallback: Legacy Transform2d support for older scenes
-            Transform2d* transform = owner->GetComponent<Transform2d>();
-            
-            if (transform != nullptr) {
-                auto position = transform->GetGlobalPosition();
-                Rectangle rec = { 
-                    position.x, 
-                    position.y, 
-                    width * transform->scale.x, 
-                    height * transform->scale.y 
-                };
-                
-                Vector2 origin = { rec.width / 2.0f, rec.height / 2.0f };
-
-                if (roundness > 0.0f) {
-                    rlPushMatrix();
-                        rlTranslatef(position.x, position.y, 0.0f);
-                        rlRotatef(transform->rotation, 0.0f, 0.0f, 1.0f);
-                        Rectangle localRec = { -origin.x, -origin.y, rec.width, rec.height };
-                        DrawRectangleRounded(localRec, roundness, segments, color);
-                    rlPopMatrix();
-                } 
-                else {
-                    DrawRectanglePro(rec, origin, transform->rotation, color);
                 }
             }
         }

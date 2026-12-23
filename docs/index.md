@@ -5,17 +5,17 @@
 ![Python](https://img.shields.io/badge/Python-3.x-yellow.svg)
 ![License](https://img.shields.io/badge/License-Zlib-green.svg)
 
-**Foxvoid Engine** is a lightweight, data-driven 2D game engine build with **C++** and **Raylib**, featuring an integrated **ImGui Editor** and a powerful **Python Scripting** layer. Designed for rapid prototyping and indie game development, it provides a seamless bridge between high-performance native systems and flexible gameplay scripting.
+**Foxvoid Engine** is a lightweight, data-driven 2D game engine built with **C++20** and **raylib**, featuring an integrated **Dear ImGui editor** and a **Python scripting** layer. Designed for rapid prototyping and indie game development, it pairs native engine systems with flexible gameplay scripting.
 
 ---
 
 ## Key Features
 
-* **Entity Component System (ECS):** A robust, hierarchy-based (Parent/Child) architecture managing GameObjects and modular components.
-* **Integrated Editor:** Fully featured visual workspace built with ImGui. Includes a Scene View, Hierarchy Panel (with drag-and-drop), Inspector, Tile Palette, and a Performance Profiler.
+* **Component-based GameObject hierarchy:** Scenes hold GameObjects organized in parent/child hierarchies, each one carrying modular components.
+* **Integrated Editor:** Fully featured visual workspace built with Dear ImGui. Includes a Scene View, Hierarchy Panel (with drag-and-drop), Inspector, Tile Palette, and a Performance Profiler.
 * **Undo/Redo Command History:** A non-destructive workflow in the editor using the Command pattern for safe experimentation.
-* **Native Python Scripting:** Write gameplay logic in Python via `pybind11`. Python scripts natively access the C++ ECS, physics, audio, and rendering systems with zero overhead.
-* **2D Physics & Raycasting:** Custom AABB collision resolution, kinematic/dynamic rigidbodies, collision normals, and global line-of-sight raycasting.
+* **Python Scripting:** Write gameplay logic in Python via `pybind11`. Scripts directly access the engine's components, physics, audio, and rendering systems.
+* **2D Physics & Raycasting:** Custom physics engine based on the Separating Axis Theorem (SAT), with rectangle, polygon, circle and capsule colliders, kinematic/dynamic rigidbodies, collision normals, and line-of-sight raycasting.
 * **Tilemaps & Animation:** Built-in tools for drawing multi-layered physics-enabled tile worlds and managing sprite sheet animations via `Animator2d`.
 * **UI & Audio Subsystems:** Create interactive HUDs with `Button` and `TextRenderer`, and manage SFX/Music through the `AudioSource` component.
 * **Data-Driven:** Scenes and Prefabs are fully serialized to JSON, making version control and content management effortless.
@@ -28,10 +28,14 @@
 
 ## Python Scripting API
 
-Foxvoid exposes a highly expressive Python API (complete with `.pyi` type hinting for IDE autocompletion). You can attach logic, handle inputs, cast rays, and play sounds natively.
+### Gameplay in Python, engine systems in C++
+
+**Gameplay is written in Python. C++ is reserved for engine systems** (rendering, physics, audio, editor). A game never needs a new C++ class: when a script hits a limit, the answer is a new engine system exposed to Python.
+
+Foxvoid exposes a Python API with `.pyi` type hints for IDE autocompletion. You can attach logic, handle inputs, cast rays, and play sounds.
 
 ### Available Native Components
-* **Transform / Physics:** `Transform2d`, `RigidBody2d`, `RectCollider`
+* **Transform / Physics:** `Transform2d`, `RigidBody2d`, `RectCollider`, `PolygonCollider`, `CircleCollider`, `CapsuleCollider`
 * **Rendering:** `SpriteRenderer`, `SpriteSheetRenderer`, `ShapeRenderer`, `TextRenderer`, `Camera2d`
 * **Animation / Level:** `Animation2d`, `Animator2d`, `TileMap`
 * **UI / Audio:** `Button`, `AudioSource`
@@ -80,18 +84,21 @@ class PlayerController(Component):
 
 ## Architecture Overview
 
-The codebase is strictly organized to separate engine core loops, editor tools, and rendering subsystems
+The codebase separates the engine core loop, editor tools, and runtime subsystems:
 
 ```
 src/
 ├── audio/      # SFX and Music management (AudioSource)
-├── core/       # Engine loop, AssetManager, InputManager, GameState
-├── editor/     # ImGui Panels (Hierarchy, Inspector, TilePalette) & Command History
-├── graphics/   # Sprite, Camera, TileMap, and Animator2d implementations
-├── ui/        # Screen-space HUD elements (Buttons, TextRenderer)
-├── physics/    # Custom AABB engine, Colliders, Raycasting, and Transform math
-├── scripting/  # Pybind11 C++ to Python bindings and ScriptEngine
-└── scene/      # ECS base (Scene, GameObject, ComponentRegistry)
+├── core/       # Engine loop, AssetManager, AssetRegistry (.pak), EventBus, GameStateManager
+├── editor/     # ImGui panels, undo/redo commands, platform exporters
+├── graphics/   # Camera2d, renderers (Sprite, SpriteSheet, Shape, TileMap), animation, particles
+├── input/      # InputManager (actions), virtual mouse
+├── math/       # Transform2d
+├── network/    # Asynchronous HTTP client
+├── physics/    # SAT physics engine, colliders, rigidbodies, raycasting
+├── scene/      # Scene, GameObject, Component, ComponentRegistry
+├── scripting/  # pybind11 bindings, ScriptEngine, ScriptComponent
+└── ui/         # Screen-space HUD (RectTransform, containers, controls)
 ```
 
 ## Getting Started
@@ -99,37 +106,45 @@ src/
 ### Prerequisites
 
 To build Foxvoid Engine, you will need:
-- **CMake** (v3.15+)
-- A c++20 compatible compiler (GCC, Clang, or MSVC)
-- **Python 3.x** (with development headers installed)
-- *Dependencies handled automatically*: Raylib, Pybind11, ImGui, ImGuizmo, nlohmann/json.
+- **CMake** 3.20 or newer
+- A C++20 compiler (GCC or Clang)
+- **Python 3** with development headers (tested with Python 3.14)
+- On Linux, the X11, OpenGL and ALSA development packages. On Ubuntu:
+  `sudo apt-get install libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl1-mesa-dev libasound2-dev python3-dev`
+- *Dependencies fetched automatically by CMake*: raylib, pybind11, Dear ImGui, rlImGui, ImGuizmo, ImGuiColorTextEdit, nlohmann/json, Portable File Dialogs.
 
-### Building from Source (Linux / macOS / Window)
+Exact tool versions and the export toolchains are listed in [docs/building.md](building.md).
+
+### Platform support
+
+Linux is the only desktop platform built and tested by the CI. Native builds on Windows and macOS are **not tested** and may not work.
+
+From Linux, games can be exported to Linux, Windows (MinGW cross-compilation), the Web (Emscripten) and Android. See [docs/building.md](building.md).
+
+### Building from Source (Linux)
 
 ```bash
-# Clone the repository
-git clone [https://github.com/yourusername/FoxvoidEngine.git](https://github.com/yourusername/FoxvoidEngine.git)
+git clone https://github.com/foxvoid-studio/FoxvoidEngine.git
 cd FoxvoidEngine
-
-# Create a build directory
-mkdir build && cd build
-
-# Generate project files and compile
-cmake ..
-cmake --build.
+cmake -B build
+cmake --build build -j
 ```
 
-To run the engine:
+### Running
+
+Run the editor **from the repository root**: the engine uses the working directory as its root to find its own assets (fonts, export templates).
 
 ```bash
-# Linux / macOS
-./FoxvoidEngine
+./build/FoxvoidEngine
+```
 
-# Windows
-.\Debug\FoxvoidEngine.exe
+The runtime alone (`FoxvoidStandalone`) runs a project from that project's folder, because asset paths are relative to the working directory:
+
+```bash
+cd tests/smoke
+../../build/FoxvoidStandalone .
 ```
 
 ## License
 
 This project is licensed under the zlib License - see the [LICENSE](LICENSE) file for details.
-

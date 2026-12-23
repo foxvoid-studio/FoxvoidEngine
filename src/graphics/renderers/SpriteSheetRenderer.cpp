@@ -176,22 +176,6 @@ void SpriteSheetRenderer::RenderHUD() {
         
         // Draw the texture. Origin is (0,0) because the RectTransform already handles the pivot math.
         DrawTexturePro(m_texture, drawRec, destRec, {0.0f, 0.0f}, 0.0f, m_tint);
-        return;
-    }
-
-    // --- FALLBACK RENDERING (Legacy Transform2d for backward compatibility) ---
-    if (m_transform) {
-        auto position = m_transform->GetGlobalPosition();
-        Rectangle destRec = {
-            position.x, 
-            position.y,
-            sourceRec.width * m_transform->scale.x,
-            sourceRec.height * m_transform->scale.y
-        };
-        
-        // Center the origin based on the scaled size
-        Vector2 origin = { destRec.width / 2.0f, destRec.height / 2.0f };
-        DrawTexturePro(m_texture, drawRec, destRec, origin, m_transform->rotation, m_tint);
     }
 }
 
@@ -313,12 +297,8 @@ void SpriteSheetRenderer::Deserialize(const nlohmann::json& j) {
     m_rows = j.value("rows", 1);
     m_currentFrame = 0; // Always reset frame on load
 
-    // Backward compatibility: If the scene is old and uses texturePath, convert it on load!
     if (j.contains("textureUUID")) {
         SetTexture(UUID(j["textureUUID"].get<uint64_t>()));
-    } 
-    else if (j.contains("texturePath")) {
-        SetTexture(j["texturePath"].get<std::string>());
     }
 
     m_isVisible = j.value("isVisible", true); // Default to true if not found

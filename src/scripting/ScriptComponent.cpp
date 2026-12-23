@@ -855,14 +855,8 @@ void ScriptComponent::Deserialize(const nlohmann::json& j) {
     // Restore the script identifiers
     if (j.contains("scriptName")) m_scriptName = j["scriptName"].get<std::string>();
     
-    // Backward compatibility & UUID loading
     if (j.contains("scriptUUID")) {
         LoadScript(UUID(j["scriptUUID"].get<uint64_t>()), m_className);
-    } 
-    else if (j.contains("scriptName")) {
-        std::string sName = j["scriptName"].get<std::string>();
-        std::string assumedPath = "assets/scripts/" + sName + ".py";
-        LoadScript(AssetRegistry::GetUUIDForPath(assumedPath), m_className);
     }
     
     // If this component was created via deserialization (empty), we need to instantiate Python now
