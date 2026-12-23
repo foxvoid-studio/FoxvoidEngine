@@ -116,10 +116,15 @@ Découpé du 0.3. À faire avant le chantier 3.
   - La copie des stubs dans `tests/smoke/assets/scripts/foxvoid/` n'est pas suivie par git : le moteur la régénère depuis `PythonStubs.hpp` au chargement du projet.
   - `PyAsyncContext` et `EXECUTE_PYTHON_CALLBACK` restent dans `BindNetwork.cpp`, car le code Cloud s'en sert encore. Ils partent au 1.3 s'ils n'ont plus d'utilisateur.
 
-### [ ] 1.2 — Supprimer l'authentification dans l'éditeur
+### [x] 1.2 — Supprimer l'authentification dans l'éditeur
 - Fichiers concernés : le menu « Cloud » et la popup « Cloud Login » dans `src/editor/MainMenuBar.cpp`, et l'auto-login par refresh du token dans `src/editor/Editor.cpp` (vers les lignes 178 à 220).
 - Retirer aussi `GetLocalAccessToken`, `GetLocalRefreshToken`, `SaveLocalAuth` et le fichier `.foxvoid_auth.json`. Si l'une de ces fonctions est encore appelée par `CloudManager`, sa suppression attend le 1.3.
 - **Fini quand :** l'éditeur s'ouvre, charge un projet et n'émet plus aucune requête réseau au démarrage.
+- **Fait le 2026-12-23.** `CloudManager` n'appelait aucune des trois fonctions d'auth : elles sont supprimées entièrement, avec la ligne `.foxvoid_auth.json` du `.gitignore` que génère `CreateNewProject`.
+  - Le second appel à `CloudManager::Initialize` dans `Editor::OnProjectLoaded` est retiré aussi. Sans JWT sur desktop, il n'avait plus d'effet. `Editor.cpp` ne dépend plus ni de `cloud/` ni de `HttpClient`. Seul reste l'appel de `src/main.cpp`, qui part au 1.3.
+  - `CloudManager::SetAuthData` n'a plus d'appelant. On la laisse dans `src/cloud/` pour le 1.3. Dans l'éditeur, `IsAuthenticated()` vaut désormais toujours `false`.
+  - `MainMenuBar.cpp` inclut maintenant `<algorithm>` et `<cstring>` explicitement, à la place de `<thread>`, `<atomic>` et `<mutex>`, qui ont été retirés du header.
+  - Les anciens projets peuvent contenir un `.foxvoid_auth.json` avec de vrais tokens. Le moteur ne le lit plus : il faut le supprimer à la main.
 
 ### [ ] 1.3 — Supprimer `CloudManager` et `CloudItem`
 - Fichiers concernés : `src/cloud/` (le dossier entier), le glob `src/cloud/*.cpp` dans `CMakeLists.txt`, les bindings `CloudManager`/`CloudItem` dans `BindNetwork.cpp` (dont `push/pull_scriptable_object` et `pull_inventory`), et `CloudManager::Initialize` dans `src/main.cpp`.
