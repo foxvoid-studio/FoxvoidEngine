@@ -114,7 +114,7 @@ Découpé du 0.3. À faire avant le chantier 3.
   - Il n'y avait rien à retirer dans `docs/scripting_api.md` ni dans `web/web_shell.html`. `window.showFoxvoidAd` était fourni par la page de la plateforme, pas par le shell.
   - Aucun changement CMake : le glob `src/network/*.cpp` utilise `CONFIGURE_DEPENDS`, et `httplib.h` reste, puisque `HttpClient.cpp` s'en sert.
   - La copie des stubs dans `tests/smoke/assets/scripts/foxvoid/` n'est pas suivie par git : le moteur la régénère depuis `PythonStubs.hpp` au chargement du projet.
-  - `PyAsyncContext` et `EXECUTE_PYTHON_CALLBACK` restent dans `BindNetwork.cpp`, car le code Cloud s'en sert encore. Ils partent au 1.3 s'ils n'ont plus d'utilisateur.
+  - `PyAsyncContext` et `EXECUTE_PYTHON_CALLBACK` restent dans `BindNetwork.cpp`, car le code Cloud s'en sert encore. Ils partent au 1.3 s'ils n'ont plus d'utilisateur. *(Corrigé au 1.3 : les bindings `HttpClient` s'en servent aussi, ils restent.)*
 
 ### [x] 1.2 — Supprimer l'authentification dans l'éditeur
 - Fichiers concernés : le menu « Cloud » et la popup « Cloud Login » dans `src/editor/MainMenuBar.cpp`, et l'auto-login par refresh du token dans `src/editor/Editor.cpp` (vers les lignes 178 à 220).
@@ -126,13 +126,19 @@ Découpé du 0.3. À faire avant le chantier 3.
   - `MainMenuBar.cpp` inclut maintenant `<algorithm>` et `<cstring>` explicitement, à la place de `<thread>`, `<atomic>` et `<mutex>`, qui ont été retirés du header.
   - Les anciens projets peuvent contenir un `.foxvoid_auth.json` avec de vrais tokens. Le moteur ne le lit plus : il faut le supprimer à la main.
 
-### [ ] 1.3 — Supprimer `CloudManager` et `CloudItem`
+### [x] 1.3 — Supprimer `CloudManager` et `CloudItem`
 - Fichiers concernés : `src/cloud/` (le dossier entier), le glob `src/cloud/*.cpp` dans `CMakeLists.txt`, les bindings `CloudManager`/`CloudItem` dans `BindNetwork.cpp` (dont `push/pull_scriptable_object` et `pull_inventory`), et `CloudManager::Initialize` dans `src/main.cpp`.
 - Dans l'éditeur, `ProjectPanel.cpp` contient le template de script « Cloud Item Class », `IsCloudItemFile` et `ScriptType::CloudItem`.
 - Le code EM_JS qui lit `window.FoxvoidConfig` (JWT et game key) part aussi.
 - `ScriptableObject` reste. Seule sa synchronisation cloud disparaît.
 - Conséquence assumée : `push_save`/`pull_save` n'ont plus d'équivalent tant que le `SaveManager` local n'existe pas (voir « Après la v1 »).
 - **Fini quand :** les deux cibles compilent et `grep -r "CloudManager\|CloudItem\|FoxvoidConfig" src foxvoid` ne renvoie plus rien.
+- **Fait le 2026-12-23.** Suppression sèche du dossier `src/cloud/`, sans stub de compatibilité : un script qui hérite de `CloudItem` ou appelle `CloudManager` lève désormais une erreur. C'est assumé avant la v1.0.
+  - Contrairement à la note du 1.1, `PyAsyncContext`, `EXECUTE_PYTHON_CALLBACK` et `SAFE_GIL_ACQUIRE` **restent** : les bindings `HttpClient.get/post` s'en servent. Le champ `extra` de `PyAsyncContext` n'a plus d'utilisateur, mais il est gardé, car il ne coûte rien.
+  - Sont partis avec le Cloud : `JsonToPyObject`, qui ne servait qu'à `pull_inventory`, et les includes `ScriptableObject.hpp` et `cloud/*` de `BindNetwork.cpp`.
+  - Le code EM_JS `FoxvoidConfig` n'existait que dans `CloudManager.cpp`. `web/` n'en contenait aucune trace.
+  - Après la suppression du glob, un dossier de build déjà configuré doit être reconfiguré (`cmake -B build`).
+  - `ProjectSettings::GetApiUrl`, `GetGameSlug` et `GetGameKey` n'ont plus d'appelant. Ils partent au 1.4.
 
 ### [ ] 1.4 — Nettoyer `ProjectSettings` et le format `project.json`
 - Retirer la section `cloud`, ainsi que `api_url`, `game_slug`, `game_key` et les fallbacks `https://foxvoid.com`.
@@ -179,6 +185,7 @@ Découpé du 0.3. À faire avant le chantier 3.
 ### [ ] 2.3 — Source unique pour les stubs Python
 À faire avant les tickets qui élargissent l'API (2.5 et tout le chantier 4).
 - Les stubs existent en double : `src/scripting/PythonStubs.hpp` (une chaîne C++ écrite dans les projets) et `foxvoid/__init__.pyi`. Le risque de divergence est permanent.
+- Elles ont **déjà divergé** (constaté au 1.3) : la doc de `__readonly__` (environ 10 lignes, dans la classe `Component`) n'existe que dans `foxvoid/__init__.pyi`. Faire un `diff` entre les deux sources avant de choisir laquelle sert de référence.
 - Piste : garder `foxvoid/__init__.pyi` comme source et générer `PythonStubs.hpp` au build (CMake `file(READ)` puis `configure_file`). Attention à la longueur maximale des littéraux de chaîne avec MSVC.
 - **Fini quand :** modifier le `.pyi` suffit à mettre à jour les stubs écrits dans un nouveau projet.
 

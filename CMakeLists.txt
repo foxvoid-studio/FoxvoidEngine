@@ -217,7 +217,6 @@ file(GLOB_RECURSE ENGINE_SOURCES CONFIGURE_DEPENDS
     "src/scripting/*.cpp"
     "src/scene/*.cpp"
     "src/network/*.cpp"
-    "src/cloud/*.cpp"
     "src/main.cpp"
 )
 
