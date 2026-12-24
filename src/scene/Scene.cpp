@@ -28,6 +28,29 @@
 #include "editor/commands/CommandHistory.hpp"
 #endif
 
+namespace {
+    // A GameObject with its Z-Index, read once so that sorting never calls GetComponent
+    struct SortEntry {
+        int zIndex;
+        GameObject* object;
+    };
+
+    // Lists the active GameObjects with their Z-Index, in creation order
+    std::vector<SortEntry> CollectActiveObjects(const std::vector<std::unique_ptr<GameObject>>& gameObjects) {
+        std::vector<SortEntry> entries;
+        entries.reserve(gameObjects.size());
+
+        for (const auto& go : gameObjects) {
+            if (!go->IsActiveInHierarchy()) continue;
+
+            auto transform = go->GetComponent<Transform2d>();
+            entries.push_back({ transform ? transform->zIndex : 0, go.get() });
+        }
+
+        return entries;
+    }
+}
+
 // Factory method to create a new GameObject inside this scene
 GameObject* Scene::CreateGameObject(const std::string& name) {
     auto go = std::make_unique<GameObject>(name);
@@ -95,33 +118,17 @@ void Scene::Flush() {
 
 // Triggers the render loop for all GameObjects in the scene based on Z-Index
 void Scene::Render() {
-    // Create a temporary list of raw pointers to sort
-    std::vector<GameObject*> renderList;
-    renderList.reserve(m_gameObjects.size());
-    for (auto& go : m_gameObjects) {
-        if (!go->IsActiveInHierarchy()) continue;
-
-        renderList.push_back(go.get());
-    }
+    std::vector<SortEntry> renderList = CollectActiveObjects(m_gameObjects);
 
     // Sort the list by Z-Index (Ascending: lower Z is drawn first, higher Z is drawn on top)
     // std::stable_sort is crucial here: it preserves the creation order for objects that have the SAME Z-Index
-    std::stable_sort(renderList.begin(), renderList.end(), [](GameObject* a, GameObject* b) {
-        int zA = 0;
-        int zB = 0;
-        
-        auto tA = a->GetComponent<Transform2d>();
-        auto tB = b->GetComponent<Transform2d>();
-        
-        if (tA) zA = tA->zIndex;
-        if (tB) zB = tB->zIndex;
-        
-        return zA < zB;
+    std::stable_sort(renderList.begin(), renderList.end(), [](const SortEntry& a, const SortEntry& b) {
+        return a.zIndex < b.zIndex;
     });
 
     // Render the sorted list
-    for (auto* go : renderList) {
-        go->Render();
+    for (const SortEntry& entry : renderList) {
+        entry.object->Render();
     }
 }
 
@@ -415,28 +422,17 @@ GameObject* Scene::Instantiate(const std::string& prefabPath) {
 
 // Returns the top-most GameObject at the given world position, or nullptr if empty
 GameObject* Scene::PickObject(Vector2 worldPos) {
-    // Gather all objects
-    std::vector<GameObject*> pickList;
-    pickList.reserve(m_gameObjects.size());
-    for (auto& go : m_gameObjects) {
-        // We cannot click on invisible objects
-        if (!go->IsActiveInHierarchy()) continue;
-
-        pickList.push_back(go.get());
-    }
+    // Gather the active objects: we cannot click on invisible ones
+    std::vector<SortEntry> pickList = CollectActiveObjects(m_gameObjects);
 
     // Sort the list by Z-Index (Descending: Highest Z is checked first!)
-    std::stable_sort(pickList.begin(), pickList.end(), [](GameObject* a, GameObject* b) {
-        int zA = 0, zB = 0;
-        auto tA = a->GetComponent<Transform2d>();
-        auto tB = b->GetComponent<Transform2d>();
-        if (tA) zA = tA->zIndex;
-        if (tB) zB = tB->zIndex;
-        return zA > zB; // Note the > sign for descending order
+    std::stable_sort(pickList.begin(), pickList.end(), [](const SortEntry& a, const SortEntry& b) {
+        return a.zIndex > b.zIndex; // Note the > sign for descending order
     });
 
     // Check for collisions in sorted order
-    for (auto* go : pickList) {
+    for (const SortEntry& entry : pickList) {
+        GameObject* go = entry.object;
         auto transform = go->GetComponent<Transform2d>();
         if (!transform) continue;
 

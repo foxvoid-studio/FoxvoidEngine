@@ -249,7 +249,7 @@ Ticket intermédiaire, ajouté le 2026-12-23.
   - Le contrôle entre bindings et stubs est reporté au 2.10.
   - Vérification, sur une copie du dépôt (Linux, Debug) : build complet, smoke test, stubs écrits identiques au `.pyi`, régénération après modification. L'éditeur n'a pas été lancé, et les builds Web, Windows et Android n'ont pas été testés.
 
-### [ ] 2.4 — Performance de `GetComponent<T>()`
+### [x] 2.4 — Performance de `GetComponent<T>()`
 - `GetComponent` fait un parcours linéaire avec `dynamic_cast`. Il est appelé dans le comparateur de tri de `Scene::Render` (environ n·log n casts par frame) et plusieurs fois par objet et par frame dans `PhysicsEngine::Update`.
 - Pistes :
   - un tri sur une clé précalculée, par exemple un vecteur de paires (z, GameObject*), à faire en premier car c'est simple et sans risque ;
@@ -258,6 +258,13 @@ Ticket intermédiaire, ajouté le 2026-12-23.
 - **Piège :** `std::type_index` ne correspond qu'au type exact. Une recherche par **classe de base** (par exemple un collider générique) doit continuer à fonctionner, donc prévoir un repli sur `dynamic_cast` ou une mise en cache du résultat par type demandé.
 - **Piège :** le cache doit être invalidé à l'ajout et au retrait d'un composant.
 - **Fini quand :** le profiler de l'éditeur montre un gain sur une scène de test avec plus de 1000 objets, et la recherche par classe de base est vérifiée.
+- **Fait le 2026-12-24.** Notes :
+  - `GameObject` garde un petit vecteur (type demandé → résultat, y compris « absent »), rempli par `dynamic_cast` à la première recherche. La recherche par classe de base reste donc correcte. `std::unordered_map<std::type_index>` a été écarté : environ 9 fois plus lent que le vecteur dans un micro-benchmark.
+  - Tout changement de la liste `components` doit appeler `InvalidateComponentCache()`. Au retrait, le composant est détaché **avant** d'être détruit, parce que le destructeur d'un script peut exécuter du Python qui appelle `GetComponent`.
+  - `GetComponent` écrit dans le cache : il est réservé au thread principal.
+  - `Scene::Render` et `Scene::PickObject` trient des paires (z, objet). `PhysicsEngine.cpp` n'a pas changé.
+  - Mesure dans `FoxvoidStandalone` (`-O2`, Linux, copies instrumentées hors du dépôt, 2000 objets avec forme, `RigidBody2d` et `CircleCollider`, sans collision ni parent) : `Scene::Update` passe d'environ 14,3 à 4,1 ms, `Scene::Render` d'environ 0,84 à 0,50 ms.
+  - Vérification : smoke test, et test jetable sous ASan/UBSan (classe de base, invalidation, recherche pendant une destruction). Le profiler de l'éditeur n'a pas été utilisé : il n'affiche que le temps de frame total.
 
 ### [ ] 2.5 — Physique 2D : pas de temps fixe et gravité configurable
 - `PhysicsEngine::Update` intègre avec le `deltaTime` variable de la frame. C'est non déterministe et ça favorise l'effet tunnel quand le framerate chute. Il faut passer à un **pas fixe avec accumulateur**.
@@ -266,6 +273,7 @@ Ticket intermédiaire, ajouté le 2026-12-23.
 - Exposer un `fixed_update` côté Python.
 - La gravité est codée en dur (il y a un `TODO` dans `PhysicsEngine.cpp`). Elle doit aller dans `ProjectSettings`, avec un champ dans l'éditeur.
 - La taille des cellules de la `SpatialHashGrid` est fixée à 100 px. On peut la rendre configurable, ou au minimum la documenter.
+- **Coût des TileMap solides** (constaté au 2.4) : `TileMap::GetCollisionRects()` reconstruit toutes les tuiles à chaque appel, et `PhysicsEngine::Update` l'appelle pour chaque objet proche de la TileMap. Avec un pas fixe, ce coût est multiplié par le nombre de pas par frame. Au minimum, ne calculer les tuiles qu'une fois par pas.
 - Ce ticket prépare l'intégration de Jolt (4.14), qui utilisera le même pas fixe.
 - **Fini quand :** un saut atteint la même hauteur à 30, 60 et 144 FPS, et le mouvement reste fluide à 144 Hz.
 
@@ -302,6 +310,12 @@ Ajouté au 2.3. À faire de préférence avant le chantier 4, qui élargit l'API
 - Piste : comparer le module `foxvoid` réel, chargé dans l'interpréteur embarqué (projet de test lancé par `FoxvoidStandalone`), au `.pyi` lu avec `ast`. Une lecture des `Bind*.cpp` par expressions régulières serait plus fragile.
 - Exceptions à prévoir : `VFSLoader` et `VFSFinder` sont internes, donc absents des stubs. Les attributs de configuration de `Component` (`__readonly__`, `__ranges__`, `__tooltips__`…) n'existent que dans les stubs.
 - **Fini quand :** la CI échoue si une classe, une méthode ou une valeur d'enum existe d'un seul côté.
+
+### [ ] 2.11 — Pointeurs bruts entre composants voisins
+Ajouté au 2.4.
+- `SpriteRenderer` et `SpriteSheetRenderer` (`m_transform`), `Animation2d` (`m_sprite`) et `Animator2d` (`m_spriteRenderer`) gardent un pointeur brut vers un composant du même objet. Si ce composant est retiré dans l'inspecteur, le pointeur devient invalide et l'éditeur peut planter.
+- Piste : supprimer ces membres et appeler `GetComponent` à chaque utilisation, ce qui est peu coûteux depuis le 2.4.
+- **Fini quand :** retirer un `Transform2d` ou un `SpriteSheetRenderer` dans l'inspecteur ne provoque aucun accès invalide, vérifié avec ASan.
 
 ---
 

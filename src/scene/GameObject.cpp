@@ -31,6 +31,16 @@ GameObject::~GameObject() {
             child->parent = nullptr; 
         }
     }
+
+    ClearComponents();
+}
+
+void GameObject::ClearComponents() {
+    // Empty the list and the cache BEFORE running the destructors, because a script
+    // destructor may call GetComponent on this object.
+    std::vector<std::unique_ptr<Component>> removed;
+    removed.swap(components);
+    InvalidateComponentCache();
 }
 
 void GameObject::RegenerateID() {
@@ -113,7 +123,7 @@ void GameObject::Deserialize(const nlohmann::json& j) {
 
     // Clear any default components that might have been added during creation
     // (like a default Transform2d) to avoid duplicates when loading from the prefab
-    components.clear();
+    ClearComponents();
 
     // Iterate through the saved components array
     if (j.contains("components") && j["components"].is_array()) {

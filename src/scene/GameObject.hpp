@@ -4,7 +4,8 @@
 #include <memory>
 #include <string>
 #include <iostream>
-#include <iostream>
+#include <algorithm>
+#include <utility>
 #include "Component.hpp"
 
 class GameObject {
@@ -150,11 +151,20 @@ class GameObject {
         void RemoveComponent(Component* compToRemove) {
             if (!compToRemove) return;
 
-            // std::erase_if will find the component with this memory address
-            // and remove it from the vector (which automatically calls its destructor)
-            std::erase_if(components, [compToRemove](const std::unique_ptr<Component>& comp) {
-                return comp.get() == compToRemove;
-            });
+            auto it = std::find_if(components.begin(), components.end(),
+                [compToRemove](const std::unique_ptr<Component>& comp) {
+                    return comp.get() == compToRemove;
+                });
+
+            if (it == components.end()) return;
+
+            // Detach the component BEFORE destroying it: its destructor may run Python code
+            // that calls GetComponent, which must never find (or cache) a dying component.
+            std::unique_ptr<Component> removed = std::move(*it);
+            components.erase(it);
+            InvalidateComponentCache();
+
+            // 'removed' is destroyed here, once the GameObject is consistent again
         }
 
         // Template method to dynamically add any component type to this GameObject
@@ -173,22 +183,40 @@ class GameObject {
             // Transfer ownership to the vector
             components.push_back(std::move(newComponent));
             
+            // Must happen before Start(), which often looks for sibling components
+            InvalidateComponentCache();
+
             // Trigger the start lifecycle method
             rawPointer->Start(); 
             
             return rawPointer;
         }
 
-        // Template method to find and retrieve a component by its type
+        // Template method to find and retrieve a component by its type (exact type or base class).
+        // The result is cached per requested type, including "not found".
+        // Main thread only: a lookup may write to the cache.
         template<typename T>
         T* GetComponent() {
+            const void* typeKey = &s_typeKey<T>;
+
+            for (const CachedLookup& lookup : m_lookupCache) {
+                if (lookup.typeKey == typeKey) {
+                    return static_cast<T*>(lookup.component);
+                }
+            }
+
+            // First lookup for this type since the component list last changed
+            T* result = nullptr;
             for (auto& component : components) {
                 // dynamic_cast checks at runtime if the component is of type T
                 if (T* target = dynamic_cast<T*>(component.get())) {
-                    return target;
+                    result = target;
+                    break;
                 }
             }
-            return nullptr; // Return null if the component is not found
+
+            m_lookupCache.push_back({ typeKey, result });
+            return result; // Null if the component is not found
         }
 
         // Access to components for the Editor
@@ -220,6 +248,26 @@ class GameObject {
     private:
         // Helper to generate random 64-bit integers
         static uint64_t GenerateID();
+
+        // One cached GetComponent result
+        struct CachedLookup {
+            const void* typeKey;
+            void* component; // Always converted from a T*, null if the lookup found nothing
+        };
+
+        // One variable per requested type: its address identifies the type.
+        // Not const, so that the linker can never merge two of them.
+        template<typename T>
+        inline static char s_typeKey = 0;
+
+        // Must be called every time the component list changes
+        void InvalidateComponentCache() { m_lookupCache.clear(); }
+
+        // Detaches all components, then destroys them
+        void ClearComponents();
+
+        // A linear scan over a few entries is faster than hashing here
+        std::vector<CachedLookup> m_lookupCache;
 
         // We use unique_ptr so components are automatically destroyed when the GameObject dies
         std::vector<std::unique_ptr<Component>> components;
