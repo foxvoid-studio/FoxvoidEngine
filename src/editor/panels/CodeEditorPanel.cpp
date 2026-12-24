@@ -34,7 +34,7 @@ TextEditor::LanguageDefinition GetPythonLanguageDefinition() {
     TextEditor::Identifier apiId;
     apiId.mDeclaration = "Foxvoid API";
 
-    std::string stubsContent = FOXVOID_PYI_CONTENT; 
+    std::string stubsContent(FOXVOID_PYI_CONTENT);
 
     // Regex to match "class ClassName" (captures the word after 'class')
     std::regex classRegex(R"(\bclass\s+([a-zA-Z_][a-zA-Z0-9_]*))");

@@ -230,6 +230,21 @@ file(GLOB_RECURSE ENGINE_SOURCES CONFIGURE_DEPENDS
     "src/main.cpp"
 )
 
+# --- PYTHON STUBS ---
+# foxvoid/__init__.pyi is the only source of the Python stubs. Its bytes are embedded
+# in a generated .cpp file, so that the engine can write them into game projects.
+set(FOXVOID_PYI_FILE "${CMAKE_SOURCE_DIR}/foxvoid/__init__.pyi")
+set(FOXVOID_STUBS_SOURCE "${CMAKE_BINARY_DIR}/generated/PythonStubs.cpp")
+
+# Editing the .pyi file runs CMake again on the next build
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${FOXVOID_PYI_FILE}")
+
+file(READ "${FOXVOID_PYI_FILE}" FOXVOID_PYI_HEX HEX)
+string(REGEX REPLACE "([0-9a-f][0-9a-f])" "'\\\\x\\1'," FOXVOID_PYI_BYTES "${FOXVOID_PYI_HEX}")
+configure_file(cmake/PythonStubs.cpp.in "${FOXVOID_STUBS_SOURCE}" @ONLY)
+
+list(APPEND ENGINE_SOURCES "${FOXVOID_STUBS_SOURCE}")
+
 if (NOT EMSCRIPTEN)
     find_package(Threads REQUIRED)
 endif()

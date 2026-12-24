@@ -232,13 +232,22 @@ Ticket intermédiaire, ajouté le 2026-12-23.
   - **Reste ouvert, sans ticket :** le schéma ne montre que l'héritage. Des liens « utilise », affichés seulement au survol, montreraient aussi la composition.
   - Vérification : rendu dans Edge sans chevauchement de cartes ni lien traversant une carte, build MkDocs local, et script testé sur une copie avec une classe ajoutée, supprimée, déplacée et un parent changé.
 
-### [ ] 2.3 — Source unique pour les stubs Python
+### [x] 2.3 — Source unique pour les stubs Python
 À faire avant les tickets qui élargissent l'API (2.5 et tout le chantier 4).
 - Les stubs existent en double : `src/scripting/PythonStubs.hpp` (une chaîne C++ écrite dans les projets) et `foxvoid/__init__.pyi`. Le risque de divergence est permanent.
 - Elles avaient **déjà divergé** (constaté au 1.3) : la doc de `__readonly__` n'existait que dans `foxvoid/__init__.pyi`. *(Resynchronisé au 1.5 : le corps de la chaîne de `PythonStubs.hpp` est identique au `.pyi`.)* Refaire un `diff` entre les deux sources avant de choisir laquelle sert de référence.
 - `PersistentComponent` est exposé à Python (`BindCore.cpp`, vers la ligne 201) mais absent des deux stubs (constaté au 1.5). L'ajouter une fois la source unique en place.
 - Piste : garder `foxvoid/__init__.pyi` comme source et générer `PythonStubs.hpp` au build (CMake `file(READ)` puis `configure_file`). Attention à la longueur maximale des littéraux de chaîne avec MSVC.
 - **Fini quand :** modifier le `.pyi` suffit à mettre à jour les stubs écrits dans un nouveau projet.
+- **Fait le 2026-12-24.** Notes :
+  - `foxvoid/__init__.pyi` est la seule source. À la configuration, CMake génère `build/generated/PythonStubs.cpp` depuis `cmake/PythonStubs.cpp.in`. Le `.pyi` est une dépendance de configuration : `cmake --build` suffit après une modification.
+  - Le contenu est un tableau d'octets, pas un littéral : le `.pyi` fait déjà 48 Ko et MSVC limite un littéral concaténé à 64 Ko.
+  - `PythonStubs.hpp` ne contient plus qu'une déclaration `std::string_view`. `IGNORED_FILES` est retiré de `check_architecture.py`.
+  - `CreateNewProject` n'écrit plus les stubs lui-même : `Load`, qu'il appelle, s'en charge.
+  - `PersistentComponent` est ajouté au `.pyi`.
+  - **Deux noms Python corrigés, sans alias :** `Component.on_animation_events` devient `on_animation_event` (le nom appelé par `ScriptComponent`), et `ButtonTransition.None`, une erreur de syntaxe en Python, devient `None_`.
+  - Le contrôle entre bindings et stubs est reporté au 2.10.
+  - Vérification, sur une copie du dépôt (Linux, Debug) : build complet, smoke test, stubs écrits identiques au `.pyi`, régénération après modification. L'éditeur n'a pas été lancé, et les builds Web, Windows et Android n'ont pas été testés.
 
 ### [ ] 2.4 — Performance de `GetComponent<T>()`
 - `GetComponent` fait un parcours linéaire avec `dynamic_cast`. Il est appelé dans le comparateur de tri de `Scene::Render` (environ n·log n casts par frame) et plusieurs fois par objet et par frame dans `PhysicsEngine::Update`.
@@ -286,6 +295,13 @@ Ajouté au 2.2. Hypothèse issue de la lecture du code, **à confirmer** en prem
 - Commencer par lancer un jeu exporté sur un Windows sans Python installé.
 - Piste : livrer la bibliothèque standard depuis `tools/Lib` de `python_win.zip`, et configurer le chemin avant de créer l'interpréteur.
 - **Fini quand :** un jeu exporté démarre et exécute un script Python sur un Windows sans Python.
+
+### [ ] 2.10 — Contrôle en CI entre les bindings et les stubs
+Ajouté au 2.3. À faire de préférence avant le chantier 4, qui élargit l'API.
+- La source unique n'empêche pas d'oublier un binding dans `foxvoid/__init__.pyi` : `PersistentComponent`, `on_animation_event` et `ButtonTransition.None_` étaient faux sans que rien ne le signale.
+- Piste : comparer le module `foxvoid` réel, chargé dans l'interpréteur embarqué (projet de test lancé par `FoxvoidStandalone`), au `.pyi` lu avec `ast`. Une lecture des `Bind*.cpp` par expressions régulières serait plus fragile.
+- Exceptions à prévoir : `VFSLoader` et `VFSFinder` sont internes, donc absents des stubs. Les attributs de configuration de `Component` (`__readonly__`, `__ranges__`, `__tooltips__`…) n'existent que dans les stubs.
+- **Fini quand :** la CI échoue si une classe, une méthode ou une valeur d'enum existe d'un seul côté.
 
 ---
 

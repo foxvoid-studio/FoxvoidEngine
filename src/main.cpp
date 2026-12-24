@@ -5,7 +5,6 @@
 #include <fstream>
 #include <sstream>
 #include <string>
-#include "scripting/PythonStubs.hpp"
 #include "scripting/ScriptEngine.hpp"
 #include <raylib.h>
 

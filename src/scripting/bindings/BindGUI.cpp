@@ -37,7 +37,7 @@ void BindGUI(py::module_& m) {
         .export_values();
 
     py::enum_<ButtonTransition>(m, "ButtonTransition")
-        .value("None", ButtonTransition::None)
+        .value("None_", ButtonTransition::None)
         .value("ColorTint", ButtonTransition::ColorTint)
         .value("SpriteSwap", ButtonTransition::SpriteSwap)
         .export_values();

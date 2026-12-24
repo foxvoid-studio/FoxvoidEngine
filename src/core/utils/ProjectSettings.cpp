@@ -65,7 +65,7 @@ bool ProjectSettings::Load(const fs::path& projectFilePath) {
                     std::stringstream buffer;
                     buffer << inFile.rdbuf();
                     
-                    // Compare existing file content with the hardcoded expected C++ content
+                    // Compare existing file content with the stubs embedded in the engine
                     if (buffer.str() == FOXVOID_PYI_CONTENT) {
                         needsUpdate = false; // The file is already perfectly up to date
                     }
@@ -111,15 +111,6 @@ bool ProjectSettings::CreateNewProject(const fs::path& rootDirectory, const std:
         fs::create_directories(projectFolder / "assets" / "audio");
         fs::create_directories(projectFolder / "assets" / "settings");
 
-        fs::path stubsFolder = projectFolder / "assets" / "scripts" / "foxvoid";
-        fs::create_directories(stubsFolder);
-
-        std::ofstream stubFile(stubsFolder / "__init__.pyi");
-        if (stubFile.is_open()) {
-            stubFile << FOXVOID_PYI_CONTENT;
-            stubFile.close();
-        }
-
         // Generate a default .gitignore file
         fs::path gitignorePath = projectFolder / ".gitignore";
         std::ofstream gitignoreFile(gitignorePath);
@@ -163,7 +154,8 @@ bool ProjectSettings::CreateNewProject(const fs::path& rootDirectory, const std:
             file << newConfig.dump(4);
             file.close();
 
-            // Immediately load the newly created project into memory
+            // Immediately load the newly created project into memory.
+            // Load() also writes the Python stubs.
             return Load(jsonPath);
         }
     }

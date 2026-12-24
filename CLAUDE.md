@@ -94,11 +94,11 @@ src/
 ├── audio/      AudioSource
 ├── input/      InputManager (actions), Mouse (position virtuelle)
 ├── scripting/  ScriptEngine (pybind11 embed), bindings/, ScriptComponent, ScriptableObject,
-│               VFSFinder/VFSLoader (import Python depuis le .pak), PythonStubs.hpp
+│               VFSFinder/VFSLoader (import Python depuis le .pak), PythonStubs.hpp (stubs embarqués)
 ├── network/    HttpClient (async, desktop via thread, web via emscripten_fetch)
 ├── cloud/      CloudManager, CloudItem   ← plateforme Foxvoid.com, à supprimer (chantier 1)
 └── editor/     Editor, panels/, commands/ (undo/redo), build/ (exporteurs)
-foxvoid/__init__.pyi   stubs Python (doublon de PythonStubs.hpp)
+foxvoid/__init__.pyi   stubs Python, source unique (embarquée par CMake via cmake/PythonStubs.cpp.in)
 docs/                  site MkDocs, publié sur GitHub Pages à chaque push sur main
 └── architecture/      schéma interactif des classes (viewer.html, diagram-data.js)
 tools/                 packer (data.pak), check_architecture.py (schéma comparé à src/, lancé en CI)
@@ -118,7 +118,7 @@ tools/                 packer (data.pak), check_architecture.py (schéma compar�
 1. La classe hérite de `Component` : `GetName()`, `Serialize()`, `Deserialize()`, et `OnInspector()` sous `#ifndef STANDALONE_MODE`.
 2. Enregistrement dans `src/scene/ComponentRegistration.cpp`.
 3. Binding pybind11 dans `src/scripting/bindings/Bind*.cpp`.
-4. Stubs Python dans `src/scripting/PythonStubs.hpp` **et** `foxvoid/__init__.pyi`, tant que le doublon existe.
+4. Stubs Python dans `foxvoid/__init__.pyi`, la seule source. CMake les embarque dans le moteur.
 5. Si le composant est éditable à la souris, une commande d'undo/redo dans `src/editor/commands/`.
 6. Documentation dans `docs/scripting_api.md` si l'API Python change.
 7. Entrée dans `docs/architecture/diagram-data.js`, sinon la CI échoue.

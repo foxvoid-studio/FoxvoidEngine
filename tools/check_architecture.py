@@ -14,9 +14,6 @@ ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "src"
 DATA_FILE = ROOT / "docs" / "architecture" / "diagram-data.js"
 
-# Contains Python code inside a C++ string
-IGNORED_FILES = {"PythonStubs.hpp"}
-
 # Top-level definitions only: nested types are indented, forward declarations have no "{"
 TYPE_PATTERN = re.compile(
     r"^(?:enum\s+class|enum|class|struct)\s+(?:\[\[.*?\]\]\s*)?(\w+)\s*(?:final\s*)?(?::([^;{]*))?\{",
@@ -37,8 +34,6 @@ def read_source():
     """Returns {name: (folder, parents, is_header)}."""
     types = {}
     for path in sorted(SRC.rglob("*.[ch]pp")):
-        if path.name in IGNORED_FILES:
-            continue
         text = COMMENT_PATTERN.sub("", path.read_text(encoding="utf-8"))
         folder = path.parent.relative_to(SRC).as_posix()
         for name, clause in TYPE_PATTERN.findall(text):

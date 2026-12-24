@@ -314,6 +314,18 @@ class Component:
         ...
 
 
+class PersistentComponent(Component):
+    """
+    Keeps its GameObject alive when another scene is loaded.
+    If the new scene contains an object with the same name, that object is not created:
+    the persistent one replaces it.
+    """
+
+    def __init__(self) -> None:
+        """Creates a new PersistentComponent."""
+        ...
+
+
 class Transform2d(Component):
     """Component managing spatial position, rotation, and scale."""
     
