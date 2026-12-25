@@ -266,7 +266,7 @@ Ticket intermédiaire, ajouté le 2026-12-23.
   - Mesure dans `FoxvoidStandalone` (`-O2`, Linux, copies instrumentées hors du dépôt, 2000 objets avec forme, `RigidBody2d` et `CircleCollider`, sans collision ni parent) : `Scene::Update` passe d'environ 14,3 à 4,1 ms, `Scene::Render` d'environ 0,84 à 0,50 ms.
   - Vérification : smoke test, et test jetable sous ASan/UBSan (classe de base, invalidation, recherche pendant une destruction). Le profiler de l'éditeur n'a pas été utilisé : il n'affiche que le temps de frame total.
 
-### [ ] 2.5 — Physique 2D : pas de temps fixe et gravité configurable
+### [x] 2.5 — Physique 2D : pas de temps fixe et gravité configurable
 - `PhysicsEngine::Update` intègre avec le `deltaTime` variable de la frame. C'est non déterministe et ça favorise l'effet tunnel quand le framerate chute. Il faut passer à un **pas fixe avec accumulateur**.
 - **Interpolation au rendu :** sans elle, le mouvement saccade quand la fréquence d'affichage n'est pas celle de la physique. Conserver l'état précédent et l'état courant, et afficher entre les deux. Une téléportation ne doit pas être interpolée.
 - Plafonner le nombre de pas par frame, pour éviter la spirale où la physique prend toujours plus de retard.
@@ -276,12 +276,23 @@ Ticket intermédiaire, ajouté le 2026-12-23.
 - **Coût des TileMap solides** (constaté au 2.4) : `TileMap::GetCollisionRects()` reconstruit toutes les tuiles à chaque appel, et `PhysicsEngine::Update` l'appelle pour chaque objet proche de la TileMap. Avec un pas fixe, ce coût est multiplié par le nombre de pas par frame. Au minimum, ne calculer les tuiles qu'une fois par pas.
 - Ce ticket prépare l'intégration de Jolt (4.14), qui utilisera le même pas fixe.
 - **Fini quand :** un saut atteint la même hauteur à 30, 60 et 144 FPS, et le mouvement reste fluide à 144 Hz.
+- **Fait le 2026-12-25.** Notes :
+  - Ordre d'une frame dans `Scene::Update` : `Update`, puis 0 à N pas (`FixedUpdate` et `PhysicsEngine::Step`), puis `LateUpdate`. Au plus 1/12 s est simulée par frame : sous 12 FPS, la physique ralentit. Jolt (4.14) se branchera dans `Scene::FixedUpdate`.
+  - `RigidBody2d` garde la position locale avant et après le dernier pas. `InterpolationScope` (`Scene.cpp`) place les objets à leur position affichée pendant `LateUpdate` et `Render`, puis remet la vraie. Une position modifiée par un script depuis le dernier pas est une téléportation, donc non interpolée.
+  - La rotation n'est pas interpolée. Un corps cinématique téléporté dans `fixed_update` glisse pendant un pas : il faut le téléporter dans `update`.
+  - `Camera2d` utilise `LateUpdate`. Python reçoit `fixed_update` et `late_update`.
+  - `project.json` a une section `physics` : `gravity_x`, `gravity_y`, `fixed_rate` (30 à 240, défaut 60) et `cell_size`, modifiables dans « Settings > Physics Settings ». `PhysicsEngine::GlobalGravity` est supprimé.
+  - Les objets inactifs ou en attente de destruction sont exclus de la physique, de `raycast` et de l'affichage de débogage.
+  - Les TileMap ne passent plus par la `SpatialHashGrid` : `TileMap::GetCollisionRectsNear` calcule les tuiles proches de chaque objet. Un pas passe d'environ 10,3 à 0,3 ms (Debug, carte de 80×24, 16 objets), avec des trajectoires identiques au bit près.
+  - `diagram-data.js` n'a **pas** été mis à jour (décision de l'utilisateur) : les membres de `PhysicsEngine`, `Scene`, `Component`, etc. y sont périmés jusqu'au 2.12.
+  - Vérification, sur une copie du dépôt (Linux, Debug) : build des deux cibles, smoke test, même saut de 123,2875 px à 30, 60 et 144 FPS, déplacement affiché régulier à moins de 0,001 px près. Le rendu à 144 Hz avec une caméra qui suit et le bouton « Save » de la fenêtre n'ont pas été vérifiés par Claude. Les builds Web, Windows et Android n'ont pas été testés.
 
 ### [ ] 2.6 — Cycle de vie de `HttpClient` et du GIL
 - Sur desktop, chaque requête lance un `std::thread` détaché. Si le moteur s'arrête (ou si l'interpréteur Python est finalisé) pendant une requête, le callback peut viser un objet ou un interpréteur détruit, et le programme peut planter à la fermeture.
 - Pistes : suivre les requêtes en vol, les annuler ou les attendre (avec un délai maximum) dans `Engine::~Engine`, avant `ScriptEngine::Shutdown()` ; ignorer les callbacks qui arrivent après l'arrêt.
 - Vérifier la gestion du GIL dans les bindings (`SAFE_GIL_ACQUIRE`), puisque les callbacks repassent par `MainThreadDispatcher`. La **destruction** d'un callback Python demande elle aussi le GIL.
-- **Fini quand :** fermer le moteur pendant une requête lente ne provoque ni plantage ni blocage, vérifié plusieurs fois de suite.
+- **L'éditeur plante à la fermeture** (constaté au 2.5, antérieur à ce ticket) : `./FoxvoidEngine --frames 30` finit en segfault. `m_editor` est détruit après `CloseWindow()`, donc sans contexte OpenGL. Un `m_editor.reset()` avant `CloseWindow()` a supprimé le plantage dans un essai.
+- **Fini quand :** fermer le moteur pendant une requête lente ne provoque ni plantage ni blocage, vérifié plusieurs fois de suite, et l'éditeur se ferme sans segfault.
 
 ### [ ] 2.7 — TileMap : couches encodées en base64
 Ce ticket reprend `todo.md`. Il est fait avant la v1 parce qu'il change le format de scène : après, il faudrait gérer l'ancien.
@@ -316,6 +327,21 @@ Ajouté au 2.4.
 - `SpriteRenderer` et `SpriteSheetRenderer` (`m_transform`), `Animation2d` (`m_sprite`) et `Animator2d` (`m_spriteRenderer`) gardent un pointeur brut vers un composant du même objet. Si ce composant est retiré dans l'inspecteur, le pointeur devient invalide et l'éditeur peut planter.
 - Piste : supprimer ces membres et appeler `GetComponent` à chaque utilisation, ce qui est peu coûteux depuis le 2.4.
 - **Fini quand :** retirer un `Transform2d` ou un `SpriteSheetRenderer` dans l'inspecteur ne provoque aucun accès invalide, vérifié avec ASan.
+
+### [ ] 2.12 — Générer `diagram-data.js` automatiquement
+Ajouté au 2.5. **À faire juste après le 2.5, avant le 2.6** : le schéma publié est périmé en attendant.
+- Aujourd'hui, `docs/architecture/diagram-data.js` est écrit à la main. `tools/check_architecture.py` le compare à `src/` mais n'écrit rien, et ne contrôle ni les membres ni les descriptions.
+- Écrire un script Python qui produit ce fichier à partir des headers : classes, dossiers, parents, type et membres publics.
+- **À décider :** les descriptions, les `row`, les thèmes et les `notes` ne se déduisent pas tels quels du code. Les lire dans les commentaires des headers, les garder dans un petit fichier annexe, ou s'en passer.
+- **À décider :** où le script tourne (`docs.yml` avant `mkdocs gh-deploy`, ou un fichier généré puis commité), et ce que devient `check_architecture.py`.
+- Le schéma ne montre aujourd'hui que les membres principaux. Tout afficher peut le rendre illisible : prévoir une règle de sélection.
+- Mettre à jour `CLAUDE.md` (étape 7 et point 7 de la checklist), qui demande encore une mise à jour manuelle.
+- **Fini quand :** modifier un header puis pousser sur `main` suffit à mettre à jour le schéma publié, sans toucher à `diagram-data.js`.
+
+### [ ] 2.13 — Classe chargée par `ScriptComponent`
+Ajouté au 2.5.
+- `ScriptComponent::Deserialize` appelle `LoadScript` sans avoir lu `className` dans le JSON. Le moteur prend alors la première classe du fichier : un `.py` qui en contient plusieurs charge toujours la première, quel que soit le choix enregistré dans la scène.
+- **Fini quand :** deux objets qui utilisent deux classes différentes du même fichier gardent chacun la leur après sauvegarde et rechargement.
 
 ---
 
@@ -540,4 +566,4 @@ Idées notées pour ne pas les perdre. **Rien ici ne bloque la v1**, et aucun de
 | 2.8 | 2.7 | | 3.14 | 4.18 et règle transverse |
 | 2.9 | 0.3 | | 3.15 | 4.3 (début) et 4.19 |
 
-Nouveaux tickets : 3.1 à 3.4 (raylib 6), 2.8 (pybind11 3.x, ajouté au 0.2), 0.4 (build Web en CI, découpé du 0.3 ; fait, avec l'empaqueteur `FoxvoidPacker`).
+Nouveaux tickets : 3.1 à 3.4 (raylib 6), 2.8 (pybind11 3.x, ajouté au 0.2), 2.12 et 2.13 (ajoutés au 2.5), 0.4 (build Web en CI, découpé du 0.3 ; fait, avec l'empaqueteur `FoxvoidPacker`).

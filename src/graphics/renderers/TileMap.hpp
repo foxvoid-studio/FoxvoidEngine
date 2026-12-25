@@ -93,6 +93,10 @@ class TileMap : public Component {
         // Generates a list of bounding boxes for all solid tiles in world space
         std::vector<Rectangle> GetCollisionRects() const;
 
+        // Same as above, but only for the tiles around a world space box, with a margin of one tile.
+        // The cost depends on the size of the box, not on the size of the map.
+        std::vector<Rectangle> GetCollisionRectsNear(Vector2 min, Vector2 max) const;
+
         // Returns a read-only reference to the layers list for the UI
         const std::vector<TileLayer>& GetLayers() const { return m_layers; }
 
@@ -109,4 +113,8 @@ class TileMap : public Component {
 
         // Helper to safely access 1D vector as 2D
         bool IsInBounds(int x, int y) const;
+
+
+        // Bounding boxes of the solid tiles in a range of cells (bounds included)
+        std::vector<Rectangle> CollectSolidTiles(int firstX, int firstY, int lastX, int lastY) const;
 };

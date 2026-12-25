@@ -3,6 +3,7 @@
 #include <string>
 #include <filesystem>
 #include <nlohmann/json.hpp>
+#include <raylib.h>
 
 class ProjectSettings {
     public:
@@ -17,6 +18,27 @@ class ProjectSettings {
         static std::string GetProjectName();
         static int GetWindowWidth();
         static int GetWindowHeight();
+
+        // Physics Settings
+
+        // Accepted ranges, shared with the editor
+        static constexpr int MIN_FIXED_RATE = 30;
+        static constexpr int MAX_FIXED_RATE = 240;
+        static constexpr float MIN_CELL_SIZE = 10.0f;
+        static constexpr float MAX_CELL_SIZE = 10000.0f;
+
+        // World gravity, in pixels per second squared (positive Y points down)
+        static Vector2 GetGravity();
+
+        // Number of physics steps per second
+        static int GetPhysicsFixedRate();
+
+        // Size of the cells of the physics broad phase, in pixels.
+        // A good value is a little larger than most of the moving objects.
+        static float GetPhysicsCellSize();
+
+        // Changes the values in memory: call Save() to write them to project.json
+        static void SetPhysicsSettings(Vector2 gravity, int fixedRate, float cellSize);
 
         // Build Settings
         static std::string GetStartScenePath();

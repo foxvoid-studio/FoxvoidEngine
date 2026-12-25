@@ -16,6 +16,9 @@ class MainMenuBar {
     private:
         bool m_openSavePopup = false;
 
+        // Flag to control the physics settings modal
+        bool m_openPhysicsPopup = false;
+
         // Flag to control the build configuration modal
         bool m_openBuildPopup = false;
 

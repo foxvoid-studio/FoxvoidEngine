@@ -99,6 +99,11 @@ void MainMenuBar::Draw(Scene& activeScene, std::string& currentScenePath, bool& 
             if (ImGui::MenuItem("Game State")) {
                 gameStatePanel.Open();
             }
+
+            
+            if (ImGui::MenuItem("Physics Settings")) {
+                m_openPhysicsPopup = true;
+            }
             
             ImGui::EndMenu();
         }
@@ -138,6 +143,59 @@ void MainMenuBar::Draw(Scene& activeScene, std::string& currentScenePath, bool& 
 
         ImGui::SameLine();
         
+        if (ImGui::Button("Cancel", ImVec2(120, 0))) {
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+    }
+
+    // Values being edited in the physics settings modal
+    static Vector2 gravity = { 0.0f, 0.0f };
+    static int fixedRate = 0;
+    static float cellSize = 0.0f;
+
+    // Trigger the physics settings popup
+    if (m_openPhysicsPopup) {
+        gravity = ProjectSettings::GetGravity();
+        fixedRate = ProjectSettings::GetPhysicsFixedRate();
+        cellSize = ProjectSettings::GetPhysicsCellSize();
+
+        ImGui::OpenPopup("Physics Settings");
+        m_openPhysicsPopup = false;
+    }
+
+    // Draw the physics settings modal window
+    if (ImGui::BeginPopupModal("Physics Settings", NULL, ImGuiWindowFlags_AlwaysAutoResize)) {
+        ImGui::TextUnformatted("Gravity X / Y (pixels/s²)");
+        ImGui::SetNextItemWidth(300.0f);
+        ImGui::DragFloat2("##Gravity", &gravity.x, 1.0f, 0.0f, 0.0f, "%.1f");
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("Positive Y points down. Each RigidBody2d multiplies it by its Gravity Scale.");
+
+        ImGui::Spacing();
+
+        ImGui::TextUnformatted("Fixed Rate (steps/s)");
+        ImGui::SetNextItemWidth(300.0f);
+        ImGui::SliderInt("##FixedRate", &fixedRate, ProjectSettings::MIN_FIXED_RATE, ProjectSettings::MAX_FIXED_RATE);
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("Higher is more precise for fast objects, but costs more.\nChanging it slightly changes the height of the jumps.");
+
+        ImGui::Spacing();
+
+        ImGui::TextUnformatted("Broad Phase Cell Size (pixels)");
+        ImGui::SetNextItemWidth(300.0f);
+        ImGui::DragFloat("##CellSize", &cellSize, 1.0f, ProjectSettings::MIN_CELL_SIZE, ProjectSettings::MAX_CELL_SIZE, "%.0f");
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("Only affects performance.\nUse a value a little larger than most of the moving objects.");
+
+        ImGui::Separator();
+        ImGui::Spacing();
+
+        if (ImGui::Button("Save", ImVec2(120, 0))) {
+            ProjectSettings::SetPhysicsSettings(gravity, fixedRate, cellSize);
+            ProjectSettings::Save();
+            ImGui::CloseCurrentPopup();
+        }
+
+        ImGui::SameLine();
+
         if (ImGui::Button("Cancel", ImVec2(120, 0))) {
             ImGui::CloseCurrentPopup();
         }

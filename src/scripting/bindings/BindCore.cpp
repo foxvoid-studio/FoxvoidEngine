@@ -56,6 +56,8 @@ void BindCore(py::module_& m) {
         .def_property_readonly("game_object", [](Component& c) { return c.owner; }, py::return_value_policy::reference)
         .def("start", &Component::Start)
         .def("update", &Component::Update, py::arg("delta_time"))
+        .def("fixed_update", &Component::FixedUpdate, py::arg("delta_time"))
+        .def("late_update", &Component::LateUpdate, py::arg("delta_time"))
         .def("on_collision", &Component::OnCollision, py::arg("collision"))
         .def("on_animation_event", &Component::OnAnimationEvent, py::arg("event_name"))
         .def("on_gui_click", &Component::OnGUIClick, py::arg("button_name"));

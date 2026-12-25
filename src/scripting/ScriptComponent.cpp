@@ -171,6 +171,30 @@ void ScriptComponent::Update(float deltaTime) {
     }
 }
 
+void ScriptComponent::FixedUpdate(float fixedDeltaTime) {
+    if (!m_instance) return;
+
+    try {
+        if (py::hasattr(m_instance, "fixed_update")) {
+            m_instance.attr("fixed_update")(fixedDeltaTime);
+        }
+    } catch (const py::error_already_set& e) {
+        ScriptEngine::ReportError("[ScriptComponent] FixedUpdate Error", e);
+    }
+}
+
+void ScriptComponent::LateUpdate(float deltaTime) {
+    if (!m_instance) return;
+
+    try {
+        if (py::hasattr(m_instance, "late_update")) {
+            m_instance.attr("late_update")(deltaTime);
+        }
+    } catch (const py::error_already_set& e) {
+        ScriptEngine::ReportError("[ScriptComponent] LateUpdate Error", e);
+    }
+}
+
 void ScriptComponent::OnCollision(const Collision2D& collision) {
     if (!m_instance) return;
 

@@ -11,11 +11,8 @@ class Transform2d;
 
 class PhysicsEngine {
     public:
-        // Global gravity force.
-        static Vector2 GlobalGravity;
-
-        // The main function to call every frame in our game loop
-        static void Update(Scene& scene, float deltaTime);
+        // Advances the simulation by one fixed step. Called by Scene, zero or more times per frame.
+        static void Step(Scene& scene, float fixedDeltaTime);
 
         // Casts a ray against all colliders and tilemaps in the scene.
         // Returns the closest hit, if any.
@@ -25,6 +22,9 @@ class PhysicsEngine {
         static void RenderDebug(Scene& scene);
 
     private:
+        // Inactive objects and objects waiting for destruction do not take part in the physics
+        static bool IsSimulated(const GameObject& obj);
+    
         // Helper function to calculate AABB overlap and push objects apart
         static bool ResolveCollision(GameObject* objA, GameObject* objB, Vector2& outNormalA, Vector2& outNormalB);
 

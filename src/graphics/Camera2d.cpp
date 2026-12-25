@@ -33,7 +33,7 @@ void Camera2d::Shake(float intensity, float duration) {
     m_shakeTimer = duration;
 }
 
-void Camera2d::Update(float deltaTime) {
+void Camera2d::LateUpdate(float deltaTime) {
     if (!owner) return;
 
     // Update the shake timer
@@ -209,7 +209,7 @@ Camera2D Camera2d::GetCamera(float screenWidth, float screenHeight) const {
     cam.offset.y = baseOffset.y + offset.y;
 
     // Target calculation
-    // If the engine is currently in Edit mode (not playing), the Update() loop isn't running.
+    // If the engine is currently in Edit mode (not playing), the LateUpdate() loop isn't running.
     // In this case, we bypass the lerped target and snap directly to the Transform's current position 
     // so the Game View remains accurate while editing.
     bool isPlaying = true;

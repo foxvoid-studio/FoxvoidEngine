@@ -11,54 +11,55 @@
 #include "physics/colliders/CircleCollider.hpp"
 #include "physics/colliders/CapsuleCollider.hpp"
 #include "physics/SpatialHashGrid.hpp"
+#include "core/utils/ProjectSettings.hpp"
 
-// Initialize global gravity (981 pixels/sec² pointing down)
-// TODO: Allow game developers to modify this gravity value from editor, and add it to the Project Settings (or new other file for global values)
-Vector2 PhysicsEngine::GlobalGravity = { 0.0f, 981.0f };
+bool PhysicsEngine::IsSimulated(const GameObject& obj) {
+    return !obj.IsPendingDestroy() && obj.IsActiveInHierarchy();
+}
 
-void PhysicsEngine::Update(Scene& scene, float deltaTime) {
+void PhysicsEngine::Step(Scene& scene, float fixedDeltaTime) {
     const auto& gameObjects = scene.GetGameObjects();
+    const Vector2 gravity = ProjectSettings::GetGravity();
 
     // Step 1: Integration (Apply Gravity and Velocity)
     for (const auto& go : gameObjects) {
+        if (!IsSimulated(*go)) continue;
+
         auto rb = go->GetComponent<RigidBody2d>();
         auto transform = go->GetComponent<Transform2d>();
 
         if (rb && transform && !rb->isKinematic) {
             rb->isGrounded = false;
-            rb->velocity.x += GlobalGravity.x * rb->gravityScale * deltaTime;
-            rb->velocity.y += GlobalGravity.y * rb->gravityScale * deltaTime;
+            rb->velocity.x += gravity.x * rb->gravityScale * fixedDeltaTime;
+            rb->velocity.y += gravity.y * rb->gravityScale * fixedDeltaTime;
 
             Vector2 globalPos = transform->GetGlobalPosition();
-            globalPos.x += rb->velocity.x * deltaTime;
-            globalPos.y += rb->velocity.y * deltaTime;
+            globalPos.x += rb->velocity.x * fixedDeltaTime;
+            globalPos.y += rb->velocity.y * fixedDeltaTime;
             transform->SetGlobalPosition(globalPos);
         }
     }
 
-    // Step 2: Build the Spatial Hash Grid for this frame
-    SpatialHashGrid grid(100.0f); // 100 pixels per cell
+    // Step 2: Build the Spatial Hash Grid for this step
+    SpatialHashGrid grid(ProjectSettings::GetPhysicsCellSize());
     
     // We store the data we extract so we don't have to extract it twice
     std::vector<std::pair<GameObject*, ColliderData>> physicsObjects;
 
+    // TileMaps are already grids: their tiles are looked up directly, without the Spatial Hash Grid
+    std::vector<std::pair<GameObject*, TileMap*>> tileMaps;
+
     for (const auto& go : gameObjects) {
+        if (!IsSimulated(*go)) continue;
+
         ColliderData data;
         if (GetObjectColliderData(go.get(), data)) {
             grid.Insert(go.get(), data);
             physicsObjects.push_back({go.get(), data});
         }
 
-        // Also add solid tiles to the grid!
         if (auto tileMap = go->GetComponent<TileMap>()) {
-            for (const Rectangle& rect : tileMap->GetCollisionRects()) {
-                ColliderData tileData;
-                tileData.shapeType = ColliderShape::Polygon;
-                tileData.vertices = GetRectangleVertices(rect);
-                tileData.isTrigger = false;
-                grid.Insert(go.get(), tileData);
-                // We don't push tiles to physicsObjects because tiles don't initiate collisions, they only receive them.
-            }
+            tileMaps.push_back({ go.get(), tileMap });
         }
     }
 
@@ -74,40 +75,48 @@ void PhysicsEngine::Update(Scene& scene, float deltaTime) {
         std::vector<GameObject*> nearbyObjects = grid.GetNearby(dataA);
 
         for (GameObject* objB : nearbyObjects) {
-            // Prevent self-collision and duplicate checks
-            if (objA == objB) continue;
-            
-            // To prevent testing A vs B, then B vs A later, we enforce a strict memory address order
-            // Note: TileMaps are a special case because they are added to the grid but not physicsObjects
-            bool isTileMapB = objB->GetComponent<TileMap>() != nullptr;
-            if (!isTileMapB && objA >= objB) continue; 
+            // To prevent testing A vs B, then B vs A later, we enforce a strict memory address order.
+            // It also prevents self-collision.
+            if (objA >= objB) continue;
 
             Vector2 normalA = { 0.0f, 0.0f };
             Vector2 normalB = { 0.0f, 0.0f };
-            
-            bool hit = false;
-            if (isTileMapB) {
-                // If B is a TileMap, we need a special check because the Grid returns the TileMap object,
-                // but we need to check against its specific tiles.
-                // (Optimization note: A more advanced grid would store the specific Tile index, 
-                // but looping over nearby tiles is fast enough for now).
-                auto tileMap = objB->GetComponent<TileMap>();
-                for (const Rectangle& rect : tileMap->GetCollisionRects()) {
-                    if (ResolveTileCollision(objA, rect, normalA)) {
-                        collisionEvents.push_back({ objA, Collision2D{ nullptr, normalA } });
-                    }
-                }
-            } 
-            else {
-                if (ResolveCollision(objA, objB, normalA, normalB)) {
-                    collisionEvents.push_back({ objA, Collision2D{ objB, normalA } });
-                    collisionEvents.push_back({ objB, Collision2D{ objA, normalB } });
+
+            if (ResolveCollision(objA, objB, normalA, normalB)) {
+                collisionEvents.push_back({ objA, Collision2D{ objB, normalA } });
+                collisionEvents.push_back({ objB, Collision2D{ objA, normalB } });
+            }
+        }
+
+        // The solid tiles come last, so that another object cannot leave A inside a wall
+        for (const auto& [tileMapObject, tileMap] : tileMaps) {
+            if (tileMapObject == objA) continue;
+
+            // Read the collider again: the collisions above may have moved the object
+            ColliderData currentData;
+            if (!GetObjectColliderData(objA, currentData)) break;
+
+            Vector2 min, max;
+            SpatialHashGrid::GetAABB(currentData, min, max);
+
+            for (const Rectangle& rect : tileMap->GetCollisionRectsNear(min, max)) {
+                Vector2 normal = { 0.0f, 0.0f };
+                if (ResolveTileCollision(objA, rect, normal)) {
+                    collisionEvents.push_back({ objA, Collision2D{ nullptr, normal } });
                 }
             }
         }
     }
 
-    // Step 4: Dispatch events to scripts
+    // Step 4: Record the result of the step for the interpolation.
+    // It must happen before the events: a script that moves an object in on_collision teleports it.
+    for (const auto& go : gameObjects) {
+        auto rb = go->GetComponent<RigidBody2d>();
+        auto transform = go->GetComponent<Transform2d>();
+        if (rb && transform) rb->EndStep(transform->position);
+    }
+
+    // Step 5: Dispatch events to scripts
     for (const auto& event : collisionEvents) {
         event.first->OnCollision(event.second);
     }
@@ -280,6 +289,8 @@ void PhysicsEngine::RenderDebug(Scene& scene) {
     const auto& gameObjects = scene.GetGameObjects();
 
     for (const auto& go : gameObjects) {
+        if (!IsSimulated(*go)) continue;
+
         ColliderData data;
         if (GetObjectColliderData(go.get(), data)) {
             Color debugColor = data.isTrigger ? YELLOW : GREEN;
@@ -387,6 +398,8 @@ RaycastHit PhysicsEngine::Raycast(Scene& scene, Vector2 origin, Vector2 directio
 
     // Check GameObjects (RectColliders)
     for (const auto& go : scene.GetGameObjects()) {
+        if (!IsSimulated(*go)) continue;
+
         auto col = go->GetComponent<RectCollider>();
         auto t = go->GetComponent<Transform2d>();
         
@@ -421,6 +434,8 @@ RaycastHit PhysicsEngine::Raycast(Scene& scene, Vector2 origin, Vector2 directio
 
     // Check TileMaps
     for (const auto& go : scene.GetGameObjects()) {
+        if (!IsSimulated(*go)) continue;
+
         if (auto tileMap = go->GetComponent<TileMap>()) {
             
             // Get all solid blocks from this specific TileMap

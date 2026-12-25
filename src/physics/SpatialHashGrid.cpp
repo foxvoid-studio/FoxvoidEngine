@@ -16,7 +16,7 @@ std::pair<int, int> SpatialHashGrid::GetCellCoords(Vector2 pos) const {
     };
 }
 
-void SpatialHashGrid::GetAABB(const ColliderData& data, Vector2& outMin, Vector2& outMax) const {
+void SpatialHashGrid::GetAABB(const ColliderData& data, Vector2& outMin, Vector2& outMax) {
     if (data.shapeType == ColliderShape::Polygon) {
         outMin = data.vertices[0];
         outMax = data.vertices[0];

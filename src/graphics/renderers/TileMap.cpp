@@ -3,6 +3,8 @@
 #include "scene/GameObject.hpp"
 #include "graphics/Graphics.hpp"
 #include "core/assets/AssetRegistry.hpp"
+#include <algorithm>
+#include <cmath>
 #include <iostream>
 #include <queue>
 
@@ -416,34 +418,60 @@ void TileMap::SetLayerData(int layerIndex, const std::vector<int>& data) {
 }
 
 std::vector<Rectangle> TileMap::GetCollisionRects() const {
+    return CollectSolidTiles(0, 0, gridWidth - 1, gridHeight - 1);
+}
+
+std::vector<Rectangle> TileMap::GetCollisionRectsNear(Vector2 min, Vector2 max) const {
+    if (!owner) return {};
+    auto transform = owner->GetComponent<Transform2d>();
+    if (!transform) return {};
+
+    float tileWidth = tileSize.x * transform->scale.x;
+    float tileHeight = tileSize.y * transform->scale.y;
+    if (tileWidth == 0.0f || tileHeight == 0.0f) return {};
+
+    // Convert the box to grid coordinates. A negative scale swaps the bounds.
+    Vector2 position = transform->GetGlobalPosition();
+    float x1 = (min.x - position.x) / tileWidth;
+    float x2 = (max.x - position.x) / tileWidth;
+    float y1 = (min.y - position.y) / tileHeight;
+    float y2 = (max.y - position.y) / tileHeight;
+
+    // The margin covers the tiles that the object may touch once it is pushed out of another one.
+    // Clamp before the conversion to int: the object can be very far from the map.
+    int firstX = static_cast<int>(std::max(0.0f, std::floor(std::min(x1, x2)) - 1.0f));
+    int firstY = static_cast<int>(std::max(0.0f, std::floor(std::min(y1, y2)) - 1.0f));
+    int lastX = static_cast<int>(std::clamp(std::floor(std::max(x1, x2)) + 1.0f, -1.0f, (float)(gridWidth - 1)));
+    int lastY = static_cast<int>(std::clamp(std::floor(std::max(y1, y2)) + 1.0f, -1.0f, (float)(gridHeight - 1)));
+
+    return CollectSolidTiles(firstX, firstY, lastX, lastY);
+}
+
+std::vector<Rectangle> TileMap::CollectSolidTiles(int firstX, int firstY, int lastX, int lastY) const {
     std::vector<Rectangle> rects;
 
     if (!owner) return rects;
     auto transform = owner->GetComponent<Transform2d>();
     if (!transform) return rects;
 
+    Vector2 position = transform->GetGlobalPosition();
+    float tileWidth = tileSize.x * transform->scale.x;
+    float tileHeight = tileSize.y * transform->scale.y;
+
     for (const auto& layer : m_layers) {
         // Skip layers that don't have physics enabled
         if (!layer.isSolid) continue;
 
-        for (int y = 0; y < gridHeight; ++y) {
-            for (int x = 0; x < gridWidth; ++x) {
-                int index = y * gridWidth + x;
+        for (int y = firstY; y <= lastY; ++y) {
+            for (int x = firstX; x <= lastX; ++x) {
+                size_t index = static_cast<size_t>(y) * gridWidth + x;
 
                 // Safety check: Prevent Buffer Overrun
                 if (index >= layer.data.size()) continue;
+                if (layer.data[index] < 0) continue; // Skip empty tiles
 
-                int tileID = layer.data[index];
-                if (tileID < 0) continue; // Skip empty tiles
-
-                // Calculate the world-space bounding box of this specific tile
-                auto position = transform->GetGlobalPosition();
-                float dstX = position.x + (x * tileSize.x * transform->scale.x);
-                float dstY = position.y + (y * tileSize.y * transform->scale.y);
-                float dstWidth = tileSize.x * transform->scale.x;
-                float dstHeight = tileSize.y * transform->scale.y;
-
-                rects.push_back({ dstX, dstY, dstWidth, dstHeight });
+                // World-space bounding box of this specific tile
+                rects.push_back({ position.x + x * tileWidth, position.y + y * tileHeight, tileWidth, tileHeight });
             }
         }
     }

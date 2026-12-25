@@ -11,6 +11,7 @@
 #include "ComponentRegistry.hpp"
 #include "math/Transform2d.hpp"
 #include "physics/PhysicsEngine.hpp"
+#include "physics/RigidBody2d.hpp"
 #include "graphics/renderers/ShapeRenderer.hpp"
 #include "graphics/renderers/SpriteRenderer.hpp"
 #include "graphics/renderers/SpriteSheetRenderer.hpp"
@@ -22,6 +23,7 @@
 #include "ui/core/Mask.hpp"
 #include "ui/core/RectTransform.hpp"
 #include "core/assets/AssetRegistry.hpp"
+#include "core/utils/ProjectSettings.hpp"
 #include "core/events/EventBus.hpp"
 
 #ifndef STANDALONE_MODE
@@ -29,6 +31,10 @@
 #endif
 
 namespace {
+    // Longest time simulated in one frame, in seconds. Below 12 FPS the physics slows down
+    // instead of running more and more steps to catch up.
+    constexpr float MAX_SIMULATED_TIME = 1.0f / 12.0f;
+
     // A GameObject with its Z-Index, read once so that sorting never calls GetComponent
     struct SortEntry {
         int zIndex;
@@ -49,6 +55,57 @@ namespace {
 
         return entries;
     }
+
+    // While it exists, the rigid bodies are placed at their displayed position, between the last two
+    // physics steps. The destructor puts back the simulated positions.
+    class InterpolationScope {
+        public:
+            InterpolationScope(const std::vector<std::unique_ptr<GameObject>>& gameObjects, float alpha) {
+                for (const auto& go : gameObjects) {
+                    if (!go->IsActiveInHierarchy()) continue;
+
+                    auto rb = go->GetComponent<RigidBody2d>();
+                    auto transform = go->GetComponent<Transform2d>();
+                    if (!rb || !transform) continue;
+
+                    Vector2 simulated = transform->position;
+                    Vector2 displayed = rb->GetDisplayedPosition(simulated, alpha);
+                    if (IsSamePosition(simulated, displayed)) continue;
+
+                    transform->position = displayed;
+                    m_entries.push_back({ go.get(), simulated, displayed });
+                }
+            }
+
+            ~InterpolationScope() {
+                for (const Entry& entry : m_entries) {
+                    // Look the component up again: a script may have removed it in the meantime
+                    auto transform = entry.object->GetComponent<Transform2d>();
+
+                    // If a script moved the object, its position wins
+                    if (transform && IsSamePosition(transform->position, entry.displayed)) {
+                        transform->position = entry.simulated;
+                    }
+                }
+            }
+
+            InterpolationScope(const InterpolationScope&) = delete;
+            InterpolationScope& operator=(const InterpolationScope&) = delete;
+
+        private:
+            struct Entry {
+                GameObject* object;
+                Vector2 simulated;
+                Vector2 displayed;
+            };
+
+            // Exact comparison on purpose: it detects whether anything wrote to the position
+            static bool IsSamePosition(Vector2 a, Vector2 b) {
+                return a.x == b.x && a.y == b.y;
+            }
+
+            std::vector<Entry> m_entries;
+    };
 }
 
 // Factory method to create a new GameObject inside this scene
@@ -65,6 +122,7 @@ GameObject* Scene::CreateGameObject(const std::string& name) {
 
 void Scene::Start() {
     m_isRunning = true;
+    ResetFixedTime();
 
     for (auto& go : m_gameObjects) {
         go->Start();
@@ -75,7 +133,7 @@ void Scene::Start() {
     }
 }
 
-// Runs game logic
+// Runs one frame of game logic
 void Scene::Update(float deltaTime) {
     // Update all objects
     for (auto& go : m_gameObjects) {
@@ -84,8 +142,59 @@ void Scene::Update(float deltaTime) {
         go->Update(deltaTime);
     }
 
-    // Run the physics engine
-    PhysicsEngine::Update(*this, deltaTime);
+    // Run as many physics steps as the elapsed time requires (possibly none)
+    const float fixedDeltaTime = 1.0f / ProjectSettings::GetPhysicsFixedRate();
+    m_fixedAccumulator += std::min(deltaTime, MAX_SIMULATED_TIME);
+
+    while (m_fixedAccumulator >= fixedDeltaTime) {
+        FixedUpdate(fixedDeltaTime);
+        m_fixedAccumulator -= fixedDeltaTime;
+    }
+
+    m_interpolationAlpha = m_fixedAccumulator / fixedDeltaTime;
+
+    // Cameras must follow the displayed positions, otherwise their targets would jitter on screen
+    InterpolationScope interpolation(m_gameObjects, m_interpolationAlpha);
+
+    for (auto& go : m_gameObjects) {
+        if (go->IsPendingDestroy() || !go->IsActiveInHierarchy()) continue;
+
+        go->LateUpdate(deltaTime);
+    }
+}
+
+// Runs FixedUpdate on every object, then one physics step
+void Scene::FixedUpdate(float fixedDeltaTime) {
+    // Remember where the bodies are before the scripts move them:
+    // the motion of a kinematic body in FixedUpdate has to be interpolated
+    for (auto& go : m_gameObjects) {
+        auto rb = go->GetComponent<RigidBody2d>();
+        auto transform = go->GetComponent<Transform2d>();
+        if (rb && transform) rb->BeginStep(transform->position);
+    }
+
+    for (auto& go : m_gameObjects) {
+        // An object destroyed by a previous step of this frame is still in the list
+        if (go->IsPendingDestroy() || !go->IsActiveInHierarchy()) continue;
+
+        go->FixedUpdate(fixedDeltaTime);
+    }
+
+    // A dynamic body only moves through its velocity. If a script wrote its position,
+    // it is a teleportation: start again from there, so that it is not interpolated.
+    for (auto& go : m_gameObjects) {
+        auto rb = go->GetComponent<RigidBody2d>();
+        auto transform = go->GetComponent<Transform2d>();
+        if (rb && transform && !rb->isKinematic) rb->BeginStep(transform->position);
+    }
+
+    PhysicsEngine::Step(*this, fixedDeltaTime);
+}
+
+// Drops the simulation time that is waiting for a physics step
+void Scene::ResetFixedTime() {
+    m_fixedAccumulator = 0.0f;
+    m_interpolationAlpha = 1.0f;
 }
 
 // Memory management separated from game logic
@@ -118,6 +227,8 @@ void Scene::Flush() {
 
 // Triggers the render loop for all GameObjects in the scene based on Z-Index
 void Scene::Render() {
+    InterpolationScope interpolation(m_gameObjects, m_interpolationAlpha);
+
     std::vector<SortEntry> renderList = CollectActiveObjects(m_gameObjects);
 
     // Sort the list by Z-Index (Ascending: lower Z is drawn first, higher Z is drawn on top)
@@ -142,6 +253,7 @@ void Scene::RenderHUD() {
 
 void Scene::Clear(bool keepPersistent) {
     m_isRunning = false;
+    ResetFixedTime();
 
 #ifndef STANDALONE_MODE
     CommandHistory::Clear();

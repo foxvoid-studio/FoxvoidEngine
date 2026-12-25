@@ -27,8 +27,8 @@ class Camera2d : public Component {
 
         Camera2d();
 
-        // Called every frame to calculate smooth movement
-        void Update(float deltaTime) override;
+        // Called every frame to calculate smooth movement, once the objects have their displayed position
+        void LateUpdate(float deltaTime) override;
 
         std::string GetName() const override;
 

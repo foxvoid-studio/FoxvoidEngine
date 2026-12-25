@@ -18,10 +18,11 @@ struct PairHash {
 
 class SpatialHashGrid {
     public:
-        // By default, cells are 100x100 pixels. You can tweak this later!
-        SpatialHashGrid(float cellSize = 100.0f);
+        // The cell size comes from ProjectSettings::GetPhysicsCellSize().
+        // Too small, an object covers many cells. Too large, a cell contains many objects.
+        explicit SpatialHashGrid(float cellSize);
 
-        // Clears the entire grid (called at the start of every frame)
+        // Clears the entire grid
         void Clear();
 
         // Calculates the Bounding Box of an object and inserts it into the overlapping cells
@@ -29,6 +30,9 @@ class SpatialHashGrid {
 
         // Returns all UNIQUE GameObjects in the same cells as the queried object
         std::vector<GameObject*> GetNearby(const ColliderData& data);
+
+        // Calculates the Axis-Aligned Bounding Box (AABB) of any shape
+        static void GetAABB(const ColliderData& data, Vector2& outMin, Vector2& outMax);
 
     private:
         float m_cellSize;
@@ -38,7 +42,4 @@ class SpatialHashGrid {
 
         // Helper: Converts a World Position to Grid Coordinates
         std::pair<int, int> GetCellCoords(Vector2 pos) const;
-
-        // Helper: Calculates the Axis-Aligned Bounding Box (AABB) of any shape
-        void GetAABB(const ColliderData& data, Vector2& outMin, Vector2& outMax) const;
 };

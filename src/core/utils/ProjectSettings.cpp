@@ -3,6 +3,7 @@
 #include "core/assets/AssetRegistry.hpp"
 #include "scripting/PythonStubs.hpp"
 
+#include <algorithm>
 #include <fstream>
 #include <iostream>
 #include <sstream>
@@ -185,6 +186,38 @@ int ProjectSettings::GetWindowHeight() {
         return s_config["display"]["height"];
     }
     return 720; // Default fallback height
+}
+
+Vector2 ProjectSettings::GetGravity() {
+    Vector2 gravity = { 0.0f, 981.0f }; // Default fallback gravity
+
+    if (s_config.contains("physics")) {
+        gravity.x = s_config["physics"].value("gravity_x", gravity.x);
+        gravity.y = s_config["physics"].value("gravity_y", gravity.y);
+    }
+    return gravity;
+}
+
+int ProjectSettings::GetPhysicsFixedRate() {
+    if (s_config.contains("physics") && s_config["physics"].contains("fixed_rate")) {
+        // Too low, the simulation breaks. Too high, it costs more than a frame can afford.
+        return std::clamp(s_config["physics"]["fixed_rate"].get<int>(), MIN_FIXED_RATE, MAX_FIXED_RATE);
+    }
+    return 60; // Default fallback rate
+}
+
+float ProjectSettings::GetPhysicsCellSize() {
+    if (s_config.contains("physics") && s_config["physics"].contains("cell_size")) {
+        return std::clamp(s_config["physics"]["cell_size"].get<float>(), MIN_CELL_SIZE, MAX_CELL_SIZE);
+    }
+    return 100.0f; // Default fallback size
+}
+
+void ProjectSettings::SetPhysicsSettings(Vector2 gravity, int fixedRate, float cellSize) {
+    s_config["physics"]["gravity_x"] = gravity.x;
+    s_config["physics"]["gravity_y"] = gravity.y;
+    s_config["physics"]["fixed_rate"] = std::clamp(fixedRate, MIN_FIXED_RATE, MAX_FIXED_RATE);
+    s_config["physics"]["cell_size"] = std::clamp(cellSize, MIN_CELL_SIZE, MAX_CELL_SIZE);
 }
 
 std::string ProjectSettings::GetStartScenePath() {

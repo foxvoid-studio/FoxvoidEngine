@@ -22,7 +22,7 @@ class Scene {
 
         void Start();
 
-        // Runs game logic
+        // Runs one frame of game logic: Update, then the physics steps that are due, then LateUpdate
         void Update(float deltaTime);
 
         // Memory management separated from game logic
@@ -72,6 +72,18 @@ class Scene {
 
     private:
         bool m_isRunning = false;
+
+        // Runs FixedUpdate on every object, then one physics step
+        void FixedUpdate(float fixedDeltaTime);
+
+        // Drops the simulation time that is waiting for a physics step
+        void ResetFixedTime();
+
+        // Time elapsed but not simulated yet, in seconds (always less than one physics step after Update)
+        float m_fixedAccumulator = 0.0f;
+
+        // Where the displayed frame stands between the last two physics steps (0 = previous, 1 = last)
+        float m_interpolationAlpha = 1.0f;
 
         // Recursive function to draw the HUD hierarchy
         void RenderHUDHierarchical(GameObject* node);

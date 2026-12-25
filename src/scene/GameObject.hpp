@@ -113,6 +113,20 @@ class GameObject {
             }
         }
 
+        // Iterate through all components before each physics step
+        void FixedUpdate(float fixedDeltaTime) {
+            for (auto& component : components) {
+                component->FixedUpdate(fixedDeltaTime);
+            }
+        }
+
+        // Iterate through all components once the physics steps of the frame are done
+        void LateUpdate(float deltaTime) {
+            for (auto& component : components) {
+                component->LateUpdate(deltaTime);
+            }
+        }
+
         // Iterate through all components and call their render methods
         void Render() {
             for (auto& component : components) {

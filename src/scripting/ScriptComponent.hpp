@@ -19,6 +19,8 @@ class [[gnu::visibility("default")]] ScriptComponent : public Component {
         
         void Start() override;
         void Update(float deltaTime) override;
+        void FixedUpdate(float fixedDeltaTime) override;
+        void LateUpdate(float deltaTime) override;
         void OnCollision(const Collision2D& collision) override;
         
         // Receive animation events and pass them to python

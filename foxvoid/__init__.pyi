@@ -293,7 +293,32 @@ class Component:
         ...
         
     def update(self, delta_time: float) -> None: 
-        """Called every frame for logic and physics."""
+        """
+        Called every frame for logic. Read the inputs here.
+        It runs before the physics steps of the frame.
+        """
+        ...
+
+    def fixed_update(self, delta_time: float) -> None:
+        """
+        Called before each physics step, always with the same delta_time (1/60 s by default).
+        Apply continuous forces and move kinematic bodies here, so that the result
+        does not depend on the framerate.
+
+        A frame can contain zero, one or several steps: do not read Input.is_action_pressed here,
+        a press could be missed or seen twice. Read it in update and store the result.
+
+        Move dynamic bodies with RigidBody2d.velocity. Writing their position is a teleportation,
+        which is displayed without interpolation. To teleport a kinematic body, do it in update.
+        """
+        ...
+
+    def late_update(self, delta_time: float) -> None:
+        """
+        Called every frame after the physics steps, just before rendering.
+        The positions of the rigid bodies are the ones displayed on screen, interpolated between
+        two physics steps. Use it to follow another object, for example with a camera.
+        """
         ...
         
     def on_collision(self, collision: 'Collision2D') -> None: 
@@ -787,7 +812,7 @@ class RigidBody2d(Component):
     
     gravity_scale: float
     """
-    Multiplier applied to the world's gravity. 
+    Multiplier applied to the world's gravity (Settings > Physics Settings in the editor).
     1.0 is normal gravity, 0.0 means the object floats, negative values make it fall upwards.
     """
     

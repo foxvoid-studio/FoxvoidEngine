@@ -27,8 +27,16 @@ class Component {
         // Called once when the component is initialized
         virtual void Start() {}
 
-        // Called every frame for logic and physics
+        // Called every frame for logic
         virtual void Update(float deltaTime) {}
+
+        // Called before each physics step, always with the same delta time.
+        // A frame can contain zero, one or several steps.
+        virtual void FixedUpdate(float fixedDeltaTime) {}
+
+        // Called every frame after the physics steps, with the positions that will be displayed.
+        // Used by anything that follows another object, such as cameras.
+        virtual void LateUpdate(float deltaTime) {}
 
         // Called every frame after update, specifically for drawing via Raylib
         virtual void Render() {}
