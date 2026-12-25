@@ -1636,7 +1636,7 @@ class HttpClient:
     Allows Python scripts to perform GET and POST requests without blocking the game loop.
     """
     @staticmethod
-    def get(url: str, headers: Dict[str, str] = {}, on_success: Optional[Callable[[HttpResponse], None]] = None, on_error: Optional[Callable[[str], None]] = None) -> None:
+    def get(url: str, headers: Dict[str, str] = {}, on_success: Optional[Callable[[HttpResponse], None]] = None, on_error: Optional[Callable[[str], None]] = None, timeout: float = 30.0) -> None:
         """
         Performs an asynchronous HTTP GET request.
         
@@ -1644,11 +1644,14 @@ class HttpClient:
         :param headers: A dictionary of HTTP headers.
         :param on_success: Callback triggered when the request finishes successfully.
         :param on_error: Callback triggered if the request fails (network error, timeout, etc.).
+        :param timeout: Longest wait without receiving data, in seconds. The connection itself
+            is limited to 10 seconds, or to this value if it is shorter. On the Web, this is the
+            limit for the whole request. Raises ValueError if it is not a positive number.
         """
         ...
 
     @staticmethod
-    def post(url: str, headers: Dict[str, str] = {}, body: str = "", on_success: Optional[Callable[[HttpResponse], None]] = None, on_error: Optional[Callable[[str], None]] = None) -> None:
+    def post(url: str, headers: Dict[str, str] = {}, body: str = "", on_success: Optional[Callable[[HttpResponse], None]] = None, on_error: Optional[Callable[[str], None]] = None, timeout: float = 30.0) -> None:
         """
         Performs an asynchronous HTTP POST request.
         
@@ -1657,5 +1660,8 @@ class HttpClient:
         :param body: The string payload to send (usually JSON).
         :param on_success: Callback triggered when the request finishes successfully.
         :param on_error: Callback triggered if the request fails.
+        :param timeout: Longest wait without receiving data, in seconds. The connection itself
+            is limited to 10 seconds, or to this value if it is shorter. On the Web, this is the
+            limit for the whole request. Raises ValueError if it is not a positive number.
         """
         ...

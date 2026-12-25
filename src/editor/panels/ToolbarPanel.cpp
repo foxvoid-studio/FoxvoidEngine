@@ -2,6 +2,7 @@
 #include <iostream>
 #include "core/GameStateManager.hpp"
 #include "core/Engine.hpp"
+#include "network/HttpClient.hpp"
 
 void ToolbarPanel::Draw(Scene& activeScene, GameObject*& selectedObject, nlohmann::json& sceneBackup, EditorViewMode& currentViewMode) {
     ImGui::Begin("Toolbar");
@@ -41,6 +42,9 @@ void ToolbarPanel::Draw(Scene& activeScene, GameObject*& selectedObject, nlohman
             std::cout << "[Editor] Entered EDIT mode." << std::endl;
             
             selectedObject = nullptr;
+
+            // A late response must not call a script of the session that just ended
+            HttpClient::CancelAll();
 
             // Restore the scene to its initial state
             activeScene.Deserialize(sceneBackup, false);

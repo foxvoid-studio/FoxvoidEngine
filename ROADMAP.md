@@ -287,12 +287,18 @@ Ticket intermédiaire, ajouté le 2026-12-23.
   - `diagram-data.js` n'a **pas** été mis à jour (décision de l'utilisateur) : les membres de `PhysicsEngine`, `Scene`, `Component`, etc. y sont périmés jusqu'au 2.12.
   - Vérification, sur une copie du dépôt (Linux, Debug) : build des deux cibles, smoke test, même saut de 123,2875 px à 30, 60 et 144 FPS, déplacement affiché régulier à moins de 0,001 px près. Le rendu à 144 Hz avec une caméra qui suit et le bouton « Save » de la fenêtre n'ont pas été vérifiés par Claude. Les builds Web, Windows et Android n'ont pas été testés.
 
-### [ ] 2.6 — Cycle de vie de `HttpClient` et du GIL
+### [x] 2.6 — Cycle de vie de `HttpClient` et du GIL
 - Sur desktop, chaque requête lance un `std::thread` détaché. Si le moteur s'arrête (ou si l'interpréteur Python est finalisé) pendant une requête, le callback peut viser un objet ou un interpréteur détruit, et le programme peut planter à la fermeture.
 - Pistes : suivre les requêtes en vol, les annuler ou les attendre (avec un délai maximum) dans `Engine::~Engine`, avant `ScriptEngine::Shutdown()` ; ignorer les callbacks qui arrivent après l'arrêt.
 - Vérifier la gestion du GIL dans les bindings (`SAFE_GIL_ACQUIRE`), puisque les callbacks repassent par `MainThreadDispatcher`. La **destruction** d'un callback Python demande elle aussi le GIL.
 - **L'éditeur plante à la fermeture** (constaté au 2.5, antérieur à ce ticket) : `./FoxvoidEngine --frames 30` finit en segfault. `m_editor` est détruit après `CloseWindow()`, donc sans contexte OpenGL. Un `m_editor.reset()` avant `CloseWindow()` a supprimé le plantage dans un essai.
 - **Fini quand :** fermer le moteur pendant une requête lente ne provoque ni plantage ni blocage, vérifié plusieurs fois de suite, et l'éditeur se ferme sans segfault.
+- **Fait le 2026-12-25.** Notes :
+  - Les callbacks restent dans une table du thread principal (`HttpClient.cpp`). Le thread d'une requête ne connaît que son identifiant et renvoie le résultat par `MainThreadDispatcher`. Avant, des threads restaient bloqués à attendre le GIL pour détruire un callback, même en cours de partie.
+  - `HttpClient::Shutdown()` n'attend pas les threads. `httplib::Client::stop()` a été écarté : il peut bloquer pendant toute la connexion. Une requête abandonnée peut donc encore aboutir côté serveur.
+  - **Ordre de `Engine::~Engine`** : `HttpClient`, éditeur, scène (objets persistants compris), cache de `DataManager`, puis Python, puis les assets et la fenêtre. Tout ce qui possède un objet Python doit être détruit avant `ScriptEngine::Shutdown()`. Les objets persistants et le cache de `DataManager` faisaient aussi planter la fermeture.
+  - Ajouté au ticket : paramètre `timeout` de `HttpClient.get` et `post` (30 s sans données reçues, connexion limitée à 10 s ; sur le Web, durée totale de la requête). Le bouton Stop de l'éditeur annule les callbacks en attente. La CI lance l'éditeur avec `--frames 30`.
+  - Vérification, sur une copie du dépôt (Linux, Debug, ASan) : fermetures répétées avec requête lente, connexion sans réponse, réponses qui arrivent pendant la fermeture, objet persistant et asset en cache ; timeouts ; annulation ; éditeur ; smoke test. Le clic sur Stop et les builds Web, Windows et Android n'ont pas été testés par Claude.
 
 ### [ ] 2.7 — TileMap : couches encodées en base64
 Ce ticket reprend `todo.md`. Il est fait avant la v1 parce qu'il change le format de scène : après, il faudrait gérer l'ancien.
@@ -351,6 +357,12 @@ Ajouté au 2.12. Pas urgent.
 - Le schéma complet fait environ 11 500 px de large et s'ouvre à environ 11 % de zoom. Allonger les colonnes ne suffit pas (12,5 % au mieux dans un essai).
 - Piste : placer sur une deuxième rangée les dossiers sans lien d'héritage avec les autres (`core`, `input`, `network`, `editor`).
 - **Fini quand :** le schéma s'ouvre à un zoom nettement plus élevé, sans chevauchement de cartes ni de dossiers.
+
+### [ ] 2.15 — Fermer l'éditeur pendant un export
+Ajouté au 2.6. Hypothèse issue de la lecture du code, **à confirmer** en premier.
+- `Build::Start` lance l'export dans un `std::thread` détaché, qui utilise des variables statiques de `Build`. Fermer l'éditeur pendant un export peut donc planter ou laisser un export incomplet.
+- Piste : demander confirmation à la fermeture tant que `Build::IsBuilding()` est vrai.
+- **Fini quand :** fermer l'éditeur pendant un export ne plante pas, et l'utilisateur sait que l'export est interrompu.
 
 ### [ ] 2.13 — Classe chargée par `ScriptComponent`
 Ajouté au 2.5.
@@ -580,4 +592,4 @@ Idées notées pour ne pas les perdre. **Rien ici ne bloque la v1**, et aucun de
 | 2.8 | 2.7 | | 3.14 | 4.18 et règle transverse |
 | 2.9 | 0.3 | | 3.15 | 4.3 (début) et 4.19 |
 
-Nouveaux tickets : 3.1 à 3.4 (raylib 6), 2.8 (pybind11 3.x, ajouté au 0.2), 2.12 et 2.13 (ajoutés au 2.5), 2.14 (ajouté au 2.12), 0.4 (build Web en CI, découpé du 0.3 ; fait, avec l'empaqueteur `FoxvoidPacker`).
+Nouveaux tickets : 3.1 à 3.4 (raylib 6), 2.8 (pybind11 3.x, ajouté au 0.2), 2.12 et 2.13 (ajoutés au 2.5), 2.14 (ajouté au 2.12), 2.15 (ajouté au 2.6), 0.4 (build Web en CI, découpé du 0.3 ; fait, avec l'empaqueteur `FoxvoidPacker`).

@@ -88,6 +88,12 @@ jobs:
           grep -q "\[AssetRegistry\] VFS Mounted" "$RUNNER_TEMP/smoke-pak.log"
           grep -q "\[SmokeTest\] OK" "$RUNNER_TEMP/smoke-pak.log"
 
+      # Opens the Project Hub, then closes: covers the editor shutdown order.
+      # Runs from the repository root, where the editor finds its fonts.
+      - name: Editor starts and closes cleanly
+        timeout-minutes: 5
+        run: xvfb-run -a ./build/FoxvoidEngine --frames 30
+
   web:
     name: Web build
     needs: linux

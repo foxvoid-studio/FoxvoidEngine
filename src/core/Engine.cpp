@@ -16,6 +16,9 @@
 
 #include "scripting/ScriptEngine.hpp"
 #include "scripting/ScriptComponent.hpp"
+#include "scripting/DataManager.hpp"
+
+#include "network/HttpClient.hpp"
 
 #include "scene/ComponentRegistration.hpp"
 #include "scene/ComponentRegistry.hpp"
@@ -92,8 +95,20 @@ Engine::Engine(int width, int height, const std::string& title)
 }
 
 Engine::~Engine() {
-    m_activeScene.Clear();
+    // 1. Everything that owns Python objects goes first, while the interpreter is alive.
+    //    The window is still open too, so GPU and audio resources are released properly.
+    HttpClient::Shutdown();
 
+#ifndef STANDALONE_MODE
+    // Before the scene: the editor points to its objects
+    m_editor.reset();
+#endif
+
+    // Persistent objects included
+    m_activeScene.Clear(false);
+    DataManager::ClearCache();
+
+    // 2. No Python object may be destroyed after this line
     ScriptEngine::Shutdown();
 
     AssetManager::Clear();
