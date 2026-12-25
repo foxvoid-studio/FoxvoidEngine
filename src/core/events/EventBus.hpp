@@ -9,6 +9,7 @@
 // Define the callback signature. Every event can carry an optional JSON payload.
 using EventCallback = std::function<void(const nlohmann::json&)>;
 
+// Publish / subscribe by event name, with JSON payloads. Cleared with the Scene.
 class EventBus {
     public:
         // Subscribe to an event, returns a unique Listener ID (useful for unsubscribing)

@@ -5,6 +5,7 @@
 #include "scene/Scene.hpp"
 #include "scene/GameObject.hpp"
 
+// Creates a GameObject.
 class CreateObjectCommand : public ICommand {
     public:
         CreateObjectCommand(Scene& scene, GameObject* newObject);

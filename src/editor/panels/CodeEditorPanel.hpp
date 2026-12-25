@@ -9,6 +9,7 @@
 #include <filesystem>
 #include "editor/EditorViewMode.hpp"
 
+// Built-in script editor.
 class CodeEditorPanel {
     public:
         CodeEditorPanel();

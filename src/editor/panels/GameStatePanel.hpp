@@ -1,5 +1,6 @@
 #pragma once
 
+// Edits the GameStateManager variables.
 class GameStatePanel {
     public:
         // Call this from the MainMenuBar to request the popup to open

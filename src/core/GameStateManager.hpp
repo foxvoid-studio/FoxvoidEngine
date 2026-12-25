@@ -4,6 +4,7 @@
 #include <unordered_map>
 #include <nlohmann/json.hpp>
 
+// Global typed variables, stored in globals.json. Exposed to Python as Globals.
 class GameStateManager {
     public:
         // The 4 main dictionaries for our global variables

@@ -2,6 +2,7 @@
 
 #include "IBuilder.hpp"
 
+// Shared library for the Android project template.
 class AndroidBuilder : public IBuilder {
     public:
         bool Configure(const std::string& buildDir, const std::string& engineRoot) override;

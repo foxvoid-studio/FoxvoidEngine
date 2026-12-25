@@ -6,6 +6,7 @@
 
 class SpriteSheetRenderer; // Forward declaration
 
+// Plays a single list of frames on a SpriteSheetRenderer.
 class Animation2d : public Component {
 public:
     // Initializes the animation with a frame sequence, speed, and looping option

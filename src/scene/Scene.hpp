@@ -9,6 +9,7 @@
 // Forward declaration is enough here, or direct include since they are deeply linked
 #include "GameObject.hpp"
 
+// Owns every GameObject. Updates, sorts, renders and serializes them, and instantiates prefabs.
 class Scene {
     public:
         // Factory method to create a new GameObject inside this scene

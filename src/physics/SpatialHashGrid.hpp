@@ -16,6 +16,7 @@ struct PairHash {
     }
 };
 
+// Broad phase: only objects in nearby cells are tested against each other.
 class SpatialHashGrid {
     public:
         // The cell size comes from ProjectSettings::GetPhysicsCellSize().

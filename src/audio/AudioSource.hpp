@@ -8,6 +8,7 @@
 #include "scene/Component.hpp"
 #include "core/utils/UUID.hpp"
 
+// Plays named sound effects and one streamed music.
 class AudioSource : public Component {
     public:
         // Toggle to auto-play music when the scene starts

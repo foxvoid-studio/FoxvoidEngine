@@ -2,6 +2,7 @@
 
 #include "IBuilder.hpp"
 
+// Cross-compilation with MinGW.
 class WindowsBuilder : public IBuilder {
     public:
         bool Configure(const std::string& buildDir, const std::string& engineRoot) override;

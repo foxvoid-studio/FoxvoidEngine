@@ -10,6 +10,7 @@ enum class Camera2dAnchor {
     Center
 };
 
+// Smooth follow, world bounds and screen shake.
 class Camera2d : public Component {
     public:
         float zoom;

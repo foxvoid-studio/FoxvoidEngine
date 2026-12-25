@@ -2,6 +2,7 @@
 
 #include "scene/Component.hpp"
 
+// Marker: the object survives a scene change.
 class PersistentComponent : public Component {
     public:
         PersistentComponent() = default;

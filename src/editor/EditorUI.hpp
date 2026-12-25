@@ -6,6 +6,7 @@
 #include <raylib.h>
 #include "scene/Component.hpp"
 
+// ImGui widgets that record their changes in the undo history.
 class EditorUI {
     public:
         // Helper to draw a 2-float Drag control (e.g., Vector2) with Undo/Redo tracking

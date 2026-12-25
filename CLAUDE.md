@@ -30,7 +30,7 @@ Ce fichier définit **comment Claude travaille sur ce dépôt**. Il prime sur to
    Le code respecte les conventions de la section 4.
 6. **Application.** L'utilisateur applique le code lui-même.
 7. **Relecture.** Claude lit `git status` et `git diff` et vérifie la conformité avec ce qui a été validé, les oublis (stubs Python, enregistrement de composant, CMake, schéma d'architecture…), les erreurs évidentes et les fichiers modifiés par erreur (`imgui.ini`, etc.). S'il trouve un problème, il le signale et fournit la correction. On reboucle sur l'étape 6.
-   Claude lance aussi `python3 tools/check_architecture.py`. Si le ticket ajoute, supprime, déplace ou modifie une classe, il fournit le bloc à changer dans `docs/architecture/diagram-data.js`. Le script ne contrôle pas les membres ni les descriptions : Claude les compare lui-même au diff.
+   Claude vérifie aussi que `tools/generate_architecture.py` réussit sur une copie du dépôt : il génère le schéma d'architecture à partir des headers. Si le ticket ajoute une classe ou change son rôle, le commentaire placé juste au-dessus doit suivre, car c'est sa description dans le schéma.
    Si l'utilisateur le demande, Claude peut aussi lancer une compilation (`cmake --build build`) pour vérifier, sans rien modifier.
 8. **Clôture.** Une fois le diff validé :
    - Claude met à jour `ROADMAP.md` : il coche le ticket et ajoute des notes si la réalité a divergé du plan ;
@@ -100,8 +100,8 @@ src/
 └── editor/     Editor, panels/, commands/ (undo/redo), build/ (exporteurs)
 foxvoid/__init__.pyi   stubs Python, source unique (embarquée par CMake via cmake/PythonStubs.cpp.in)
 docs/                  site MkDocs, publié sur GitHub Pages à chaque push sur main
-└── architecture/      schéma interactif des classes (viewer.html, diagram-data.js)
-tools/                 packer (data.pak), check_architecture.py (schéma comparé à src/, lancé en CI)
+└── architecture/      schéma interactif des classes (viewer.html ; diagram-data.js est généré, non commité)
+tools/                 packer (data.pak), generate_architecture.py (schéma généré depuis src/, lancé en CI et par docs.yml)
 ```
 
 ### Conventions de code (à respecter dans le code fourni)
@@ -121,7 +121,7 @@ tools/                 packer (data.pak), check_architecture.py (schéma compar�
 4. Stubs Python dans `foxvoid/__init__.pyi`, la seule source. CMake les embarque dans le moteur.
 5. Si le composant est éditable à la souris, une commande d'undo/redo dans `src/editor/commands/`.
 6. Documentation dans `docs/scripting_api.md` si l'API Python change.
-7. Entrée dans `docs/architecture/diagram-data.js`, sinon la CI échoue.
+7. Un commentaire en anglais juste au-dessus de la classe, sans ligne vide : il sert de description dans le schéma d'architecture.
 
 ### Fichiers à ne pas committer par erreur
 

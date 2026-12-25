@@ -4,6 +4,7 @@
 #include "ICommand.hpp"
 #include "scene/GameObject.hpp"
 
+// Renames a GameObject.
 class ChangeNameCommand : public ICommand {
     public:
         ChangeNameCommand(GameObject* object, const std::string& oldName, const std::string& newName);

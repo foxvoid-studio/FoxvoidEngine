@@ -5,6 +5,7 @@
 #include "scene/Scene.hpp"
 #include "scene/GameObject.hpp"
 
+// Deletes a GameObject, and keeps it in memory for undo.
 class DeleteObjectCommand : public ICommand {
     public:
         DeleteObjectCommand(Scene& scene, GameObject* object);

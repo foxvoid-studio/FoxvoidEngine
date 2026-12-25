@@ -5,6 +5,7 @@
 #include <nlohmann/json.hpp>
 #include <raylib.h>
 
+// Reads and writes project.json, and creates new projects.
 class ProjectSettings {
     public:
         // Attempts to load an existing project from a project.json file

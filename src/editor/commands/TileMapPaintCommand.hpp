@@ -4,6 +4,7 @@
 #include "graphics/renderers/TileMap.hpp"
 #include <vector>
 
+// Restores the data of one TileMap layer.
 class TileMapPaintCommand : public ICommand {
     public:
         TileMapPaintCommand(TileMap* tileMap, int layerIndex, const std::vector<int>& oldData, const std::vector<int>& newData);

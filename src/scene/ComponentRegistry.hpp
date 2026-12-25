@@ -18,6 +18,7 @@ using ComponentAdder = std::function<py::object(GameObject&, py::args)>;
 // Pure C++ Factory Signature
 using ComponentFactory = std::function<Component*(GameObject&)>;
 
+// Factories by type name, for deserialization, the editor menu and Python. Filled by EngineSetup::RegisterNativeComponents().
 class ComponentRegistry {
     public:
         // C++17 inline statics: No need to instantiate them in a .cpp file!

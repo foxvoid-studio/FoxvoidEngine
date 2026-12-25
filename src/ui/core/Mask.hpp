@@ -4,6 +4,7 @@
 #include <nlohmann/json.hpp>
 #include <string>
 
+// Clips the HUD children to its rectangle.
 class Mask : public Component {
     public:
         // Allows toggling the mask on and off

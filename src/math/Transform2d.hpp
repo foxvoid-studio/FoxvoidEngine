@@ -12,6 +12,7 @@
 #include "editor/EditorUI.hpp"
 #endif
 
+// Local position, rotation, scale and z-index. Global values go through the parents.
 class Transform2d : public Component {
     public:
         Vector2 position;

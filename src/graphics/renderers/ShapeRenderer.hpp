@@ -12,6 +12,7 @@
 #include <imgui.h>
 #endif
 
+// Rectangle with optional rounded corners, in the world or in the HUD.
 class ShapeRenderer : public Component {
     public:
         Color color;

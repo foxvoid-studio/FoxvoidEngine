@@ -2,6 +2,7 @@
 
 #include "IBuilder.hpp"
 
+// WebAssembly with Emscripten.
 class WebBuilder : public IBuilder {
     public:
         bool Configure(const std::string& buildDir, const std::string& engineRoot) override;

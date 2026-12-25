@@ -4,6 +4,7 @@
 #include <memory>
 #include <vector>
 
+// Undo and redo stacks, limited to 50 commands. Cleared with the Scene.
 class CommandHistory {
     public:
         // Add a new command and execute it

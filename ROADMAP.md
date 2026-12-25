@@ -328,7 +328,7 @@ Ajouté au 2.4.
 - Piste : supprimer ces membres et appeler `GetComponent` à chaque utilisation, ce qui est peu coûteux depuis le 2.4.
 - **Fini quand :** retirer un `Transform2d` ou un `SpriteSheetRenderer` dans l'inspecteur ne provoque aucun accès invalide, vérifié avec ASan.
 
-### [ ] 2.12 — Générer `diagram-data.js` automatiquement
+### [x] 2.12 — Générer `diagram-data.js` automatiquement
 Ajouté au 2.5. **À faire juste après le 2.5, avant le 2.6** : le schéma publié est périmé en attendant.
 - Aujourd'hui, `docs/architecture/diagram-data.js` est écrit à la main. `tools/check_architecture.py` le compare à `src/` mais n'écrit rien, et ne contrôle ni les membres ni les descriptions.
 - Écrire un script Python qui produit ce fichier à partir des headers : classes, dossiers, parents, type et membres publics.
@@ -337,6 +337,20 @@ Ajouté au 2.5. **À faire juste après le 2.5, avant le 2.6** : le schéma publ
 - Le schéma ne montre aujourd'hui que les membres principaux. Tout afficher peut le rendre illisible : prévoir une règle de sélection.
 - Mettre à jour `CLAUDE.md` (étape 7 et point 7 de la checklist), qui demande encore une mise à jour manuelle.
 - **Fini quand :** modifier un header puis pousser sur `main` suffit à mettre à jour le schéma publié, sans toucher à `diagram-data.js`.
+- **Fait le 2026-12-25.** Notes :
+  - `tools/generate_architecture.py` (sans dépendance) lit les `.hpp` et écrit `diagram-data.js`, qui n'est plus commité. `docs.yml` le lance avant `mkdocs gh-deploy`, et la CI le lance à la place de `check_architecture.py`, supprimé. En local, il faut le lancer avant d'ouvrir le schéma.
+  - Le script échoue sur un header illisible, un nom en double, un parent inconnu ou une note qui vise une classe disparue. Ce n'est pas un compilateur C++ : une syntaxe inhabituelle peut le tromper.
+  - Les descriptions viennent du commentaire placé juste au-dessus de la classe (67 ajoutés). Elles sont facultatives. Le titre, les thèmes et les notes sont des constantes du script, et `row` a disparu.
+  - Tous les membres publics sont générés, sauf constructeurs, destructeurs, `= delete` et `override`. Les cartes en montrent 8 au plus, l'inspecteur les montre tous.
+  - Le schéma contient 109 classes : `Debug` et `PyScriptableObject`, définis dans des `.cpp`, n'y sont plus.
+  - Ajouté au ticket : `viewer.html` est remplacé par une nouvelle version (recherche, filtres, inspecteur). Son placement faisait chevaucher des dossiers voisins, c'est corrigé.
+  - Vérification : rendu dans Edge sans chevauchement en modes Compact et Detailed. Le build MkDocs et les workflows n'ont pas été lancés.
+
+### [ ] 2.14 — Schéma d'architecture lisible à l'ouverture
+Ajouté au 2.12. Pas urgent.
+- Le schéma complet fait environ 11 500 px de large et s'ouvre à environ 11 % de zoom. Allonger les colonnes ne suffit pas (12,5 % au mieux dans un essai).
+- Piste : placer sur une deuxième rangée les dossiers sans lien d'héritage avec les autres (`core`, `input`, `network`, `editor`).
+- **Fini quand :** le schéma s'ouvre à un zoom nettement plus élevé, sans chevauchement de cartes ni de dossiers.
 
 ### [ ] 2.13 — Classe chargée par `ScriptComponent`
 Ajouté au 2.5.
@@ -566,4 +580,4 @@ Idées notées pour ne pas les perdre. **Rien ici ne bloque la v1**, et aucun de
 | 2.8 | 2.7 | | 3.14 | 4.18 et règle transverse |
 | 2.9 | 0.3 | | 3.15 | 4.3 (début) et 4.19 |
 
-Nouveaux tickets : 3.1 à 3.4 (raylib 6), 2.8 (pybind11 3.x, ajouté au 0.2), 2.12 et 2.13 (ajoutés au 2.5), 0.4 (build Web en CI, découpé du 0.3 ; fait, avec l'empaqueteur `FoxvoidPacker`).
+Nouveaux tickets : 3.1 à 3.4 (raylib 6), 2.8 (pybind11 3.x, ajouté au 0.2), 2.12 et 2.13 (ajoutés au 2.5), 2.14 (ajouté au 2.12), 0.4 (build Web en CI, découpé du 0.3 ; fait, avec l'empaqueteur `FoxvoidPacker`).

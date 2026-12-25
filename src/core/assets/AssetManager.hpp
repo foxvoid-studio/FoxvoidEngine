@@ -4,6 +4,7 @@
 #include <unordered_map>
 #include <raylib.h>
 
+// Cache of loaded textures and fonts, indexed by path.
 class AssetManager {
     public:
         // Retrieves a texture. If it's not loaded yet, loads it from disk.

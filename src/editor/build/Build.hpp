@@ -17,6 +17,7 @@ enum class TargetOS {
     Web
 };
 
+// Runs an export in a background thread, with its progress and logs.
 class Build {
     public:
         // Spawns the background thread and starts the build process

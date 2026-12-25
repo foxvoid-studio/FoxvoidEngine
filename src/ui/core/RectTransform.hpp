@@ -5,6 +5,7 @@
 #include <nlohmann/json.hpp>
 #include <string>
 
+// Position of a HUD element, relative to an anchor of the screen or of its parent.
 class RectTransform: public Component {
     public:
         // Size of the UI element in pixels

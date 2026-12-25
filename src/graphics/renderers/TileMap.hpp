@@ -33,6 +33,7 @@ struct Tileset {
     int columns = 0;     // Cached for fast math during rendering
 };
 
+// Tile layers and tilesets. Solid layers give collision rectangles to the physics.
 class TileMap : public Component {
     public:
         Vector2 tileSize; // Size of a single tile in pixels (e.g., 16x16, 32x32)

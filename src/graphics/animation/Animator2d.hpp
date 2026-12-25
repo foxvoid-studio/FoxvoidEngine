@@ -30,6 +30,7 @@ struct AnimationData {
     std::unordered_map<int, std::vector<std::string>> events;
 };
 
+// Plays named animations and sends their frame events to the GameObject.
 class Animator2d : public Component {
     public:
         Animator2d();

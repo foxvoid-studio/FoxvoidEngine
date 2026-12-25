@@ -2,6 +2,7 @@
 
 #include <raylib.h>
 
+// Pan and zoom camera of the scene and prefab views.
 class EditorCamera {
     public:
         // Initialize the camera centered on the screen

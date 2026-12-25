@@ -6,6 +6,7 @@
 #include "editor/panels/InputSettingsPanel.hpp"
 #include "editor/panels/GameStatePanel.hpp"
 
+// Main menu, with the save and build popups.
 class MainMenuBar {
     public:
         MainMenuBar() = default;

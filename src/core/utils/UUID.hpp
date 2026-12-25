@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <functional>
 
+// 64-bit identifier of an asset. The value 0 means no asset.
 class UUID {
     public:
         // Generates a random 64-bit ID

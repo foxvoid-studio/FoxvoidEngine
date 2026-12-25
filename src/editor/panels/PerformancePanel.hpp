@@ -3,6 +3,7 @@
 #include <vector>
 #include <scene/Scene.hpp>
 
+// FPS and frame time graphs.
 class PerformancePanel {
     public:
         PerformancePanel();

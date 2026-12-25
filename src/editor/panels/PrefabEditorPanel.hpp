@@ -7,6 +7,7 @@
 #include "editor/EditorCamera.hpp"
 #include "editor/EditorViewMode.hpp"
 
+// Edits a prefab in its own Scene.
 class PrefabEditorPanel {
     public:
         PrefabEditorPanel();

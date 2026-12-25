@@ -4,6 +4,7 @@
 #include <functional>
 #include <mutex>
 
+// Queue of callbacks sent by other threads and run at the start of Engine::Update.
 class MainThreadDispatcher {
     public:
         // Pushes a function into the queue to be safely executed on the main thread

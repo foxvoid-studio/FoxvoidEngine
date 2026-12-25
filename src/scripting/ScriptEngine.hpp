@@ -8,6 +8,7 @@
 
 namespace py = pybind11;
 
+// Starts and stops the embedded Python interpreter, and counts script errors.
 class ScriptEngine {
 public:
     // Initializes the Python interpreter

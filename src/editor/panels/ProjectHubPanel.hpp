@@ -10,6 +10,7 @@ namespace pfd {
     class open_file;
 }
 
+// First screen: create a project, open one or pick a recent one.
 class ProjectHubPanel {
     public:
         ProjectHubPanel();

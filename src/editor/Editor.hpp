@@ -28,6 +28,7 @@
 #include "editor/panels/CodeEditorPanel.hpp"
 #include "editor/panels/PrefabEditorPanel.hpp"
 
+// Owns every panel, the selection and the scene view texture. Drawn by Engine::Render.
 class [[gnu::visibility("default")]] Editor {
     public:
         Editor(int windowWidth, int windowHeight);

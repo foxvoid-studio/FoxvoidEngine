@@ -6,6 +6,7 @@
 
 namespace py = pybind11;
 
+// Loads, saves and caches ScriptableObject assets.
 class [[gnu::visibility("default")]] DataManager {
     public:
         // Loads an asset from disk, or returns the cached version if already loaded

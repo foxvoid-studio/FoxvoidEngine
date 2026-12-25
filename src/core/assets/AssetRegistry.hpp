@@ -9,6 +9,7 @@
 
 namespace fs = std::filesystem;
 
+// Maps UUIDs (.meta files) to paths, and reads files from disk or from data.pak.
 class [[gnu::visibility("default")]] AssetRegistry {
     public:
         // Scans the asset directory, reading or generating .meta files

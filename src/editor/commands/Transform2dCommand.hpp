@@ -10,6 +10,7 @@ struct Transform2dState {
     Vector2 scale;
 };
 
+// Moves, rotates or scales a GameObject.
 class Transform2dCommand : public ICommand {
     public:
         Transform2dCommand(GameObject* object, const Transform2dState& oldState, const Transform2dState& newState);

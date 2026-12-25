@@ -4,6 +4,7 @@
 #include <nlohmann/json.hpp>
 #include <string>
 
+// Lines up its children horizontally.
 class HBoxContainer : public Component {
     public:
         // The horizontal space (in pixels) added between each child element

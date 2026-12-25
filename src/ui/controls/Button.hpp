@@ -18,6 +18,7 @@ enum class ButtonTransition {
     SpriteSwap
 };
 
+// Clickable area, in the HUD or in the world. A click calls OnGUIClick on the GameObject.
 class Button : public Component {
     public:
         // Legacy Hitbox (Used if no RectTransform is present)

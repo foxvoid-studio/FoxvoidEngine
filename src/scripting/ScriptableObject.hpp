@@ -6,6 +6,7 @@
 
 namespace py = pybind11;
 
+// Data asset defined in Python, edited in the Inspector and saved as JSON.
 class [[gnu::visibility("default")]] ScriptableObject {
     public:
         virtual ~ScriptableObject() = default;

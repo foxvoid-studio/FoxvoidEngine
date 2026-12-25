@@ -12,6 +12,7 @@
 
 class Transform2d; // Forward declaration
 
+// Draws one frame of a grid. Driven by Animation2d or Animator2d.
 class SpriteSheetRenderer : public Component {
     public:
         bool flipX = false;

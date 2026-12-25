@@ -7,6 +7,7 @@
 #include "scene/Scene.hpp"
 #include "scene/GameObject.hpp"
 
+// Tree of the GameObjects, with drag and drop.
 class HierarchyPanel {
     public:
         void Draw(Scene& activeScene, GameObject*& selectedObject);

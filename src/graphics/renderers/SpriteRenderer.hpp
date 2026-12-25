@@ -8,6 +8,7 @@
 
 class Transform2d; // Forward declaration to avoid circular includes
 
+// Draws one texture at the Transform2d.
 class SpriteRenderer : public Component {
     public:
         // Loads the texture from the given file path

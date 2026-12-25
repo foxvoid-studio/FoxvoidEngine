@@ -25,6 +25,7 @@ enum class ScriptType {
     ScriptableObject
 };
 
+// File browser for the assets folder, with thumbnails.
 class ProjectPanel {
     public:
         ProjectPanel() = default;

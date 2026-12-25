@@ -25,5 +25,8 @@ jobs:
         run: |
           pip install mkdocs-material mkdocstrings[python]
           
+      - name: Generate the architecture diagram
+        run: python3 tools/generate_architecture.py
+
       - name: Deploy to GitHub Pages
         run: mkdocs gh-deploy --force

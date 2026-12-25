@@ -9,6 +9,7 @@ class Scene;
 class RectCollider;
 class Transform2d;
 
+// Custom SAT solver, run by the Scene at a fixed rate. Exposed to Python as Physics.
 class PhysicsEngine {
     public:
         // Advances the simulation by one fixed step. Called by Scene, zero or more times per frame.

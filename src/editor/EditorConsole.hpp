@@ -22,6 +22,7 @@ struct LogEntry {
     std::string message;
 };
 
+// Log window, limited to the last 1000 messages.
 class EditorConsole {
     public:
         EditorConsole() {

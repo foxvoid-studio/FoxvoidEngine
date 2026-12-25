@@ -8,6 +8,7 @@
 #include "editor/EditorUI.hpp"
 #endif
 
+// Makes an object move under gravity and collisions.
 class RigidBody2d : public Component {
     public:
         Vector2 velocity;

@@ -11,6 +11,7 @@
 // Forward declaration to avoid circular dependencies
 class GameObject; 
 
+// Base of everything attached to a GameObject. OnInspector only exists in the editor build.
 class Component {
     public:
         // Pointer to the GameObject that owns this component

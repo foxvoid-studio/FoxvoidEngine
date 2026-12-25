@@ -16,6 +16,7 @@
 #define INPUT_TOUCH_2      2002
 #define INPUT_TOUCH_3      2003
 
+// Named actions bound to keys, mouse buttons and touches. Stored in inputs.json.
 class InputManager {
     public:
         // Binds a specific Raylib key to a named action

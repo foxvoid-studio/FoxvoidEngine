@@ -9,6 +9,7 @@
 
 namespace py = pybind11;
 
+// Attaches a Python class to a GameObject, forwards engine events to it and hot-reloads it.
 class [[gnu::visibility("default")]] ScriptComponent : public Component {
     public:
         ScriptComponent() = default;

@@ -28,9 +28,10 @@ jobs:
       # actions/checkout v7.0.1, pinned to a full commit SHA like every dependency
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
-      # First, because it only takes a second and needs no dependency
-      - name: Check the architecture diagram
-        run: python3 tools/check_architecture.py
+      # First, because it only takes a second and needs no dependency.
+      # The result is not used here: docs.yml generates and publishes it.
+      - name: Generate the architecture diagram
+        run: python3 tools/generate_architecture.py
 
       - name: Install system dependencies
         run: |

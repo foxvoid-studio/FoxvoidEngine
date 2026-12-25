@@ -9,6 +9,7 @@ struct HttpResponse {
     std::string body;
 };
 
+// Asynchronous HTTP: a thread on desktop, emscripten_fetch on the Web.
 class [[gnu::visibility("default")]] HttpClient {
     public:
         using SuccessCallback = std::function<void(const HttpResponse&)>;

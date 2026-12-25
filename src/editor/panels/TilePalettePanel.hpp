@@ -13,6 +13,7 @@ enum class TileTool {
     Stamp
 };
 
+// Tile, layer and tool selection for the active TileMap.
 class TilePalettePanel {
     public:
         TilePalettePanel();

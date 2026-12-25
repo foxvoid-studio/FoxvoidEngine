@@ -4,6 +4,7 @@
 #include <nlohmann/json.hpp>
 #include <string>
 
+// Stacks its children vertically.
 class VBoxContainer : public Component {
     public:
         // The vertical space (in pixels) added between each child element

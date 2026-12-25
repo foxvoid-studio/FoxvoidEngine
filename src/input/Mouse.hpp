@@ -2,6 +2,7 @@
 
 #include <raylib.h>
 
+// Mouse position in game resolution, whatever the size of the window or editor panel.
 class Mouse {
     public:
         // Retrieves the active mouse position 

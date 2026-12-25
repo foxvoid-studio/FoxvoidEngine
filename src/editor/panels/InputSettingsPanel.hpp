@@ -2,6 +2,7 @@
 
 #include <string>
 
+// Edits the InputManager bindings.
 class InputSettingsPanel {
     public:
         void Open() { m_openRequested = true; }

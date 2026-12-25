@@ -1,5 +1,6 @@
 #pragma once
 
+// One undoable action.
 class ICommand {
     public:
         virtual ~ICommand() = default;

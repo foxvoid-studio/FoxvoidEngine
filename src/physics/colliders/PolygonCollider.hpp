@@ -10,6 +10,7 @@
 #include <imgui.h>
 #endif
 
+// Convex polygon, vertices in clockwise order.
 class PolygonCollider : public Component {
     public:
         // Stores the local coordinates of the polygon's corners

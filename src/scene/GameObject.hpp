@@ -8,6 +8,7 @@
 #include <utility>
 #include "Component.hpp"
 
+// Named and tagged node of the hierarchy. Owns its components and forwards events to them.
 class GameObject {
     public:
         std::string name;

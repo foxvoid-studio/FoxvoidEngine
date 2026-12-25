@@ -3,6 +3,7 @@
 #include "ICommand.hpp"
 #include "scene/Component.hpp"
 
+// Restores a component from its JSON state before or after the change.
 class ModifyComponentCommand : public ICommand {
     public:
         ModifyComponentCommand(Component* component, const nlohmann::json& oldState, const nlohmann::json& newState);
