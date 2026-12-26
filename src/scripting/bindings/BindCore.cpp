@@ -48,8 +48,8 @@ void BindCore(py::module_& m) {
         .def("find_spec", &VFSFinder::find_spec);
 
     py::class_<Debug>(m, "Debug")
-        .def_static("log", &Debug::Log)
-        .def_static("error", &Debug::Error);
+        .def_static("log", &Debug::Log, py::arg("msg"))
+        .def_static("error", &Debug::Error, py::arg("msg"));
 
     py::class_<Component>(m, "Component")
         .def(py::init<>())
@@ -72,7 +72,7 @@ void BindCore(py::module_& m) {
         // We use reference policy so Python doesn't try to take ownership and delete the parent/children
         .def("get_parent", &GameObject::GetParent, py::return_value_policy::reference)
         .def("get_children", &GameObject::GetChildren, py::return_value_policy::reference)
-        .def("get_child_by_name", &GameObject::GetChildByName, py::return_value_policy::reference, "Recursively searches for a child GameObject by its name.")
+        .def("get_child_by_name", &GameObject::GetChildByName, py::return_value_policy::reference, py::arg("name"), "Recursively searches for a child GameObject by its name.")
         // We return GameObject* directly. Pybind11 will apply the reference policy automatically
         // and convert nullptr to Python's None safely.
         .def_static("spawn", [](const std::string& name) -> GameObject* {
@@ -91,7 +91,7 @@ void BindCore(py::module_& m) {
             }
 
             return newGo;
-        }, py::return_value_policy::reference)
+        }, py::return_value_policy::reference, py::arg("name"))
         // Allows Python scripts to spawn a completely pre-configured entity from a JSON file
         .def_static("instantiate", [](const std::string& prefabPath) -> GameObject* {
             // Safety check
@@ -108,7 +108,7 @@ void BindCore(py::module_& m) {
             }
 
             return newGo;
-        }, py::return_value_policy::reference)
+        }, py::return_value_policy::reference, py::arg("prefab_path"))
         // Expose the Destroy method so Python can schedule objects for deletion
         .def("destroy", &GameObject::Destroy)
         .def("get_component", [](GameObject& go, py::object type_obj) -> py::object {
@@ -139,7 +139,7 @@ void BindCore(py::module_& m) {
             
             // Return None if the component is neither native nor a matching Python script
             return py::none();
-        })
+        }, py::arg("type_obj"))
         .def("add_component", [](GameObject& go, py::object type_obj, py::args args) -> py::object {
             std::string type_name = py::str(py::getattr(type_obj, "__name__"));
             
@@ -151,7 +151,7 @@ void BindCore(py::module_& m) {
 
             std::cerr << "[Python] Unknown component type: " << type_name << std::endl;
             return py::none();
-        });
+        }, py::arg("type_obj"));
 
     py::class_<Engine>(m, "SceneManager")
         .def_static("load_scene", [](const std::string& path) {
@@ -161,7 +161,7 @@ void BindCore(py::module_& m) {
             else {
                 std::cerr << "[Python] Cannot load scene: Engine is null!" << std::endl;
             }
-        });
+        }, py::arg("name"));
 
     py::class_<Scene>(m, "Scene")
         .def_static("find_object_by_name", 
@@ -180,7 +180,7 @@ void BindCore(py::module_& m) {
                 }
                 return {};
             },
-            py::return_value_policy::reference
+            py::return_value_policy::reference, py::arg("target_tag")
         )
         .def_static("get_all_objects", []() -> std::vector<GameObject*> {
             std::vector<GameObject*> rawObjects;
@@ -211,16 +211,16 @@ void BindCore(py::module_& m) {
     );
 
     py::class_<GameStateManager>(m, "Globals")
-        .def_static("set_int", &GameStateManager::SetInt)
+        .def_static("set_int", &GameStateManager::SetInt, py::arg("key"), py::arg("value"))
         .def_static("get_int", &GameStateManager::GetInt, py::arg("key"), py::arg("default_val") = 0)
         
-        .def_static("set_float", &GameStateManager::SetFloat)
+        .def_static("set_float", &GameStateManager::SetFloat, py::arg("key"), py::arg("value"))
         .def_static("get_float", &GameStateManager::GetFloat, py::arg("key"), py::arg("default_val") = 0.0f)
         
-        .def_static("set_bool", &GameStateManager::SetBool)
+        .def_static("set_bool", &GameStateManager::SetBool, py::arg("key"), py::arg("value"))
         .def_static("get_bool", &GameStateManager::GetBool, py::arg("key"), py::arg("default_val") = false)
         
-        .def_static("set_string", &GameStateManager::SetString)
+        .def_static("set_string", &GameStateManager::SetString, py::arg("key"), py::arg("value"))
         .def_static("get_string", &GameStateManager::GetString, py::arg("key"), py::arg("default_val") = "");
 
     py::class_<ScriptableObject, PyScriptableObject>(m, "ScriptableObject")
@@ -245,17 +245,17 @@ void BindCore(py::module_& m) {
                 
                 callback(pyPayload);
             });
-        })
-        .def_static("unsubscribe", &EventBus::Unsubscribe)
+        }, py::arg("event_name"), py::arg("callback"))
+        .def_static("unsubscribe", &EventBus::Unsubscribe, py::arg("event_name"), py::arg("listener_id"))
         .def_static("publish", [](const std::string& eventName, py::object pyPayload) {
             // Bridge: Python Dict -> C++ nlohmann::json
             py::module_ json = py::module_::import("json");
             std::string jsonStr = py::cast<std::string>(json.attr("dumps")(pyPayload));
             
             EventBus::Publish(eventName, nlohmann::json::parse(jsonStr));
-        })
+        }, py::arg("event_name"), py::arg("payload"))
         // Overload to allow publishing without a payload
         .def_static("publish_empty", [](const std::string& eventName) {
             EventBus::Publish(eventName);
-        });
+        }, py::arg("event_name"));
 }

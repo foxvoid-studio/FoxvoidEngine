@@ -76,7 +76,7 @@ class GameObject:
         """Returns a list of all direct children attached to this object."""
         ...
 
-    def get_child_by_name(self) -> Optional['GameObject']:
+    def get_child_by_name(self, name: str) -> Optional['GameObject']:
         """Recursively searches for a child GameObject by its name."""
         ...
 
@@ -515,6 +515,15 @@ class Keys:
     KEY_VOLUME_UP: int
     KEY_VOLUME_DOWN: int
 
+    # Codes for actions only (Settings > Input Settings): Input.is_key_down does not support them
+    MOUSE_LEFT: int
+    MOUSE_RIGHT: int
+    MOUSE_MIDDLE: int
+
+    INPUT_TOUCH_1: int
+    INPUT_TOUCH_2: int
+    INPUT_TOUCH_3: int
+
 
 class Input:
     """Handles keyboard and mouse inputs from the engine."""
@@ -729,14 +738,14 @@ class Animator2d(Component):
     def playback_speed(self, value: float) -> None:
         ...
 
-    def add_animation(self, name: str, frames: list[int], frame_duration: float, loop: bool, flip_x: bool = False, flip_y: bool = False, events: dict[int, List[str]] = {}) -> None:
+    def add_animation(self, name: str, frames: list[int], frame_duration: float, loop: LoopMode, flip_x: bool = False, flip_y: bool = False, events: dict[int, List[str]] = {}) -> None:
         """
         Registers a new animation state.
         
         :param name: The identifier for the animation (e.g., "walk", "idle").
         :param frames: A list of frame indices in the sprite sheet.
         :param frame_duration: Time in seconds each frame is displayed.
-        :param loop: If True, the animation restarts automatically.
+        :param loop: What happens after the last frame (e.g., LoopMode.Loop).
         """
         ...
 
@@ -1132,7 +1141,7 @@ class Globals:
     def get_float(key: str, default_val: float = 0.0) -> float: ...
 
     @staticmethod
-    def set_bool(key: str, value: int) -> None: ...
+    def set_bool(key: str, value: bool) -> None: ...
 
     @staticmethod
     def get_bool(key: str, default_val: bool = False) -> bool: ...
@@ -1145,6 +1154,8 @@ class Globals:
 
 
 class AudioSource(Component):
+    def __init__(self) -> None: ...
+
     def load_sfx(self, name: str, path: str) -> None: ...
     def play_sfx(self, name: str) -> None: ...
     
@@ -1157,17 +1168,25 @@ class AudioSource(Component):
 class RaycastHit:
     """Contains information about a raycast impact."""
     
-    hit: bool
-    """True if the ray hit a solid object or a TileMap."""
-    
-    collider: Optional[GameObject]
-    """The object hit by the ray (can be None if nothing was hit)."""
-    
-    point: Tuple[float, float]
-    """The exact (x, y) world coordinates of the impact point."""
-    
-    distance: float
-    """The distance between the ray's origin and the impact point."""
+    @property
+    def hit(self) -> bool:
+        """True if the ray hit a solid object or a TileMap."""
+        ...
+
+    @property
+    def collider(self) -> Optional[GameObject]:
+        """The object hit by the ray (can be None if nothing was hit)."""
+        ...
+
+    @property
+    def point(self) -> Tuple[float, float]:
+        """The exact (x, y) world coordinates of the impact point."""
+        ...
+
+    @property
+    def distance(self) -> float:
+        """The distance between the ray's origin and the impact point."""
+        ...
 
 
 class Physics:
@@ -1183,11 +1202,11 @@ class Physics:
         ...
 
 
-class ButtonState:
+class ButtonState(Enum):
     """Represents the current interaction state of a Button component."""
-    Normal: 'ButtonState'
-    Hovered: 'ButtonState'
-    Pressed: 'ButtonState'
+    Normal = 0
+    Hovered = 1
+    Pressed = 2
 
 
 class ButtonTransition(Enum):
@@ -1630,8 +1649,11 @@ class HttpResponse:
     """
     Represents the result of an HTTP request.
     """
-    status_code: int
-    body: str
+    @property
+    def status_code(self) -> int: ...
+
+    @property
+    def body(self) -> str: ...
 
 
 class HttpClient:

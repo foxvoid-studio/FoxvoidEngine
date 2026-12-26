@@ -17,8 +17,7 @@
 
 void BindMathAndPhysics(py::module_& m) {
     py::class_<Vector2>(m, "Vector2")
-        .def(py::init<>()) // Default constructor
-        .def(py::init<float, float>(), py::arg("x"), py::arg("y")) // Constructor with params
+        .def(py::init<float, float>(), py::arg("x") = 0.0f, py::arg("y") = 0.0f)
         // def_readwrite exposes the public member variable directly with direct memory access
         .def_readwrite("x", &Vector2::x)
         .def_readwrite("y", &Vector2::y)
@@ -45,7 +44,7 @@ void BindMathAndPhysics(py::module_& m) {
         })
         .def("distance_to", [](const Vector2& a, const Vector2& b) {
             return Vector2Distance(a, b);
-        })
+        }, py::arg("other"))
         .def("normalized", [](const Vector2& a) {
             return Vector2Normalize(a);
         })
@@ -56,9 +55,8 @@ void BindMathAndPhysics(py::module_& m) {
         });
 
     py::class_<Rectangle>(m, "Rectangle")
-        .def(py::init<>())
-        .def(py::init<float, float, float, float>(), 
-             py::arg("x"), py::arg("y"), py::arg("width"), py::arg("height"))
+        .def(py::init<float, float, float, float>(),
+             py::arg("x") = 0.0f, py::arg("y") = 0.0f, py::arg("width") = 0.0f, py::arg("height") = 0.0f)
         .def_readwrite("x", &Rectangle::x)
         .def_readwrite("y", &Rectangle::y)
         .def_readwrite("width", &Rectangle::width)
@@ -165,7 +163,7 @@ void BindMathAndPhysics(py::module_& m) {
             Vector2 d = { direction[0].cast<float>(), direction[1].cast<float>() };
             Scene& activeScene = Engine::Get()->GetActiveScene();
             return PhysicsEngine::Raycast(activeScene, o, d, distance);
-        });
+        }, py::arg("origin"), py::arg("direction"), py::arg("distance"));
 
     py::class_<CircleCollider, Component>(m, "CircleCollider")
         .def(py::init<float>(), py::arg("radius") = 25.0f)

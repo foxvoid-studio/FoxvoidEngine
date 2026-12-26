@@ -137,15 +137,15 @@ void BindInput(py::module_& m) {
     py::module_ input = m.def_submodule("Input", "Engine Input API");
 
     // Direct key mapping
-    input.def("is_key_down", [](int key) { return IsKeyDown(key); });
-    input.def("is_key_pressed", [](int key) { return IsKeyPressed(key); });
+    input.def("is_key_down", [](int key) { return IsKeyDown(key); }, py::arg("key"));
+    input.def("is_key_pressed", [](int key) { return IsKeyPressed(key); }, py::arg("key"));
 
     // Action-based mapping
     input.def("is_action_down", [](const std::string& action) {
         return InputManager::IsActionDown(action);
-    });
+    }, py::arg("action"));
 
     input.def("is_action_pressed", [](const std::string& action) {
         return InputManager::IsActionPressed(action);
-    });
+    }, py::arg("action"));
 }

@@ -1,0 +1,19 @@
+{
+    "gameObjects": [
+        {
+            "id": 1,
+            "parentId": 0,
+            "isActive": true,
+            "name": "StubChecker",
+            "tag": "Untagged",
+            "components": [
+                {
+                    "type": "ScriptComponent",
+                    "scriptUUID": 8215550731234008001,
+                    "className": "CheckStubs",
+                    "properties": {}
+                }
+            ]
+        }
+    ]
+}

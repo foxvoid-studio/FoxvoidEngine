@@ -342,12 +342,21 @@ Ajouté au 2.2. Hypothèse issue de la lecture du code, **à confirmer** en prem
   - Vérification : `tests/smoke` compilé avec les options de `WindowsBuilder`, empaqueté puis lancé sous Windows 11 sans Python avec `--frames 120` : `[SmokeTest] OK`, code 0. Un script en échec donne le code 1. Le parcours complet depuis le menu d'export de l'éditeur n'a pas été testé (voir 2.17).
   - **Reste ouvert, sans ticket :** l'export lancé depuis un hôte Windows utilise le Python installé et ne copie ni DLL ni bibliothèque standard.
 
-### [ ] 2.10 — Contrôle en CI entre les bindings et les stubs
+### [x] 2.10 — Contrôle en CI entre les bindings et les stubs
 Ajouté au 2.3. À faire de préférence avant le chantier 4, qui élargit l'API.
 - La source unique n'empêche pas d'oublier un binding dans `foxvoid/__init__.pyi` : `PersistentComponent`, `on_animation_event` et `ButtonTransition.None_` étaient faux sans que rien ne le signale.
 - Piste : comparer le module `foxvoid` réel, chargé dans l'interpréteur embarqué (projet de test lancé par `FoxvoidStandalone`), au `.pyi` lu avec `ast`. Une lecture des `Bind*.cpp` par expressions régulières serait plus fragile.
 - Exceptions à prévoir : `VFSLoader` et `VFSFinder` sont internes, donc absents des stubs. Les attributs de configuration de `Component` (`__readonly__`, `__ranges__`, `__tooltips__`…) n'existent que dans les stubs.
 - **Fini quand :** la CI échoue si une classe, une méthode ou une valeur d'enum existe d'un seul côté.
+- **Fait le 2026-12-26.** Notes :
+  - `tests/stubs/` est un projet de test lancé par `FoxvoidStandalone --frames 5`. `check_stubs.py` compare le vrai module au `.pyi` que le moteur écrit au chargement, liste tous les écarts, puis lève une exception. Voir `docs/building.md`.
+  - Ajouté au ticket : le contrôle porte aussi sur les parents, la lecture seule des attributs, et le nom, l'ordre et le caractère facultatif des paramètres. Tout paramètre d'un binding doit donc avoir un `py::arg`, sauf ceux des opérateurs.
+  - **Les types ne sont pas comparés** : à vérifier à la relecture.
+  - 52 écarts corrigés, dont `get_child_by_name` sans paramètre dans les stubs, les constantes `Keys.MOUSE_*` et `Keys.INPUT_TOUCH_*` absentes, et des `py::arg` manquants. Deux types faux aussi, trouvés à la main : `add_animation` (`loop` est un `LoopMode`, pas un `bool`) et `Globals.set_bool`.
+  - `Vector2` et `Rectangle` ont un seul constructeur à valeurs par défaut : `Vector2(1.0)` est accepté.
+  - Les signatures sont lues dans les docstrings de pybind11. Une signature illisible fait échouer le contrôle : à surveiller lors d'une mise à jour de pybind11.
+  - `CheckStubs` doit rester la première classe de son fichier, à cause du bug décrit au 2.13.
+  - Vérification, sur une copie du dépôt (Linux, Debug, Python 3.12) : contrôle et smoke test réussis, et 7 stubs faussés exprès tous détectés. L'éditeur n'a pas été compilé et l'étape de CI n'a pas encore tourné sur GitHub.
 
 ### [ ] 2.11 — Pointeurs bruts entre composants voisins
 Ajouté au 2.4.

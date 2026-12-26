@@ -16,14 +16,14 @@
 void BindGraphics(py::module_& m) {
     m.def("set_pixel_art_mode", [](bool enable) {
         Graphics::pixelArtMode = enable;
-    });
+    }, py::arg("enable"));
     
     m.def("is_pixel_art_mode", []() {
         return Graphics::pixelArtMode;
     });
 
     py::class_<SpriteRenderer, Component>(m, "SpriteRenderer")
-        .def(py::init<std::string>())
+        .def(py::init<std::string>(), py::arg("texture_path"))
         .def_property_readonly("width", &SpriteRenderer::GetWidth)
         .def_property_readonly("height", &SpriteRenderer::GetHeight)
         .def("set_tint", &SpriteRenderer::SetTint, 
@@ -49,7 +49,7 @@ void BindGraphics(py::module_& m) {
     );
 
     py::class_<SpriteSheetRenderer, Component>(m, "SpriteSheetRenderer")
-        .def(py::init<std::string, int, int>())
+        .def(py::init<std::string, int, int>(), py::arg("texture_path"), py::arg("columns"), py::arg("rows"))
         .def_readwrite("is_hud", &SpriteSheetRenderer::isHUD)
         .def_readwrite("preserve_aspect", &SpriteSheetRenderer::preserveAspect)
 
@@ -141,7 +141,7 @@ void BindGraphics(py::module_& m) {
             py::arg("flip_y") = false,
             py::arg("events") = std::unordered_map<int, std::vector<std::string>>()
         )
-        .def("play", &Animator2d::Play)
+        .def("play", &Animator2d::Play, py::arg("name"))
         .def("pause", &Animator2d::Pause)
         .def("resume", &Animator2d::Resume)
         .def("stop", &Animator2d::Stop)
@@ -186,7 +186,7 @@ void BindGraphics(py::module_& m) {
         .def_readwrite("anchor", &Camera2d::anchor)
         .def_readwrite("is_main", &Camera2d::isMain)
         .def_readwrite("background_color", &Camera2d::backgroundColor)
-        .def("shake", &Camera2d::Shake);
+        .def("shake", &Camera2d::Shake, py::arg("intensity"), py::arg("duration"));
 
     ComponentRegistry::Register<Camera2d>("Camera2d",
         [](GameObject& go, py::args args) -> py::object {
@@ -214,16 +214,16 @@ void BindGraphics(py::module_& m) {
         .def_readonly("grid_height", &TileMap::gridHeight)
         .def_readwrite("tile_spacing", &TileMap::tileSpacing)
         // Expose public methods
-        .def("add_tileset", py::overload_cast<const std::string&>(&TileMap::AddTileset))
+        .def("add_tileset", py::overload_cast<const std::string&>(&TileMap::AddTileset), py::arg("path"))
         .def("clear_tilesets", &TileMap::ClearTilesets)
         .def("get_tilesets", &TileMap::GetTilesets, py::return_value_policy::reference_internal)
-        .def("resize", &TileMap::ResizeMap)
-        .def("add_layer", &TileMap::AddLayer)
-        .def("get_tile", &TileMap::GetTile)
-        .def("set_tile", &TileMap::SetTile)
+        .def("resize", &TileMap::ResizeMap, py::arg("new_width"), py::arg("new_height"))
+        .def("add_layer", &TileMap::AddLayer, py::arg("name"))
+        .def("get_tile", &TileMap::GetTile, py::arg("layer_index"), py::arg("x"), py::arg("y"))
+        .def("set_tile", &TileMap::SetTile, py::arg("layer_index"), py::arg("x"), py::arg("y"), py::arg("global_tile_id"))
         // Overloaded methods to get a layer by index or by name
-        .def("get_layer", py::overload_cast<int>(&TileMap::GetLayer), py::return_value_policy::reference_internal)
-        .def("get_layer", py::overload_cast<const std::string&>(&TileMap::GetLayer), py::return_value_policy::reference_internal);
+        .def("get_layer", py::overload_cast<int>(&TileMap::GetLayer), py::return_value_policy::reference_internal, py::arg("index"))
+        .def("get_layer", py::overload_cast<const std::string&>(&TileMap::GetLayer), py::return_value_policy::reference_internal, py::arg("name"));
 
     ComponentRegistry::Register<TileMap>("TileMap", 
         [](GameObject& go, py::args args) -> py::object {

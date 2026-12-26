@@ -59,6 +59,24 @@ code non-zero. Setting `FOXVOID_SMOKE_FAIL=1` makes the smoke script fail on
 purpose: the CI uses it to check that a failing script turns the run red.
 
 
+## Python stub check
+
+`tests/stubs/` compares the real `foxvoid` module with `foxvoid/__init__.pyi`.
+The CI runs it after each build. Run it after any change to the bindings:
+
+    cmake --build build -j
+    cd tests/stubs
+    ../../build/FoxvoidStandalone . --frames 5
+
+It passes when the exit code is 0 and the output contains `[StubCheck] OK`.
+Otherwise, each `[StubCheck]` line describes one difference: a class, function,
+attribute or enum value that exists on one side only, a different base class,
+a read-only mismatch, or different parameters. Give every parameter a name with
+`py::arg`, the same as in the stubs.
+
+Types are **not** compared: check them by hand.
+
+
 ## Packing a project
 
 `FoxvoidPacker` (built with the desktop targets) writes a `data.pak` without the

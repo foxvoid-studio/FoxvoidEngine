@@ -78,6 +78,14 @@ jobs:
             exit 1
           fi
 
+      # Lists every difference between the bindings and foxvoid/__init__.pyi
+      - name: Python stubs match the bindings
+        working-directory: tests/stubs
+        timeout-minutes: 5
+        run: |
+          xvfb-run -a ../../build/FoxvoidStandalone . --frames 5 2>&1 | tee "$RUNNER_TEMP/stubs.log"
+          grep -q "\[StubCheck\] OK" "$RUNNER_TEMP/stubs.log"
+
       # Same run as an exported game: no project argument, so the Standalone mounts
       # the data.pak of the current folder (VFS, VFSFinder) and nothing comes from disk
       - name: Smoke test from data.pak

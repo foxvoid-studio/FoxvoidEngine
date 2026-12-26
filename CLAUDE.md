@@ -118,7 +118,7 @@ tools/                 packer (data.pak), generate_architecture.py (schéma gén
 1. La classe hérite de `Component` : `GetName()`, `Serialize()`, `Deserialize()`, et `OnInspector()` sous `#ifndef STANDALONE_MODE`.
 2. Enregistrement dans `src/scene/ComponentRegistration.cpp`.
 3. Binding pybind11 dans `src/scripting/bindings/Bind*.cpp`.
-4. Stubs Python dans `foxvoid/__init__.pyi`, la seule source. CMake les embarque dans le moteur.
+4. Stubs Python dans `foxvoid/__init__.pyi`, la seule source. CMake les embarque dans le moteur. La CI les compare aux bindings (`tests/stubs`), sauf les types : chaque paramètre du binding a un `py::arg` du même nom que dans les stubs.
 5. Si le composant est éditable à la souris, une commande d'undo/redo dans `src/editor/commands/`.
 6. Documentation dans `docs/scripting_api.md` si l'API Python change.
 7. Un commentaire en anglais juste au-dessus de la classe, sans ligne vide : il sert de description dans le schéma d'architecture.
