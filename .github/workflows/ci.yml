@@ -129,7 +129,7 @@ jobs:
           test -f build-web/data.pak
           source vendor/emsdk/emsdk_env.sh
           # Same options as the editor exporter (src/editor/build/WebBuilder.cpp)
-          emcmake cmake -B build-web -DCMAKE_BUILD_TYPE=Release -DPLATFORM=Web -DPYBIND11_FINDPYTHON=OFF
+          emcmake cmake -B build-web -DCMAKE_BUILD_TYPE=Release -DPLATFORM=Web
 
       - name: Build (FoxvoidStandalone)
         run: |

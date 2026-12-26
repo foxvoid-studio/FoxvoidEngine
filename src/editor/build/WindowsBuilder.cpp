@@ -11,7 +11,6 @@ bool WindowsBuilder::Configure(const std::string& buildDir, const std::string& e
     Build::LogMessage("Host is Unix. Cross-compiling for Windows using MinGW...");
 
     cmakeConfigCmd += " -DCMAKE_TOOLCHAIN_FILE=\"" + engineRoot + "/cmake/mingw-toolchain.cmake\"";
-    cmakeConfigCmd += " -DPYBIND11_FINDPYTHON=OFF";
 
 #elif defined(_WIN32)
     // HOST is Windows, TARGET is Windows -> Native Compilation

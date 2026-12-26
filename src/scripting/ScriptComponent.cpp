@@ -694,7 +694,7 @@ void ScriptComponent::OnInspector() {
                 }
             }
             else {
-                std::string typeName = py::str(value.get_type().attr("__name__"));
+                std::string typeName = py::str(py::type::handle_of(value).attr("__name__"));
                 ImGui::TextDisabled("%s : [%s]", key.c_str(), typeName.c_str());
             }
 

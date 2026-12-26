@@ -68,8 +68,6 @@ bool AndroidBuilder::Configure(const std::string& buildDir, const std::string& e
     // Tell Raylib we are building for Android
     cmakeConfigCmd += " -DPLATFORM=Android";
 
-    cmakeConfigCmd += " -DPYBIND11_FINDPYTHON=OFF"; 
-
     return Build::ExecuteCommandWithOutput(cmakeConfigCmd, 0, 10) == 0;
 }
 

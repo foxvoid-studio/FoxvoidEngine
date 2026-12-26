@@ -202,14 +202,16 @@ else()
     find_package(Python3 COMPONENTS Interpreter Development Development.Embed REQUIRED)
 endif()
 
-# 2. pybind11 v2.11.1 (2023-07-17)
-# Works with the system Python 3.14 (checked at runtime), although official
-# support for 3.14 only starts with pybind11 3.0.
+# 2. pybind11 v3.1.0 (2026-08-06)
 FetchContent_Declare(
     pybind11
     GIT_REPOSITORY https://github.com/pybind/pybind11.git
-    GIT_TAG        8a099e44b3d5f85b20f05828d919d2332a8de841
+    GIT_TAG        97bf890db679505a14dfe547a5e77bb2bd05dc90
 )
+# Always use the Python3 selected above. When this option is OFF, pybind11 searches
+# for Python on its own and picks the headers of the host when cross-compiling.
+# FORCE also fixes the build folders that still have OFF in their cache.
+set(PYBIND11_FINDPYTHON ON CACHE BOOL "Use the Python3 selected by the engine" FORCE)
 FetchContent_MakeAvailable(pybind11)
 
 # =========================================================================

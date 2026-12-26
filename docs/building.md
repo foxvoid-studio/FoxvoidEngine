@@ -79,6 +79,6 @@ The Web link preloads `data.pak` from the build folder, so pack a project
 into it before building:
 
     source vendor/emsdk/emsdk_env.sh
-    emcmake cmake -B build-web -DCMAKE_BUILD_TYPE=Release -DPLATFORM=Web -DPYBIND11_FINDPYTHON=OFF
+    emcmake cmake -B build-web -DCMAKE_BUILD_TYPE=Release -DPLATFORM=Web
     ./build/FoxvoidPacker tests/smoke build-web/data.pak
     cmake --build build-web --target FoxvoidStandalone

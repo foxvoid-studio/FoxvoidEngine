@@ -36,9 +36,6 @@ bool WebBuilder::Configure(const std::string& buildDir, const std::string& engin
     // Tell Raylib and our Engine we are building for the Web
     cmakeConfigCmd += " -DPLATFORM=Web";
 
-    // Disable standard Pybind11 discovery, we will inject our Wasm Python manually in the CMakeLists.txt
-    cmakeConfigCmd += " -DPYBIND11_FINDPYTHON=OFF"; 
-
     return Build::ExecuteCommandWithOutput(cmakeConfigCmd, 0, 10) == 0;
 }
 

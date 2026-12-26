@@ -314,13 +314,18 @@ Ce ticket reprend `todo.md`. Il est fait avant la v1 parce qu'il change le forma
   - Le smoke test vérifie une TileMap à deux couches, depuis le disque et depuis le `.pak`. Aucune scène n'était à convertir.
   - Vérification, sur une copie du dépôt (Linux, Debug) : build des trois exécutables, smoke tests, éditeur avec `--frames 30`, aller-retour par fichier identique jusqu'à 1000×1000 sur trois couches, données invalides. L'essai à la souris dans l'éditeur est reporté au 2.17. Les builds Web, Windows et Android n'ont pas été testés.
 
-### [ ] 2.8 — Monter pybind11 en 3.x
+### [x] 2.8 — Monter pybind11 en 3.x
 Ajouté au 0.2. À faire après le 0.3, pour que le smoke test valide la montée.
 - Le moteur utilise pybind11 v2.11.1 (figé au 0.2) avec le Python 3.14 du système. Ça fonctionne à l'exécution, mais le support officiel de 3.13 arrive en 2.13 et celui de 3.14 en 3.0. La dernière version au 2026-12-22 est la v3.1.0.
 - Relire les bindings (`src/scripting/bindings/`) pour les API retirées ou changées en 3.0.
 - Vérifier la cohérence avec les Python embarqués des exports (3.11 pour Windows et Web, 3.10 pour Android), tous supportés par pybind11 3.x.
 - Pour tester sans toucher au dépôt : `-DFETCHCONTENT_SOURCE_DIR_PYBIND11=<clone>` dans un dossier de build à part.
 - **Fini quand :** pybind11 est figé sur un SHA de la série 3.x, les quatre cibles compilent et le smoke test passe.
+- **Fait le 2026-12-26.** pybind11 est figé sur `97bf890` (v3.1.0). Notes :
+  - Aucun binding à changer. Seul `get_type()`, déprécié, est remplacé par `py::type::handle_of()` dans `ScriptComponent` et `ScriptableObject`.
+  - `PYBIND11_FINDPYTHON=OFF`, passé par les builders, était ignoré en 2.11.1 mais respecté en 3.x : l'export Windows prenait alors les en-têtes Python de l'hôte et ne compilait plus. `CMakeLists.txt` force maintenant `ON`, ce qui corrige aussi les dossiers de build existants, et l'option a disparu des builders, de la CI et de la documentation.
+  - `py::enum_` est conservé, bien que déprécié : `py::native_enum` changerait l'API Python. `py::smart_holder` n'est pas utilisé.
+  - Vérification : les quatre cibles compilent sur une copie du dépôt (Linux avec Python 3.12, MinGW, emsdk 5.0.7, NDK r27c). Smoke tests et éditeur avec `--frames 30` sous Linux. Un script de 22 contrôles donne le même résultat en 2.11.1 et en 3.1.0. Les exports Windows, Web et Android n'ont pas été exécutés, et Python 3.14 n'a pas été testé.
 
 ### [ ] 2.9 — Bibliothèque standard Python dans l'export Windows
 Ajouté au 2.2. Hypothèse issue de la lecture du code, **à confirmer** en premier.
@@ -383,6 +388,12 @@ Ajouté au 2.7.
 - Piste : garder l'entrée avec son UUID et enregistrer son nombre de tuiles dans la scène, pour conserver les plages d'identifiants, puis journaliser une erreur.
 - **Fini quand :** ouvrir puis enregistrer une scène dont une texture manque ne change ni ses tilesets ni ses tuiles, et l'erreur est visible.
 
+### [ ] 2.18 — Build Windows en CI
+Ajouté au 2.8, dont la montée de pybind11 cassait l'export Windows sans que la CI puisse le voir. À faire avant le chantier 3.
+- Ajouter un job qui compile `FoxvoidStandalone` avec MinGW-w64 et `cmake/mingw-toolchain.cmake`, avec les mêmes options que `WindowsBuilder`.
+- Vérifier que l'exécutable et les DLL Python sont présents à côté l'un de l'autre.
+- **Fini quand :** la CI compile la cible Windows à chaque push et pull request sur `main`, et reste verte.
+
 ### [ ] 2.17 — Tutoriels de jeux 2D et tests manuels du chantier 2
 Ajouté au 2.7, à la demande de l'utilisateur. **À faire en dernier dans le chantier 2.**
 - L'utilisateur ne fait pas de test manuel pendant les tickets du chantier 2. Claude rédige à la fin plusieurs tutoriels de petits jeux 2D, que l'utilisateur suit pour tout tester d'un coup.
@@ -391,7 +402,8 @@ Ajouté au 2.7, à la demande de l'utilisateur. **À faire en dernier dans le ch
   - 2.5 : fluidité à 144 Hz avec une caméra qui suit, bouton « Save » de « Physics Settings » ;
   - 2.6 : bouton Stop pendant une requête HTTP lente ;
   - 2.7 : TileMap à deux couches (peindre, enregistrer, recharger), undo après un changement de taille de la grille, collisions avec une couche solide ;
-  - exports Web, Windows et Android d'un des jeux.
+  - 2.8 : dans l'inspecteur, une variable enum, une variable d'un type non géré (affichée `nom : [Type]`) et un `ScriptableObject` ; modifier un script pendant le Play (hot reload) ;
+  - exports Web, Windows et Android d'un des jeux, avec des scripts Python qui s'exécutent (2.8).
 - **À décider :** où vivent les tutoriels (site MkDocs ou hors du dépôt). S'ils entraînent trop de travail pour un ticket, faire un ticket par jeu.
 - **Fini quand :** l'utilisateur a suivi les tutoriels, tous les points de la liste sont vérifiés, et chaque bug trouvé est corrigé ou a son ticket.
 
@@ -618,4 +630,4 @@ Idées notées pour ne pas les perdre. **Rien ici ne bloque la v1**, et aucun de
 | 2.8 | 2.7 | | 3.14 | 4.18 et règle transverse |
 | 2.9 | 0.3 | | 3.15 | 4.3 (début) et 4.19 |
 
-Nouveaux tickets : 3.1 à 3.4 (raylib 6), 2.8 (pybind11 3.x, ajouté au 0.2), 2.12 et 2.13 (ajoutés au 2.5), 2.14 (ajouté au 2.12), 2.15 (ajouté au 2.6), 2.16 et 2.17 (ajoutés au 2.7), 0.4 (build Web en CI, découpé du 0.3 ; fait, avec l'empaqueteur `FoxvoidPacker`).
+Nouveaux tickets : 3.1 à 3.4 (raylib 6), 2.8 (pybind11 3.x, ajouté au 0.2), 2.12 et 2.13 (ajoutés au 2.5), 2.14 (ajouté au 2.12), 2.15 (ajouté au 2.6), 2.16 et 2.17 (ajoutés au 2.7), 2.18 (build Windows en CI, ajouté au 2.8), 0.4 (build Web en CI, découpé du 0.3 ; fait, avec l'empaqueteur `FoxvoidPacker`).
