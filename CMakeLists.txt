@@ -338,15 +338,37 @@ target_include_directories(FoxvoidStandalone PRIVATE src)
 if (CMAKE_CROSSCOMPILING AND WIN32)
     target_link_options(FoxvoidStandalone PRIVATE -static -static-libgcc -static-libstdc++)
 
-    # The game needs the Python runtime next to its executable. The DLLs come from the
-    # archive pinned above, and a missing file fails the build.
+    # The game must run on a PC without Python, so the whole runtime is shipped with it:
+    # - the DLLs and python311._pth, next to the executable
+    # - the standard library (zip) and its native modules, in python/
+    # Everything comes from the archive pinned above, and a missing file fails the build.
+    set(PYTHON_WIN_DIR "${python_win_deps_SOURCE_DIR}/tools")
+    set(PYTHON_GAME_DIR "$<TARGET_FILE_DIR:FoxvoidStandalone>/python")
+
+    # Packaging and development tools are useless in a game
+    file(GLOB PYTHON_WIN_STDLIB RELATIVE "${PYTHON_WIN_DIR}/Lib" "${PYTHON_WIN_DIR}/Lib/*")
+    list(REMOVE_ITEM PYTHON_WIN_STDLIB
+        distutils ensurepip lib2to3 pydoc_data site-packages venv
+    )
+    file(GLOB PYTHON_WIN_MODULES "${PYTHON_WIN_DIR}/DLLs/*.pyd" "${PYTHON_WIN_DIR}/DLLs/*.dll")
+
     add_custom_command(TARGET FoxvoidStandalone POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            "${python_win_deps_SOURCE_DIR}/tools/python311.dll"
-            "${python_win_deps_SOURCE_DIR}/tools/vcruntime140.dll"
-            "${python_win_deps_SOURCE_DIR}/tools/vcruntime140_1.dll"
+            "${PYTHON_WIN_DIR}/python311.dll"
+            "${PYTHON_WIN_DIR}/vcruntime140.dll"
+            "${PYTHON_WIN_DIR}/vcruntime140_1.dll"
+            "${CMAKE_SOURCE_DIR}/cmake/python311._pth"
             "$<TARGET_FILE_DIR:FoxvoidStandalone>"
-        COMMENT "Copying the Python runtime DLLs"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${PYTHON_GAME_DIR}"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            ${PYTHON_WIN_MODULES}
+            "${PYTHON_WIN_DIR}/LICENSE.txt"
+            "${PYTHON_GAME_DIR}"
+        COMMAND ${CMAKE_COMMAND} -E tar cf "${PYTHON_GAME_DIR}/python311.zip" --format=zip
+            ${PYTHON_WIN_STDLIB}
+        # The paths stored in the zip are relative to this folder
+        WORKING_DIRECTORY "${PYTHON_WIN_DIR}/Lib"
+        COMMENT "Copying the Python runtime and its standard library"
         VERBATIM
     )
 endif()

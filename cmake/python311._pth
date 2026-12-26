@@ -1,0 +1,5 @@
+# Python search path of the exported Windows games, relative to this file.
+# While this file sits next to python311.dll, Python ignores PYTHONHOME, PYTHONPATH
+# and the registry of the player's PC.
+python/python311.zip
+python

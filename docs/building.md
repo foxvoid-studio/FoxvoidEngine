@@ -82,3 +82,23 @@ into it before building:
     emcmake cmake -B build-web -DCMAKE_BUILD_TYPE=Release -DPLATFORM=Web
     ./build/FoxvoidPacker tests/smoke build-web/data.pak
     cmake --build build-web --target FoxvoidStandalone
+
+
+## Files of a Windows export
+
+The player does not need Python. The export folder is also the CMake build
+folder: ship only these files, and keep them together.
+
+| File | Content |
+|---|---|
+| `<Project_Name>.exe` | the game |
+| `data.pak` | the game assets |
+| `python311.dll`, `vcruntime140.dll`, `vcruntime140_1.dll` | Python runtime |
+| `python311._pth` | tells Python where its standard library is |
+| `python/` | standard library, native modules and Python license |
+
+Python ignores the environment variables and the registry of the player's PC.
+The `site` module is not loaded: in scripts, use `sys.exit()` instead of `exit()`.
+
+`pip`, `setuptools`, `ensurepip`, `venv`, `lib2to3`, `distutils` and `pydoc_data`
+are not shipped.

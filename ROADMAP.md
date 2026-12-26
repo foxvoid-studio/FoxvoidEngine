@@ -327,12 +327,20 @@ Ajouté au 0.2. À faire après le 0.3, pour que le smoke test valide la montée
   - `py::enum_` est conservé, bien que déprécié : `py::native_enum` changerait l'API Python. `py::smart_holder` n'est pas utilisé.
   - Vérification : les quatre cibles compilent sur une copie du dépôt (Linux avec Python 3.12, MinGW, emsdk 5.0.7, NDK r27c). Smoke tests et éditeur avec `--frames 30` sous Linux. Un script de 22 contrôles donne le même résultat en 2.11.1 et en 3.1.0. Les exports Windows, Web et Android n'ont pas été exécutés, et Python 3.14 n'a pas été testé.
 
-### [ ] 2.9 — Bibliothèque standard Python dans l'export Windows
+### [x] 2.9 — Bibliothèque standard Python dans l'export Windows
 Ajouté au 2.2. Hypothèse issue de la lecture du code, **à confirmer** en premier.
 - L'export Windows ne livre que `python311.dll` et les DLL VCRuntime, pas la bibliothèque standard. `ScriptEngine` crée l'interpréteur sans lui indiquer de chemin (`ScriptEngine.cpp`, vers la ligne 23). Sur un PC sans Python 3.11, l'initialisation risque d'échouer (module `encodings` introuvable).
 - Commencer par lancer un jeu exporté sur un Windows sans Python installé.
 - Piste : livrer la bibliothèque standard depuis `tools/Lib` de `python_win.zip`, et configurer le chemin avant de créer l'interpréteur.
 - **Fini quand :** un jeu exporté démarre et exécute un script Python sur un Windows sans Python.
+- **Fait le 2026-12-26.** Hypothèse confirmée : avec les trois DLL seules, l'initialisation de Python échoue. Notes :
+  - La commande post-build de `CMakeLists.txt` copie aussi `python311._pth` à côté du `.exe`, et crée `python/` : la bibliothèque standard en zip, les modules natifs (OpenSSL compris) et la licence, environ 13 Mo. Aucun changement en C++.
+  - `cmake/python311._pth` donne à Python son chemin de recherche. Les variables d'environnement et le registre du PC du joueur sont ignorés, et le module `site` n'est pas chargé (`exit()` n'existe pas, `sys.exit()` oui).
+  - Non livrés : `site-packages`, `ensurepip`, `venv`, `lib2to3`, `distutils` et `pydoc_data`.
+  - Python recompile les modules du zip à chaque lancement. Sur un disque Windows : environ 25 ms pour l'initialisation, 0,15 s pour `typing`, 0,4 s pour `asyncio`.
+  - **Tester sous Windows depuis WSL2 :** un `.exe` se lance directement depuis le shell Linux. Le Windows de l'utilisateur n'a pas de Python.
+  - Vérification : `tests/smoke` compilé avec les options de `WindowsBuilder`, empaqueté puis lancé sous Windows 11 sans Python avec `--frames 120` : `[SmokeTest] OK`, code 0. Un script en échec donne le code 1. Le parcours complet depuis le menu d'export de l'éditeur n'a pas été testé (voir 2.17).
+  - **Reste ouvert, sans ticket :** l'export lancé depuis un hôte Windows utilise le Python installé et ne copie ni DLL ni bibliothèque standard.
 
 ### [ ] 2.10 — Contrôle en CI entre les bindings et les stubs
 Ajouté au 2.3. À faire de préférence avant le chantier 4, qui élargit l'API.
@@ -391,7 +399,8 @@ Ajouté au 2.7.
 ### [ ] 2.18 — Build Windows en CI
 Ajouté au 2.8, dont la montée de pybind11 cassait l'export Windows sans que la CI puisse le voir. À faire avant le chantier 3.
 - Ajouter un job qui compile `FoxvoidStandalone` avec MinGW-w64 et `cmake/mingw-toolchain.cmake`, avec les mêmes options que `WindowsBuilder`.
-- Vérifier que l'exécutable et les DLL Python sont présents à côté l'un de l'autre.
+- Vérifier que l'exécutable, les DLL Python, `python311._pth` et `python/python311.zip` sont présents (2.9).
+- Étudier l'exécution du smoke test sous Windows en CI, si OpenGL 3.3 y est disponible (ajouté au 2.9).
 - **Fini quand :** la CI compile la cible Windows à chaque push et pull request sur `main`, et reste verte.
 
 ### [ ] 2.17 — Tutoriels de jeux 2D et tests manuels du chantier 2
@@ -403,6 +412,7 @@ Ajouté au 2.7, à la demande de l'utilisateur. **À faire en dernier dans le ch
   - 2.6 : bouton Stop pendant une requête HTTP lente ;
   - 2.7 : TileMap à deux couches (peindre, enregistrer, recharger), undo après un changement de taille de la grille, collisions avec une couche solide ;
   - 2.8 : dans l'inspecteur, une variable enum, une variable d'un type non géré (affichée `nom : [Type]`) et un `ScriptableObject` ; modifier un script pendant le Play (hot reload) ;
+  - 2.9 : export Windows depuis l'éditeur, copié sans le reste du dossier de build (liste dans `docs/building.md`), lancé par double-clic, avec un script qui importe `json`, `random` et `asyncio` ;
   - exports Web, Windows et Android d'un des jeux, avec des scripts Python qui s'exécutent (2.8).
 - **À décider :** où vivent les tutoriels (site MkDocs ou hors du dépôt). S'ils entraînent trop de travail pour un ticket, faire un ticket par jeu.
 - **Fini quand :** l'utilisateur a suivi les tutoriels, tous les points de la liste sont vérifiés, et chaque bug trouvé est corrigé ou a son ticket.
