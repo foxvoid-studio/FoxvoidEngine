@@ -1,0 +1,848 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Lightweight 2D game engine with Python scripting">
+      
+      
+        <meta name="author" content="Ikigami0513">
+      
+      
+      
+        <link rel="prev" href="..">
+      
+      
+        <link rel="next" href="../architecture/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>Building - Foxvoid Engine</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/_mkdocstrings.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="deep-purple">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#building-foxvoid-engine" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="Foxvoid Engine" class="md-header__button md-logo" aria-label="Foxvoid Engine" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Foxvoid Engine
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Building
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+    
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href=".." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Introduction
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    <li class="md-tabs__item md-tabs__item--active">
+      <a href="./" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Building
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../architecture/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Architecture
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../scripting_api/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Python API Reference
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="Foxvoid Engine" class="md-nav__button md-logo" aria-label="Foxvoid Engine" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Foxvoid Engine
+  </label>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Introduction
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Building
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Building
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#build-types" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Build types
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#python-discovery-on-desktop" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Python discovery on desktop
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#smoke-test" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Smoke test
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#python-stub-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Python stub check
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#packing-a-project" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Packing a project
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#web-build-without-the-editor" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Web build without the editor
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#files-of-a-windows-export" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Files of a Windows export
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../scripting_api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Python API Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#build-types" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Build types
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#python-discovery-on-desktop" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Python discovery on desktop
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#smoke-test" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Smoke test
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#python-stub-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Python stub check
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#packing-a-project" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Packing a project
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#web-build-without-the-editor" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Web build without the editor
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#files-of-a-windows-export" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Files of a Windows export
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<h1 id="building-foxvoid-engine">Building Foxvoid Engine</h1>
+<p>CMake fetches every library at a pinned commit (see <code>CMakeLists.txt</code>).
+The tools below are <strong>not</strong> managed by CMake: these are the versions the
+engine is known to build with.</p>
+<table>
+<thead>
+<tr>
+<th>Tool</th>
+<th>Version</th>
+<th>Used for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CMake</td>
+<td>3.20 minimum (tested with 3.31)</td>
+<td>all targets</td>
+</tr>
+<tr>
+<td>Python (desktop)</td>
+<td>3.14, system install</td>
+<td>editor and Linux standalone</td>
+</tr>
+<tr>
+<td>Emscripten SDK</td>
+<td>5.0.7, cloned in <code>vendor/emsdk</code></td>
+<td>Web export</td>
+</tr>
+<tr>
+<td>Android NDK</td>
+<td>system install, found through <code>ANDROID_NDK_HOME</code></td>
+<td>Android export</td>
+</tr>
+<tr>
+<td>MinGW-w64</td>
+<td><code>x86_64-w64-mingw32-gcc</code> from the distribution</td>
+<td>Windows export</td>
+</tr>
+</tbody>
+</table>
+<p>Embedded Python versions for exports:</p>
+<ul>
+<li>Windows and Web: Python 3.11.9 (downloaded by CMake)</li>
+<li>Android: Python 3.10 (BeeWare support package 3.10-b2, downloaded by the editor)</li>
+</ul>
+<h2 id="build-types">Build types</h2>
+<p>Without <code>CMAKE_BUILD_TYPE</code>, CMake uses <code>RelWithDebInfo</code>: optimized, with debug
+symbols, but <strong>without asserts</strong>. To enable the asserts (engine, ImGui,
+pybind11, json), use a separate Debug folder:</p>
+<pre><code>cmake -B build-debug -DCMAKE_BUILD_TYPE=Debug
+cmake --build build-debug -j
+</code></pre>
+<p>The editor exporters always build in <code>Release</code>.</p>
+<h2 id="python-discovery-on-desktop">Python discovery on desktop</h2>
+<p>CMake uses the first <code>python3</code> it finds. With pyenv or a virtualenv in the
+<code>PATH</code>, the interpreter and the libraries can come from two different
+installs. To force the system Python:</p>
+<pre><code>cmake -B build -DPython3_EXECUTABLE=/usr/bin/python3.14
+</code></pre>
+<h2 id="smoke-test">Smoke test</h2>
+<p><code>tests/smoke/</code> is a minimal project used by the CI (<code>.github/workflows/ci.yml</code>).
+The CI runs it twice: from the project folder, then packed into a <code>data.pak</code>
+like an exported game. It also builds the Web target with that <code>data.pak</code>.
+The Standalone loads it, runs its Python script, executes a fixed number of
+frames and quits. Run it from the project folder, because asset paths are
+relative to the working directory:</p>
+<pre><code>cmake --build build -j
+cd tests/smoke
+../../build/FoxvoidStandalone . --frames 120
+</code></pre>
+<p>The test passes when the exit code is 0 and the output contains <code>[SmokeTest] OK</code>.
+On a machine without a display, prefix the command with <code>xvfb-run -a</code>.</p>
+<p><code>--frames N</code> stops the main loop after N frames. In that mode, any Python
+error raised by a script (load, <code>start</code>, <code>update</code>, callbacks) makes the exit
+code non-zero. Setting <code>FOXVOID_SMOKE_FAIL=1</code> makes the smoke script fail on
+purpose: the CI uses it to check that a failing script turns the run red.</p>
+<h2 id="python-stub-check">Python stub check</h2>
+<p><code>tests/stubs/</code> compares the real <code>foxvoid</code> module with <code>foxvoid/__init__.pyi</code>.
+The CI runs it after each build. Run it after any change to the bindings:</p>
+<pre><code>cmake --build build -j
+cd tests/stubs
+../../build/FoxvoidStandalone . --frames 5
+</code></pre>
+<p>It passes when the exit code is 0 and the output contains <code>[StubCheck] OK</code>.
+Otherwise, each <code>[StubCheck]</code> line describes one difference: a class, function,
+attribute or enum value that exists on one side only, a different base class,
+a read-only mismatch, or different parameters. Give every parameter a name with
+<code>py::arg</code>, the same as in the stubs.</p>
+<p>Types are <strong>not</strong> compared: check them by hand.</p>
+<h2 id="packing-a-project">Packing a project</h2>
+<p><code>FoxvoidPacker</code> (built with the desktop targets) writes a <code>data.pak</code> without the
+editor. It reads the UUIDs from the <code>.meta</code> files and fails if one is missing:
+open the project once in the editor to generate them.</p>
+<pre><code>./build/FoxvoidPacker tests/smoke /tmp/smoke-pak/data.pak
+</code></pre>
+<p>Run without a project argument, the Standalone loads the <code>data.pak</code> of the
+current folder, as an exported game does:</p>
+<pre><code>cd /tmp/smoke-pak
+../path/to/build/FoxvoidStandalone --frames 120
+</code></pre>
+<h2 id="web-build-without-the-editor">Web build without the editor</h2>
+<p>The Web link preloads <code>data.pak</code> from the build folder, so pack a project
+into it before building:</p>
+<pre><code>source vendor/emsdk/emsdk_env.sh
+emcmake cmake -B build-web -DCMAKE_BUILD_TYPE=Release -DPLATFORM=Web
+./build/FoxvoidPacker tests/smoke build-web/data.pak
+cmake --build build-web --target FoxvoidStandalone
+</code></pre>
+<h2 id="files-of-a-windows-export">Files of a Windows export</h2>
+<p>The player does not need Python. The export folder is also the CMake build
+folder: ship only these files, and keep them together.</p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Content</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>&lt;Project_Name&gt;.exe</code></td>
+<td>the game</td>
+</tr>
+<tr>
+<td><code>data.pak</code></td>
+<td>the game assets</td>
+</tr>
+<tr>
+<td><code>python311.dll</code>, <code>vcruntime140.dll</code>, <code>vcruntime140_1.dll</code></td>
+<td>Python runtime</td>
+</tr>
+<tr>
+<td><code>python311._pth</code></td>
+<td>tells Python where its standard library is</td>
+</tr>
+<tr>
+<td><code>python/</code></td>
+<td>standard library, native modules and Python license</td>
+</tr>
+</tbody>
+</table>
+<p>Python ignores the environment variables and the registry of the player's PC.
+The <code>site</code> module is not loaded: in scripts, use <code>sys.exit()</code> instead of <code>exit()</code>.</p>
+<p><code>pip</code>, <code>setuptools</code>, <code>ensurepip</code>, <code>venv</code>, <code>lib2to3</code>, <code>distutils</code> and <code>pydoc_data</code>
+are not shipped.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "search.suggest"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

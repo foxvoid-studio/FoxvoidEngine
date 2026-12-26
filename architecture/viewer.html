@@ -1,0 +1,4433 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Class Architecture Viewer</title>
+    <style>
+        /* =========================================================================
+           Theme Tokens (Dark by default, toggleable to Light)
+           ========================================================================= */
+        :root {
+            --bg-canvas: #0d1117;
+            --bg-dot: #21262d;
+            --bg-panel: #11161d;
+            --bg-panel-elevated: #161b22;
+            --bg-toolbar: rgba(22, 27, 34, 0.92);
+            --bg-card: #161b22;
+            --bg-card-header: #1c222b;
+            --bg-card-desc: #131820;
+            --bg-note: #272112;
+            --bg-hover: rgba(88, 166, 255, 0.1);
+            --bg-active: rgba(88, 166, 255, 0.18);
+
+            --border-default: #30363d;
+            --border-subtle: #21262d;
+            --border-accent: #58a6ff;
+            --border-abstract: #bc8cff;
+            --border-interface: #3fb950;
+            --border-note: #d29922;
+
+            --text-primary: #e6edf3;
+            --text-secondary: #8b949e;
+            --text-muted: #6e7681;
+            --text-stereotype: #79c0ff;
+            --text-abstract: #d2a8ff;
+            --text-interface: #56d364;
+            --text-note: #f2cc60;
+            --text-keyword: #ff7b72;
+            --text-type: #79c0ff;
+            --text-method: #d2a8ff;
+
+            --edge-inheritance: #8b949e;
+            --edge-highlight: #58a6ff;
+            --edge-note: #d29922;
+            --edge-cycle: #f85149;
+
+            --warn-bg: rgba(210, 153, 34, 0.16);
+            --warn-border: #d29922;
+            --warn-text: #f2cc60;
+
+            /* Implementation status tokens (dark) */
+            --status-done-bg: rgba(63, 185, 80, 0.14);
+            --status-done-border: rgba(63, 185, 80, 0.45);
+            --status-done-text: #56d364;
+
+            --status-wip-bg: rgba(210, 153, 34, 0.14);
+            --status-wip-border: rgba(210, 153, 34, 0.45);
+            --status-wip-text: #f2cc60;
+
+            --status-planned-bg: rgba(139, 148, 158, 0.12);
+            --status-planned-border: rgba(139, 148, 158, 0.4);
+            --status-planned-text: #8b949e;
+
+            --status-fix-bg: rgba(248, 81, 73, 0.14);
+            --status-fix-border: rgba(248, 81, 73, 0.48);
+            --status-fix-text: #ff7b72;
+
+            --shadow-card: 0 6px 20px rgba(0, 0, 0, 0.35);
+            --shadow-card-hover: 0 0 0 1px var(--border-accent), 0 10px 26px rgba(0, 0, 0, 0.46);
+            --shadow-card-pinned: 0 0 0 2px var(--border-accent), 0 12px 28px rgba(0, 0, 0, 0.54);
+
+            /* Namespace palettes (dark) */
+            --ns-blue-accent: #58a6ff;
+            --ns-blue-bg: rgba(56, 139, 253, 0.045);
+            --ns-blue-border: rgba(88, 166, 255, 0.36);
+
+            --ns-teal-accent: #39c5cf;
+            --ns-teal-bg: rgba(57, 197, 207, 0.045);
+            --ns-teal-border: rgba(57, 197, 207, 0.36);
+
+            --ns-violet-accent: #bc8cff;
+            --ns-violet-bg: rgba(163, 113, 247, 0.05);
+            --ns-violet-border: rgba(188, 140, 255, 0.36);
+
+            --ns-amber-accent: #d29922;
+            --ns-amber-bg: rgba(210, 153, 34, 0.045);
+            --ns-amber-border: rgba(210, 153, 34, 0.38);
+
+            --ns-rose-accent: #ff7b72;
+            --ns-rose-bg: rgba(248, 81, 73, 0.045);
+            --ns-rose-border: rgba(255, 123, 114, 0.36);
+
+            --ns-green-accent: #3fb950;
+            --ns-green-bg: rgba(63, 185, 80, 0.045);
+            --ns-green-border: rgba(63, 185, 80, 0.36);
+
+            --sidebar-width: 292px;
+            --inspector-width: 336px;
+        }
+
+        [data-theme="light"] {
+            --bg-canvas: #f6f8fa;
+            --bg-dot: #d0d7de;
+            --bg-panel: #ffffff;
+            --bg-panel-elevated: #f6f8fa;
+            --bg-toolbar: rgba(255, 255, 255, 0.94);
+            --bg-card: #ffffff;
+            --bg-card-header: #f3f6fa;
+            --bg-card-desc: #f8fafc;
+            --bg-note: #fff8c5;
+            --bg-hover: rgba(9, 105, 218, 0.08);
+            --bg-active: rgba(9, 105, 218, 0.14);
+
+            --border-default: #d0d7de;
+            --border-subtle: #e5e9ef;
+            --border-accent: #0969da;
+            --border-abstract: #8250df;
+            --border-interface: #1a7f37;
+            --border-note: #bf8700;
+
+            --text-primary: #1f2328;
+            --text-secondary: #57606a;
+            --text-muted: #6e7781;
+            --text-stereotype: #0969da;
+            --text-abstract: #8250df;
+            --text-interface: #1a7f37;
+            --text-note: #6a4c00;
+            --text-keyword: #cf222e;
+            --text-type: #0550ae;
+            --text-method: #8250df;
+
+            --edge-inheritance: #57606a;
+            --edge-highlight: #0969da;
+            --edge-note: #bf8700;
+            --edge-cycle: #cf222e;
+
+            --warn-bg: #fff8c5;
+            --warn-border: #bf8700;
+            --warn-text: #6a4c00;
+
+            --status-done-bg: rgba(26, 127, 55, 0.1);
+            --status-done-border: rgba(26, 127, 55, 0.35);
+            --status-done-text: #1a7f37;
+
+            --status-wip-bg: rgba(154, 103, 0, 0.1);
+            --status-wip-border: rgba(154, 103, 0, 0.35);
+            --status-wip-text: #9a6700;
+
+            --status-planned-bg: rgba(87, 96, 106, 0.08);
+            --status-planned-border: rgba(87, 96, 106, 0.3);
+            --status-planned-text: #57606a;
+
+            --status-fix-bg: rgba(207, 34, 46, 0.1);
+            --status-fix-border: rgba(207, 34, 46, 0.36);
+            --status-fix-text: #cf222e;
+
+            --shadow-card: 0 4px 14px rgba(31, 35, 40, 0.08);
+            --shadow-card-hover: 0 0 0 1px var(--border-accent), 0 8px 20px rgba(31, 35, 40, 0.14);
+            --shadow-card-pinned: 0 0 0 2px var(--border-accent), 0 10px 24px rgba(31, 35, 40, 0.18);
+
+            --ns-blue-accent: #0969da;
+            --ns-blue-bg: rgba(9, 105, 218, 0.04);
+            --ns-blue-border: rgba(9, 105, 218, 0.34);
+
+            --ns-teal-accent: #0e7490;
+            --ns-teal-bg: rgba(14, 116, 144, 0.04);
+            --ns-teal-border: rgba(14, 116, 144, 0.34);
+
+            --ns-violet-accent: #8250df;
+            --ns-violet-bg: rgba(130, 80, 223, 0.04);
+            --ns-violet-border: rgba(130, 80, 223, 0.34);
+
+            --ns-amber-accent: #9a6700;
+            --ns-amber-bg: rgba(191, 135, 0, 0.045);
+            --ns-amber-border: rgba(191, 135, 0, 0.36);
+
+            --ns-rose-accent: #cf222e;
+            --ns-rose-bg: rgba(207, 34, 46, 0.04);
+            --ns-rose-border: rgba(207, 34, 46, 0.34);
+
+            --ns-green-accent: #1a7f37;
+            --ns-green-bg: rgba(26, 127, 55, 0.04);
+            --ns-green-border: rgba(26, 127, 55, 0.34);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+            background-color: var(--bg-canvas);
+            color: var(--text-primary);
+            overflow: hidden;
+            height: 100vh;
+            width: 100vw;
+        }
+
+        /* =========================================================================
+           Application Shell (Left Sidebar + Main Viewport + Right Inspector)
+           ========================================================================= */
+        #app {
+            display: flex;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* =========================================================================
+           Left Sidebar
+           ========================================================================= */
+        #sidebar {
+            width: var(--sidebar-width);
+            min-width: var(--sidebar-width);
+            height: 100vh;
+            background: var(--bg-panel);
+            border-right: 1px solid var(--border-default);
+            display: flex;
+            flex-direction: column;
+            z-index: 40;
+            transition: margin-left 0.18s ease;
+        }
+
+        #sidebar.collapsed {
+            margin-left: calc(-1 * var(--sidebar-width));
+        }
+
+        .sidebar-header {
+            padding: 12px 14px;
+            border-bottom: 1px solid var(--border-default);
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .sidebar-brand {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .sidebar-brand-title {
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--text-primary);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .sidebar-stats {
+            font-family: ui-monospace, SFMono-Regular, "JetBrains Mono", Consolas, monospace;
+            font-size: 11px;
+            color: var(--text-secondary);
+            white-space: nowrap;
+        }
+
+        .search-wrap {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        #search-input {
+            width: 100%;
+            background: var(--bg-canvas);
+            color: var(--text-primary);
+            border: 1px solid var(--border-default);
+            border-radius: 7px;
+            padding: 7px 28px 7px 10px;
+            font-size: 12px;
+            outline: none;
+            transition: border-color 0.15s;
+        }
+
+        #search-input:focus {
+            border-color: var(--border-accent);
+        }
+
+        #search-clear {
+            position: absolute;
+            right: 6px;
+            background: transparent;
+            border: none;
+            color: var(--text-secondary);
+            cursor: pointer;
+            font-size: 14px;
+            line-height: 1;
+            padding: 2px 4px;
+            display: none;
+        }
+
+        #search-clear.visible {
+            display: block;
+        }
+
+        .sidebar-body {
+            flex: 1;
+            overflow-y: auto;
+            overflow-x: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .sidebar-section {
+            padding: 10px 14px;
+            border-bottom: 1px solid var(--border-subtle);
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .sidebar-section-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 10.5px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--text-secondary);
+        }
+
+        .link-btn {
+            background: transparent;
+            border: none;
+            color: var(--border-accent);
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
+            padding: 0;
+        }
+
+        .link-btn:hover {
+            text-decoration: underline;
+        }
+
+        .toggle-list {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .toggle-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 12px;
+            color: var(--text-primary);
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .toggle-row input {
+            accent-color: var(--border-accent);
+            cursor: pointer;
+        }
+
+        .chip-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+        }
+
+        .filter-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 3px 8px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 600;
+            border: 1px solid var(--border-default);
+            background: var(--bg-panel-elevated);
+            color: var(--text-secondary);
+            cursor: pointer;
+            user-select: none;
+            transition: opacity 0.14s, border-color 0.14s, background 0.14s;
+        }
+
+        .filter-chip.active {
+            border-color: var(--border-accent);
+            color: var(--text-primary);
+            background: var(--bg-active);
+        }
+
+        .filter-chip.off {
+            opacity: 0.42;
+            text-decoration: line-through;
+        }
+
+        .filter-chip[data-status="implemented"].active {
+            background: var(--status-done-bg);
+            border-color: var(--status-done-border);
+            color: var(--status-done-text);
+        }
+
+        .filter-chip[data-status="in-progress"].active {
+            background: var(--status-wip-bg);
+            border-color: var(--status-wip-border);
+            color: var(--status-wip-text);
+        }
+
+        .filter-chip[data-status="planned"].active {
+            background: var(--status-planned-bg);
+            border-color: var(--status-planned-border);
+            color: var(--status-planned-text);
+        }
+
+        .filter-chip[data-status="to-fix"].active {
+            background: var(--status-fix-bg);
+            border-color: var(--status-fix-border);
+            color: var(--status-fix-text);
+        }
+
+        .chip-count {
+            font-family: ui-monospace, SFMono-Regular, "JetBrains Mono", Consolas, monospace;
+            font-size: 10px;
+            opacity: 0.8;
+        }
+
+        /* Active focus / namespace filter banner inside sidebar */
+        #active-scope-banner {
+            display: none;
+            margin: 10px 14px 0 14px;
+            padding: 8px 10px;
+            border-radius: 8px;
+            background: var(--bg-active);
+            border: 1px solid var(--border-accent);
+            font-size: 11.5px;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        #active-scope-banner.visible {
+            display: flex;
+        }
+
+        #active-scope-text {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            font-weight: 600;
+        }
+
+        /* Sidebar Tabs (Namespaces / Roots) */
+        .sidebar-tabs {
+            display: flex;
+            border-bottom: 1px solid var(--border-default);
+            padding: 0 10px;
+            gap: 4px;
+        }
+
+        .sidebar-tab {
+            flex: 1;
+            background: transparent;
+            border: none;
+            border-bottom: 2px solid transparent;
+            color: var(--text-secondary);
+            font-size: 11.5px;
+            font-weight: 600;
+            padding: 9px 6px;
+            cursor: pointer;
+            transition: color 0.14s, border-color 0.14s;
+        }
+
+        .sidebar-tab.active {
+            color: var(--text-primary);
+            border-bottom-color: var(--border-accent);
+        }
+
+        .sidebar-list {
+            padding: 8px;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .tree-row,
+        .list-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 8px;
+            border-radius: 6px;
+            font-size: 12px;
+            cursor: pointer;
+            color: var(--text-primary);
+            user-select: none;
+            transition: background 0.12s;
+        }
+
+        .tree-row:hover,
+        .list-item:hover {
+            background: var(--bg-hover);
+        }
+
+        .tree-row.active,
+        .list-item.active {
+            background: var(--bg-active);
+            color: var(--border-accent);
+            font-weight: 600;
+        }
+
+        .tree-caret {
+            width: 14px;
+            text-align: center;
+            font-size: 10px;
+            color: var(--text-secondary);
+            flex-shrink: 0;
+        }
+
+        .theme-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        .row-label {
+            flex: 1;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            font-family: ui-monospace, SFMono-Regular, "JetBrains Mono", Consolas, monospace;
+            font-size: 11.5px;
+        }
+
+        .row-badge {
+            font-family: ui-monospace, SFMono-Regular, "JetBrains Mono", Consolas, monospace;
+            font-size: 10.5px;
+            color: var(--text-secondary);
+            background: var(--bg-panel-elevated);
+            border: 1px solid var(--border-subtle);
+            padding: 1px 6px;
+            border-radius: 999px;
+            flex-shrink: 0;
+        }
+
+        .search-item {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            padding: 6px 8px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background 0.12s;
+        }
+
+        .search-item:hover {
+            background: var(--bg-hover);
+        }
+
+        .search-item-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+        }
+
+        .search-item-name {
+            font-family: ui-monospace, SFMono-Regular, "JetBrains Mono", Consolas, monospace;
+            font-size: 11.5px;
+            font-weight: 600;
+            color: var(--text-primary);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .search-item-meta {
+            font-size: 10.5px;
+            color: var(--text-secondary);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .empty-hint {
+            padding: 16px 10px;
+            text-align: center;
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+
+        /* =========================================================================
+           Main Canvas + Virtualized DOM Viewport
+           ========================================================================= */
+        #main-area {
+            flex: 1;
+            position: relative;
+            height: 100vh;
+            overflow: hidden;
+            min-width: 0;
+        }
+
+        .toolbar {
+            position: absolute;
+            top: 14px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 30;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 7px 12px;
+            background: var(--bg-toolbar);
+            backdrop-filter: blur(10px);
+            border: 1px solid var(--border-default);
+            border-radius: 12px;
+            box-shadow: var(--shadow-card);
+            max-width: calc(100% - 28px);
+        }
+
+        .toolbar-sep {
+            width: 1px;
+            height: 18px;
+            background: var(--border-default);
+        }
+
+        .toolbar-btn {
+            background: transparent;
+            color: var(--text-primary);
+            border: 1px solid var(--border-default);
+            border-radius: 7px;
+            padding: 5px 9px;
+            font-size: 12px;
+            font-weight: 500;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: background 0.14s, border-color 0.14s;
+        }
+
+        .toolbar-btn:hover {
+            background: var(--bg-card-header);
+            border-color: var(--border-accent);
+        }
+
+        .toolbar-btn.active {
+            background: var(--bg-active);
+            border-color: var(--border-accent);
+            color: var(--border-accent);
+        }
+
+        .zoom-readout {
+            font-family: ui-monospace, SFMono-Regular, "JetBrains Mono", Consolas, monospace;
+            font-size: 12px;
+            color: var(--text-secondary);
+            min-width: 44px;
+            text-align: center;
+        }
+
+        .status-badge {
+            display: none;
+            font-size: 11px;
+            font-weight: 600;
+            padding: 3px 8px;
+            border-radius: 999px;
+            background: var(--warn-bg);
+            border: 1px solid var(--warn-border);
+            color: var(--warn-text);
+            white-space: nowrap;
+            cursor: help;
+        }
+
+        .status-badge.visible {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        #viewport {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            overflow: hidden;
+            cursor: grab;
+            user-select: none;
+        }
+
+        #viewport.dragging {
+            cursor: grabbing;
+        }
+
+        #graph-canvas {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            display: block;
+            z-index: 1;
+        }
+
+        /* Zero-size transform anchor avoids giant GPU backing textures on massive graphs */
+        #dom-world {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 0;
+            height: 0;
+            transform-origin: 0 0;
+            z-index: 2;
+            pointer-events: none;
+        }
+
+        #viewport.dragging .class-card,
+        #viewport.dragging .note-card {
+            box-shadow: none;
+            transition: none;
+        }
+
+        /* =========================================================================
+           UML Class Cards (Compact & Detailed Modes)
+           ========================================================================= */
+        .class-card {
+            position: absolute;
+            background: var(--bg-card);
+            border: 1px solid var(--border-default);
+            border-top: 3px solid var(--border-accent);
+            border-radius: 9px;
+            box-shadow: var(--shadow-card);
+            overflow: hidden;
+            cursor: pointer;
+            pointer-events: auto;
+            contain: layout style paint;
+            transition: border-color 0.14s ease, opacity 0.16s ease, box-shadow 0.14s ease;
+        }
+
+        .class-card[data-kind="abstract"] {
+            border-top-color: var(--border-abstract);
+        }
+
+        .class-card[data-kind="interface"] {
+            border-top-color: var(--border-interface);
+        }
+
+        .class-card[data-kind="concrete"] {
+            border-top-color: var(--border-default);
+        }
+
+        .class-card[data-status="planned"] {
+            border-right-style: dashed;
+            border-bottom-style: dashed;
+            border-left-style: dashed;
+        }
+
+        .class-card[data-status="to-fix"] {
+            border-right-color: var(--status-fix-border);
+            border-bottom-color: var(--status-fix-border);
+            border-left-color: var(--status-fix-border);
+        }
+
+        .class-card:hover {
+            border-color: var(--border-accent);
+            box-shadow: var(--shadow-card-hover);
+        }
+
+        .class-card.pinned {
+            border-color: var(--border-accent);
+            box-shadow: var(--shadow-card-pinned);
+        }
+
+        .class-card.dimmed,
+        .note-card.dimmed {
+            opacity: 0.18;
+        }
+
+        .class-card > *:not(:last-child) {
+            border-bottom: 1px solid var(--border-default);
+        }
+
+        .class-header {
+            background: var(--bg-card-header);
+            padding: 9px 11px;
+            text-align: center;
+        }
+
+        .class-stereotype {
+            font-family: ui-monospace, SFMono-Regular, "JetBrains Mono", Consolas, monospace;
+            font-size: 10px;
+            color: var(--text-stereotype);
+            margin-bottom: 2px;
+            letter-spacing: 0.03em;
+        }
+
+        .class-card[data-kind="abstract"] .class-stereotype {
+            color: var(--text-abstract);
+        }
+
+        .class-card[data-kind="interface"] .class-stereotype {
+            color: var(--text-interface);
+        }
+
+        .class-name {
+            font-family: ui-monospace, SFMono-Regular, "JetBrains Mono", Consolas, monospace;
+            font-size: 11.5px;
+            font-weight: 700;
+            color: var(--text-primary);
+            line-height: 1.32;
+            overflow-wrap: anywhere;
+        }
+
+        .class-card.compact .class-name {
+            display: -webkit-box;
+            line-clamp: 2;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        .class-card[data-kind="base"] .class-name {
+            font-size: 12.5px;
+        }
+
+        .class-card[data-kind="abstract"] .class-name {
+            font-style: italic;
+        }
+
+        .class-meta-bar {
+            background: var(--bg-card-desc);
+            padding: 5px 10px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            min-height: 28px;
+        }
+
+        .meta-counts {
+            font-family: ui-monospace, SFMono-Regular, "JetBrains Mono", Consolas, monospace;
+            font-size: 10px;
+            color: var(--text-secondary);
+            display: flex;
+            gap: 7px;
+            margin-left: auto;
+            white-space: nowrap;
+        }
+
+        .class-description {
+            background: var(--bg-card-desc);
+            padding: 8px 12px;
+            font-size: 11.5px;
+            line-height: 1.42;
+            color: var(--text-secondary);
+        }
+
+        .class-members {
+            padding: 8px 12px;
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            font-family: ui-monospace, SFMono-Regular, "JetBrains Mono", Consolas, monospace;
+            font-size: 11px;
+        }
+
+        .class-members li {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+            line-height: 1.38;
+        }
+
+        .class-members .members-more { color: var(--text-muted); }
+        .tok-vis { color: var(--text-keyword); }
+        .tok-type { color: var(--text-type); }
+        .tok-name { color: var(--text-method); font-weight: 500; }
+
+        .class-footer {
+            background: var(--bg-card-desc);
+            padding: 6px 11px;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 4px;
+        }
+
+        .status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 10px;
+            font-weight: 600;
+            letter-spacing: 0.02em;
+            padding: 1.5px 7px;
+            border-radius: 999px;
+            border: 1px solid transparent;
+            white-space: nowrap;
+        }
+
+        .status-pill[data-status="implemented"] {
+            background: var(--status-done-bg);
+            border-color: var(--status-done-border);
+            color: var(--status-done-text);
+        }
+
+        .status-pill[data-status="in-progress"] {
+            background: var(--status-wip-bg);
+            border-color: var(--status-wip-border);
+            color: var(--status-wip-text);
+        }
+
+        .status-pill[data-status="planned"] {
+            background: var(--status-planned-bg);
+            border-color: var(--status-planned-border);
+            color: var(--status-planned-text);
+        }
+
+        .status-pill[data-status="to-fix"] {
+            background: var(--status-fix-bg);
+            border-color: var(--status-fix-border);
+            color: var(--status-fix-text);
+        }
+
+        .class-source {
+            font-family: ui-monospace, SFMono-Regular, "JetBrains Mono", Consolas, monospace;
+            font-size: 10px;
+            color: var(--text-secondary);
+            overflow-wrap: anywhere;
+        }
+
+        /* =========================================================================
+           Shared Note Cards
+           ========================================================================= */
+        .note-card {
+            position: absolute;
+            background: var(--bg-note);
+            border: 1px dashed var(--border-note);
+            border-radius: 9px;
+            padding: 11px 14px;
+            box-shadow: var(--shadow-card);
+            cursor: pointer;
+            pointer-events: auto;
+            contain: layout style paint;
+            transition: opacity 0.16s ease, box-shadow 0.14s ease;
+        }
+
+        .note-card:hover,
+        .note-card.pinned {
+            box-shadow: 0 0 0 1.5px var(--border-note), var(--shadow-card);
+        }
+
+        .note-title {
+            font-size: 10.5px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--text-note);
+            margin-bottom: 4px;
+        }
+
+        .note-body {
+            font-size: 12px;
+            line-height: 1.45;
+            color: var(--text-primary);
+        }
+
+        /* =========================================================================
+           Right Inspector Drawer
+           ========================================================================= */
+        #inspector {
+            width: var(--inspector-width);
+            min-width: var(--inspector-width);
+            height: 100vh;
+            background: var(--bg-panel);
+            border-left: 1px solid var(--border-default);
+            display: flex;
+            flex-direction: column;
+            z-index: 40;
+            transition: margin-right 0.18s ease;
+        }
+
+        #inspector.hidden {
+            margin-right: calc(-1 * var(--inspector-width));
+        }
+
+        .inspector-header {
+            padding: 14px;
+            border-bottom: 1px solid var(--border-default);
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .inspector-header-top {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .inspector-title {
+            font-family: ui-monospace, SFMono-Regular, "JetBrains Mono", Consolas, monospace;
+            font-size: 13.5px;
+            font-weight: 700;
+            color: var(--text-primary);
+            overflow-wrap: anywhere;
+        }
+
+        .inspector-close {
+            background: transparent;
+            border: 1px solid var(--border-default);
+            color: var(--text-secondary);
+            border-radius: 6px;
+            width: 24px;
+            height: 24px;
+            cursor: pointer;
+            flex-shrink: 0;
+            font-size: 14px;
+            line-height: 1;
+        }
+
+        .inspector-close:hover {
+            color: var(--text-primary);
+            border-color: var(--border-accent);
+        }
+
+        .inspector-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+
+        .inspector-body {
+            flex: 1;
+            overflow-y: auto;
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .inspector-block {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .inspector-label {
+            font-size: 10.5px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--text-secondary);
+        }
+
+        .inspector-text {
+            font-size: 12.5px;
+            line-height: 1.5;
+            color: var(--text-primary);
+        }
+
+        .inspector-source {
+            font-family: ui-monospace, SFMono-Regular, "JetBrains Mono", Consolas, monospace;
+            font-size: 11px;
+            color: var(--text-secondary);
+            background: var(--bg-canvas);
+            border: 1px solid var(--border-default);
+            border-radius: 6px;
+            padding: 6px 8px;
+            overflow-wrap: anywhere;
+            cursor: pointer;
+        }
+
+        .inspector-source:hover {
+            border-color: var(--border-accent);
+            color: var(--text-primary);
+        }
+
+        .rel-list {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .rel-chip {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            padding: 5px 8px;
+            border-radius: 6px;
+            background: var(--bg-panel-elevated);
+            border: 1px solid var(--border-default);
+            font-family: ui-monospace, SFMono-Regular, "JetBrains Mono", Consolas, monospace;
+            font-size: 11px;
+            color: var(--text-primary);
+            cursor: pointer;
+            text-align: left;
+            overflow-wrap: anywhere;
+        }
+
+        .rel-chip:hover {
+            border-color: var(--border-accent);
+            background: var(--bg-hover);
+        }
+
+        .inspector-members {
+            background: var(--bg-canvas);
+            border: 1px solid var(--border-default);
+            border-radius: 8px;
+            padding: 8px 10px;
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            font-family: ui-monospace, SFMono-Regular, "JetBrains Mono", Consolas, monospace;
+            font-size: 11.5px;
+        }
+
+        .inspector-members li {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            line-height: 1.4;
+        }
+
+        /* =========================================================================
+           HUD & Error States
+           ========================================================================= */
+        .hint-badge {
+            position: absolute;
+            bottom: 14px;
+            right: 16px;
+            z-index: 20;
+            font-size: 11px;
+            color: var(--text-secondary);
+            background: var(--bg-toolbar);
+            border: 1px solid var(--border-default);
+            padding: 5px 10px;
+            border-radius: 8px;
+            pointer-events: none;
+        }
+
+        .lod-indicator {
+            position: absolute;
+            bottom: 14px;
+            left: 16px;
+            z-index: 20;
+            font-family: ui-monospace, SFMono-Regular, "JetBrains Mono", Consolas, monospace;
+            font-size: 11px;
+            color: var(--text-secondary);
+            background: var(--bg-toolbar);
+            border: 1px solid var(--border-default);
+            padding: 5px 10px;
+            border-radius: 8px;
+            pointer-events: none;
+        }
+
+        .center-banner {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 25;
+            max-width: 440px;
+            background: var(--bg-panel);
+            border: 1px dashed var(--border-default);
+            border-radius: 12px;
+            padding: 18px 22px;
+            text-align: center;
+            box-shadow: var(--shadow-card);
+            display: none;
+        }
+
+        .center-banner.visible {
+            display: block;
+        }
+
+        .center-banner h3 {
+            font-size: 14px;
+            margin-bottom: 6px;
+        }
+
+        .center-banner p {
+            font-size: 12.5px;
+            color: var(--text-secondary);
+            line-height: 1.5;
+        }
+
+        /* Subtle scrollbars for side panels */
+        ::-webkit-scrollbar { width: 7px; height: 7px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--border-default); border-radius: 999px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+    </style>
+</head>
+
+<body>
+    <div id="app">
+        <!-- Left Navigation & Filtering Sidebar -->
+        <aside id="sidebar">
+            <div class="sidebar-header">
+                <div class="sidebar-brand">
+                    <span class="sidebar-brand-title" id="sidebar-title">Class Architecture</span>
+                    <span class="sidebar-stats" id="sidebar-stats">0 / 0</span>
+                </div>
+                <div class="search-wrap">
+                    <input
+                        type="text"
+                        id="search-input"
+                        placeholder="Search classes, methods, files... (/)"
+                        autocomplete="off"
+                    />
+                    <button id="search-clear" title="Clear search">×</button>
+                </div>
+            </div>
+
+            <div id="active-scope-banner">
+                <span id="active-scope-text"></span>
+                <button class="link-btn" id="btn-clear-scope">Reset</button>
+            </div>
+
+            <div class="sidebar-body">
+                <!-- Search results appear dynamically here when typing -->
+                <div class="sidebar-section" id="search-results-section" style="display: none;">
+                    <div class="sidebar-section-header">
+                        <span>Search Matches</span>
+                        <span id="search-results-count">0</span>
+                    </div>
+                    <div class="sidebar-list" id="search-results-list" style="padding: 0;"></div>
+                </div>
+
+                <!-- Filters & Layout Switches -->
+                <div class="sidebar-section">
+                    <div class="sidebar-section-header">
+                        <span>Display &amp; Filters</span>
+                        <button class="link-btn" id="btn-reset-filters">Reset all</button>
+                    </div>
+
+                    <div class="toggle-list">
+                        <label class="toggle-row">
+                            <span>Stack leaf classes (compact)</span>
+                            <input type="checkbox" id="chk-stack-leaves" checked />
+                        </label>
+                        <label class="toggle-row">
+                            <span>Hide isolated orphans</span>
+                            <input type="checkbox" id="chk-hide-orphans" />
+                        </label>
+                        <label class="toggle-row">
+                            <span>Include ancestors on filter</span>
+                            <input type="checkbox" id="chk-include-ancestors" checked />
+                        </label>
+                    </div>
+
+                    <div class="sidebar-section-header" id="status-filter-header" style="margin-top: 4px;">
+                        <span>Status</span>
+                    </div>
+                    <div class="chip-group" id="status-filter-chips"></div>
+
+                    <div class="sidebar-section-header" style="margin-top: 4px;">
+                        <span>Kind</span>
+                    </div>
+                    <div class="chip-group" id="kind-filter-chips"></div>
+                </div>
+
+                <!-- Explorer Tabs: Namespaces vs Root Hierarchies -->
+                <div class="sidebar-tabs">
+                    <button class="sidebar-tab active" data-tab="namespaces">Namespaces</button>
+                    <button class="sidebar-tab" data-tab="roots">Root Trees</button>
+                </div>
+
+                <div class="sidebar-list" id="explorer-namespaces"></div>
+                <div class="sidebar-list" id="explorer-roots" style="display: none;"></div>
+            </div>
+        </aside>
+
+        <!-- Main Interactive Graph Canvas + Virtualized DOM Viewport -->
+        <main id="main-area">
+            <div class="toolbar">
+                <button class="toolbar-btn" id="btn-toggle-sidebar" title="Toggle sidebar">☰ Panel</button>
+                <div class="toolbar-sep"></div>
+                <button class="toolbar-btn" id="btn-density" title="Switch between compact and detailed cards">Compact</button>
+                <div class="toolbar-sep"></div>
+                <button class="toolbar-btn" id="btn-zoom-out" title="Zoom out (-)">−</button>
+                <span class="zoom-readout" id="zoom-readout">100%</span>
+                <button class="toolbar-btn" id="btn-zoom-in" title="Zoom in (+)">+</button>
+                <button class="toolbar-btn" id="btn-fit" title="Fit visible graph to screen (F)">Fit</button>
+                <div class="toolbar-sep"></div>
+                <button class="toolbar-btn" id="btn-theme" title="Switch Dark / Light theme">Light</button>
+                <span class="status-badge" id="status-badge"></span>
+            </div>
+
+            <div id="viewport">
+                <canvas id="graph-canvas"></canvas>
+                <div id="dom-world"></div>
+            </div>
+
+            <div class="center-banner" id="center-banner">
+                <h3 id="banner-title">No classes match current filters</h3>
+                <p id="banner-body">Adjust your filters or reset the active scope in the sidebar.</p>
+            </div>
+
+            <div class="lod-indicator" id="lod-indicator">DOM: 0 mounted</div>
+            <div class="hint-badge">Drag to pan · Scroll to zoom · Click a card to inspect · / to search</div>
+        </main>
+
+        <!-- Right Slide-over Class/Note Inspector -->
+        <aside id="inspector" class="hidden">
+            <div class="inspector-header">
+                <div class="inspector-header-top">
+                    <div>
+                        <div class="class-stereotype" id="insp-stereotype" style="text-align: left;"></div>
+                        <div class="inspector-title" id="insp-title"></div>
+                    </div>
+                    <button class="inspector-close" id="btn-close-inspector" title="Close (Esc)">×</button>
+                </div>
+                <div class="inspector-actions" id="insp-actions"></div>
+            </div>
+            <div class="inspector-body" id="insp-body"></div>
+        </aside>
+    </div>
+
+    <!-- External architecture data generated by generate_cm_architecture.py -->
+    <script src="./diagram-data.js"></script>
+
+    <script>
+        // =========================================================================
+        // 1. Constants & Metadata
+        // =========================================================================
+        const LAYOUT = {
+            STAGE_PAD_X: 72,
+            STAGE_PAD_TOP: 64,
+            STAGE_PAD_BOTTOM: 72,
+            CARD_W_COMPACT: 276,
+            CARD_W_DETAILED: 288,
+            NOTE_W: 330,
+            CARD_GAP_X: 28,
+            LEAF_GAP_Y: 14,
+            LEAF_SPINE_GUTTER: 26,
+            LEAF_MAX_PER_COL: 5,
+            CARD_MAX_MEMBERS: 8,
+            NS_GAP_X: 34,
+            OUTER_NS_GAP_X: 68,
+            NS_PAD_X: 20,
+            NS_PAD_TOP: 34,
+            NS_PAD_BOTTOM: 20,
+            NS_PILL_CLEARANCE: 12,
+            ARROW_HEIGHT: 12,
+            ARROW_HALF_WIDTH: 7,
+            BUS_LANE_STEP: 12,
+            NOTE_GAP_Y: 42,
+            NOTE_GAP_X: 26,
+            LOD_DOM_MIN_SCALE: 0.34,
+            CULL_MARGIN_PX: 140
+        };
+
+        const DEFAULT_NS_THEMES = ["blue", "teal", "violet", "amber", "rose", "green"];
+
+        const STATUS_META = {
+            "implemented": { icon: "✓", label: "Implemented", cssColor: "--status-done-text", cssBorder: "--status-done-border" },
+            "in-progress": { icon: "◐", label: "In progress", cssColor: "--status-wip-text", cssBorder: "--status-wip-border" },
+            "planned":     { icon: "○", label: "Planned",     cssColor: "--status-planned-text", cssBorder: "--status-planned-border" },
+            "to-fix":      { icon: "⚠", label: "To fix",      cssColor: "--status-fix-text", cssBorder: "--status-fix-border" }
+        };
+
+        const KIND_META = {
+            "base":      { label: "Base",      cssColor: "--border-accent" },
+            "abstract":  { label: "Abstract",  cssColor: "--border-abstract" },
+            "interface": { label: "Interface", cssColor: "--border-interface" },
+            "concrete":  { label: "Concrete",  cssColor: "--border-default" }
+        };
+
+        // =========================================================================
+        // 2. DOM References & Application State
+        // =========================================================================
+        const sidebarEl = document.getElementById("sidebar");
+        const inspectorEl = document.getElementById("inspector");
+        const viewportEl = document.getElementById("viewport");
+        const canvasEl = document.getElementById("graph-canvas");
+        const ctx = canvasEl.getContext("2d");
+        const domWorldEl = document.getElementById("dom-world");
+        const zoomReadoutEl = document.getElementById("zoom-readout");
+        const statusBadgeEl = document.getElementById("status-badge");
+        const lodIndicatorEl = document.getElementById("lod-indicator");
+        const centerBannerEl = document.getElementById("center-banner");
+        const bannerTitleEl = document.getElementById("banner-title");
+        const bannerBodyEl = document.getElementById("banner-body");
+
+        const searchInputEl = document.getElementById("search-input");
+        const searchClearEl = document.getElementById("search-clear");
+        const searchResultsSecEl = document.getElementById("search-results-section");
+        const searchResultsListEl = document.getElementById("search-results-list");
+        const searchResultsCountEl = document.getElementById("search-results-count");
+        const activeScopeBannerEl = document.getElementById("active-scope-banner");
+        const activeScopeTextEl = document.getElementById("active-scope-text");
+        const explorerNsEl = document.getElementById("explorer-namespaces");
+        const explorerRootsEl = document.getElementById("explorer-roots");
+        const sidebarStatsEl = document.getElementById("sidebar-stats");
+
+        // Full (unfiltered) graph index built once on load
+        const fullGraph = {
+            classMap: new Map(),
+            parentsByChild: new Map(),
+            childrenByParent: new Map(),
+            notes: [],
+            noteMap: new Map(),
+            nsThemes: new Map(),
+            nsTree: [],
+            rootStats: [],
+            missingRefs: [],
+            duplicateIds: []
+        };
+
+        // Filter & UI preferences
+        const filterState = {
+            density: "compact", // "compact" | "detailed"
+            stackLeaves: true,
+            hideOrphans: false,
+            includeAncestors: true,
+            activeNamespaces: new Set(), // Set of slash-separated namespace prefixes
+            focusScope: null,      // { id, mode: "lineage" | "subtree" } or null
+            disabledStatuses: new Set(),
+            disabledKinds: new Set(),
+            collapsedNsTree: new Set()
+        };
+
+        // Active rendered layout (rebuilt only when visible subset or density changes)
+        let activeLayout = {
+            stageW: 0,
+            stageH: 0,
+            cardBoxes: new Map(),   // id -> { id, cls, x, y, w, h, rank, isStackedLeaf, spineX }
+            cardList: [],
+            noteBoxes: new Map(),   // id -> { id, note, x, y, w, h }
+            noteList: [],
+            namespaces: [],         // [{ path, name, depth, left, top, right, bottom, theme }]
+            edges: [],              // [{ from, to, type, points, bezier, minX, minY, maxX, maxY }]
+            arrowheads: [],         // [{ parentId, tipX, tipY }]
+            parentsByChild: new Map(),
+            childrenByParent: new Map(),
+            cycleEdges: []
+        };
+
+        // Virtualized DOM cache (only cards/notes currently intersecting viewport)
+        const mountedDomNodes = new Map(); // id -> HTMLElement
+
+        // Pan / Zoom / Interaction state
+        const viewState = {
+            x: 0,
+            y: 0,
+            scale: 1,
+            dragging: false,
+            dragMoved: false,
+            downX: 0,
+            downY: 0,
+            startX: 0,
+            startY: 0,
+            animId: null
+        };
+
+        let hoveredNodeId = null;
+        let pinnedNodeId = null;
+        let activeHighlightSet = null;
+        let activeHighlightParents = new Set();
+        let rafScheduled = false;
+        let palette = {};
+
+        // =========================================================================
+        // 3. Utility Helpers
+        // =========================================================================
+        function escapeHtml(text) {
+            return String(text)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;");
+        }
+
+        function normalizeExtends(value) {
+            if (!value) return [];
+            const list = Array.isArray(value) ? value : [value];
+            return [...new Set(list.map((v) => String(v).trim()).filter(Boolean))];
+        }
+
+        function splitNamespacePath(value) {
+            if (!value) return [];
+            return String(value)
+                .split("/")
+                .map((seg) => seg.trim())
+                .filter(Boolean);
+        }
+
+        function readThemePalette() {
+            const s = getComputedStyle(document.documentElement);
+            const g = (v) => s.getPropertyValue(v).trim();
+            palette = {
+                bgCanvas: g("--bg-canvas"),
+                bgDot: g("--bg-dot"),
+                bgCard: g("--bg-card"),
+                bgCardHeader: g("--bg-card-header"),
+                bgNote: g("--bg-note"),
+                borderDefault: g("--border-default"),
+                borderAccent: g("--border-accent"),
+                borderAbstract: g("--border-abstract"),
+                borderInterface: g("--border-interface"),
+                borderNote: g("--border-note"),
+                textPrimary: g("--text-primary"),
+                textSecondary: g("--text-secondary"),
+                edgeInheritance: g("--edge-inheritance"),
+                edgeHighlight: g("--edge-highlight"),
+                edgeNote: g("--edge-note"),
+                edgeCycle: g("--edge-cycle"),
+                statusColors: {
+                    "implemented": g("--status-done-text"),
+                    "in-progress": g("--status-wip-text"),
+                    "planned": g("--status-planned-text"),
+                    "to-fix": g("--status-fix-text")
+                },
+                statusBorders: {
+                    "implemented": g("--status-done-border"),
+                    "in-progress": g("--status-wip-border"),
+                    "planned": g("--status-planned-border"),
+                    "to-fix": g("--status-fix-border")
+                },
+                ns: {}
+            };
+
+            for (const name of DEFAULT_NS_THEMES) {
+                palette.ns[name] = {
+                    accent: g(`--ns-${name}-accent`),
+                    bg: g(`--ns-${name}-bg`),
+                    border: g(`--ns-${name}-border`)
+                };
+            }
+        }
+
+        function simplifyOrthogonalPoints(points) {
+            const cleaned = [];
+            for (const pt of points) {
+                const prev = cleaned[cleaned.length - 1];
+                if (!prev || Math.hypot(pt.x - prev.x, pt.y - prev.y) > 0.5) {
+                    cleaned.push(pt);
+                }
+            }
+
+            const simplified = [];
+            for (let i = 0; i < cleaned.length; i++) {
+                const p = cleaned[i];
+                const prev = simplified[simplified.length - 1];
+                const next = cleaned[i + 1];
+                if (prev && next) {
+                    const sameX = Math.abs(prev.x - p.x) < 0.5 && Math.abs(p.x - next.x) < 0.5;
+                    const sameY = Math.abs(prev.y - p.y) < 0.5 && Math.abs(p.y - next.y) < 0.5;
+                    if (sameX || sameY) continue;
+                }
+                simplified.push(p);
+            }
+            return simplified;
+        }
+
+        function computePointsBounds(points) {
+            let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+            for (const p of points) {
+                if (p.x < minX) minX = p.x;
+                if (p.y < minY) minY = p.y;
+                if (p.x > maxX) maxX = p.x;
+                if (p.y > maxY) maxY = p.y;
+            }
+            return { minX: minX - 12, minY: minY - 12, maxX: maxX + 12, maxY: maxY + 12 };
+        }
+
+        function drawRoundedRectPath(context, x, y, w, h, r) {
+            const radius = Math.min(r, w / 2, h / 2);
+            context.beginPath();
+            context.moveTo(x + radius, y);
+            context.lineTo(x + w - radius, y);
+            context.quadraticCurveTo(x + w, y, x + w, y + radius);
+            context.lineTo(x + w, y + h - radius);
+            context.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+            context.lineTo(x + radius, y + h);
+            context.quadraticCurveTo(x, y + h, x, y + h - radius);
+            context.lineTo(x, y + radius);
+            context.quadraticCurveTo(x, y, x + radius, y);
+            context.closePath();
+        }
+
+        // =========================================================================
+        // 4. Full Graph Indexing (Runs Once on Page Load)
+        // =========================================================================
+        function indexFullDataset() {
+            const classes = Array.isArray(DIAGRAM_DATA.classes) ? DIAGRAM_DATA.classes : [];
+            const notes = Array.isArray(DIAGRAM_DATA.notes) ? DIAGRAM_DATA.notes : [];
+            const nsConfig = DIAGRAM_DATA.namespaces || {};
+
+            fullGraph.notes = notes;
+            for (const note of notes) {
+                fullGraph.noteMap.set(note.id, note);
+            }
+
+            for (const cls of classes) {
+                if (fullGraph.classMap.has(cls.id)) {
+                    fullGraph.duplicateIds.push(cls.id);
+                    continue;
+                }
+                const normalized = {
+                    ...cls,
+                    kind: cls.kind || "concrete",
+                    status: cls.status || "",
+                    namespace: cls.namespace ? splitNamespacePath(cls.namespace).join("/") : "",
+                    members: Array.isArray(cls.members) ? cls.members : [],
+                    extendsList: normalizeExtends(cls.extends)
+                };
+                fullGraph.classMap.set(cls.id, normalized);
+                fullGraph.parentsByChild.set(cls.id, []);
+                fullGraph.childrenByParent.set(cls.id, []);
+            }
+
+            for (const [id, cls] of fullGraph.classMap) {
+                for (const parentId of cls.extendsList) {
+                    if (parentId === id) continue;
+                    if (!fullGraph.classMap.has(parentId)) {
+                        fullGraph.missingRefs.push(`${id} -> ${parentId}`);
+                        continue;
+                    }
+                    fullGraph.parentsByChild.get(id).push(parentId);
+                    fullGraph.childrenByParent.get(parentId).push(id);
+                }
+            }
+
+            // Build global namespace explorer tree & deterministic theme mapping
+            const topNsOrder = [];
+            const nsNodeByPath = new Map();
+
+            function resolveNsTheme(path) {
+                const segs = splitNamespacePath(path);
+                for (let len = segs.length; len > 0; len--) {
+                    const candidate = segs.slice(0, len).join("/");
+                    if (nsConfig[candidate]?.theme) return nsConfig[candidate].theme;
+                }
+                const rootSeg = segs[0];
+                let rootIdx = topNsOrder.indexOf(rootSeg);
+                if (rootIdx === -1) {
+                    rootIdx = topNsOrder.length;
+                    topNsOrder.push(rootSeg);
+                }
+                return DEFAULT_NS_THEMES[rootIdx % DEFAULT_NS_THEMES.length];
+            }
+
+            for (const cls of fullGraph.classMap.values()) {
+                const segs = splitNamespacePath(cls.namespace);
+                if (segs.length === 0) continue;
+
+                let curPath = "";
+                let parentNode = null;
+                segs.forEach((seg, depth) => {
+                    curPath = curPath ? `${curPath}/${seg}` : seg;
+                    let node = nsNodeByPath.get(curPath);
+                    if (!node) {
+                        const theme = resolveNsTheme(curPath);
+                        fullGraph.nsThemes.set(curPath, theme);
+                        node = {
+                            path: curPath,
+                            name: seg,
+                            depth,
+                            theme,
+                            count: 0,
+                            children: []
+                        };
+                        nsNodeByPath.set(curPath, node);
+                        if (depth === 0) {
+                            fullGraph.nsTree.push(node);
+                        } else {
+                            parentNode.children.push(node);
+                        }
+                    }
+                    node.count++;
+                    parentNode = node;
+                });
+            }
+
+            // Sort namespace tree alphabetically
+            function sortNsTree(nodes) {
+                nodes.sort((a, b) => a.name.localeCompare(b.name));
+                for (const n of nodes) sortNsTree(n.children);
+            }
+            sortNsTree(fullGraph.nsTree);
+
+            // Compute root hierarchies (roots with at least 1 descendant, sorted by subtree size)
+            function countDescendants(rootId) {
+                const visited = new Set([rootId]);
+                const queue = [rootId];
+                while (queue.length > 0) {
+                    const cur = queue.shift();
+                    for (const childId of fullGraph.childrenByParent.get(cur) || []) {
+                        if (!visited.has(childId)) {
+                            visited.add(childId);
+                            queue.push(childId);
+                        }
+                    }
+                }
+                return visited.size;
+            }
+
+            const roots = [];
+            for (const [id, cls] of fullGraph.classMap) {
+                const pCount = (fullGraph.parentsByChild.get(id) || []).length;
+                const cCount = (fullGraph.childrenByParent.get(id) || []).length;
+                if (pCount === 0 && cCount > 0) {
+                    roots.push({
+                        id,
+                        cls,
+                        totalSize: countDescendants(id),
+                        directChildren: cCount
+                    });
+                }
+            }
+            roots.sort((a, b) => b.totalSize - a.totalSize || a.id.localeCompare(b.id));
+            fullGraph.rootStats = roots;
+        }
+
+        // Collect ancestors and/or descendants on the full graph
+        function collectFullLineage(startId, mode = "lineage") {
+            const result = new Set([startId]);
+
+            if (mode === "lineage" || mode === "ancestors") {
+                const q = [startId];
+                while (q.length > 0) {
+                    const cur = q.shift();
+                    for (const p of fullGraph.parentsByChild.get(cur) || []) {
+                        if (!result.has(p)) {
+                            result.add(p);
+                            q.push(p);
+                        }
+                    }
+                }
+            }
+
+            if (mode === "lineage" || mode === "subtree") {
+                const q = [startId];
+                while (q.length > 0) {
+                    const cur = q.shift();
+                    for (const c of fullGraph.childrenByParent.get(cur) || []) {
+                        if (!result.has(c)) {
+                            result.add(c);
+                            q.push(c);
+                        }
+                    }
+                }
+            }
+
+            return result;
+        }
+
+        // =========================================================================
+        // 5. Filter Pipeline -> Active Subset Selection
+        // =========================================================================
+        function computeVisibleSubset() {
+            let candidateIds = new Set(fullGraph.classMap.keys());
+
+            // 1. Focus scope (lineage or subtree of a single class)
+            if (filterState.focusScope && fullGraph.classMap.has(filterState.focusScope.id)) {
+                candidateIds = collectFullLineage(filterState.focusScope.id, filterState.focusScope.mode);
+            }
+
+            // 2. Namespace filter (supports multiple selected namespaces)
+            if (filterState.activeNamespaces.size > 0) {
+                const matched = new Set();
+                for (const id of candidateIds) {
+                    const ns = fullGraph.classMap.get(id).namespace;
+                    for (const prefix of filterState.activeNamespaces) {
+                        if (ns === prefix || ns.startsWith(prefix + "/")) {
+                            matched.add(id);
+                            break;
+                        }
+                    }
+                }
+                if (filterState.includeAncestors) {
+                    const withAncestors = new Set(matched);
+                    for (const id of matched) {
+                        for (const anc of collectFullLineage(id, "ancestors")) {
+                            withAncestors.add(anc);
+                        }
+                    }
+                    candidateIds = withAncestors;
+                } else {
+                    candidateIds = matched;
+                }
+            }
+
+            // 3. Status & Kind chip filters
+            const filtered = new Set();
+            for (const id of candidateIds) {
+                const cls = fullGraph.classMap.get(id);
+                const statusKey = cls.status || "none";
+                if (filterState.disabledStatuses.has(statusKey)) continue;
+                if (filterState.disabledKinds.has(cls.kind)) continue;
+                filtered.add(id);
+            }
+
+            // 4. Optional orphan hiding (classes with no parents and no children in full graph)
+            if (filterState.hideOrphans) {
+                for (const id of Array.from(filtered)) {
+                    const hasParents = (fullGraph.parentsByChild.get(id) || []).some((p) => filtered.has(p));
+                    const hasChildren = (fullGraph.childrenByParent.get(id) || []).some((c) => filtered.has(c));
+                    if (!hasParents && !hasChildren) {
+                        filtered.delete(id);
+                    }
+                }
+            }
+
+            const visibleClasses = [];
+            for (const id of filtered) {
+                visibleClasses.push(fullGraph.classMap.get(id));
+            }
+
+            // Keep only notes that have at least one visible target
+            const visibleNotes = fullGraph.notes.filter((note) =>
+                (note.targets || []).some((t) => filtered.has(t))
+            );
+
+            return { visibleClasses, visibleNotes, visibleIdSet: filtered };
+        }
+
+        // =========================================================================
+        // 6. Fast Card Sizing (Zero-Reflow in Compact Mode, Single-Batch in Detailed)
+        // =========================================================================
+        function estimateCompactCardSize(cls) {
+            const w = LAYOUT.CARD_W_COMPACT;
+            const hasStereotype = Boolean(cls.stereotype);
+            const nameLines = cls.id.length > 35 ? 2 : 1;
+            const headerH = 18 + (hasStereotype ? 14 : 0) + nameLines * 16;
+            const metaBarH = 29;
+            return { w, h: headerH + metaBarH + 4 };
+        }
+
+        function measureCardsBatch(classes, notes) {
+            const cardSizes = new Map();
+            const noteSizes = new Map();
+
+            // Pure JS sizing in Compact mode = 0ms DOM layout cost
+            if (filterState.density === "compact") {
+                for (const cls of classes) {
+                    cardSizes.set(cls.id, estimateCompactCardSize(cls));
+                }
+            }
+
+            // Batch-measure Detailed cards (and notes) in a single offscreen reflow
+            const needCardMeasure = filterState.density === "detailed" && classes.length > 0;
+            const needNoteMeasure = notes.length > 0;
+
+            if (needCardMeasure || needNoteMeasure) {
+                const probe = document.createElement("div");
+                probe.style.cssText =
+                    "position:fixed;left:-99999px;top:0;visibility:hidden;pointer-events:none;contain:layout style;";
+
+                const frag = document.createDocumentFragment();
+                const cardElems = [];
+                const noteElems = [];
+
+                if (needCardMeasure) {
+                    for (const cls of classes) {
+                        const el = buildCardElement(cls, { w: LAYOUT.CARD_W_DETAILED, h: 0 }, false);
+                        el.style.position = "static";
+                        frag.appendChild(el);
+                        cardElems.push([cls.id, el]);
+                    }
+                }
+
+                if (needNoteMeasure) {
+                    for (const note of notes) {
+                        const el = buildNoteElement(note, { w: LAYOUT.NOTE_W, h: 0 }, false);
+                        el.style.position = "static";
+                        frag.appendChild(el);
+                        noteElems.push([note.id, el]);
+                    }
+                }
+
+                probe.appendChild(frag);
+                document.body.appendChild(probe);
+
+                for (const [id, el] of cardElems) {
+                    cardSizes.set(id, { w: LAYOUT.CARD_W_DETAILED, h: el.offsetHeight });
+                }
+                for (const [id, el] of noteElems) {
+                    noteSizes.set(id, { w: LAYOUT.NOTE_W, h: el.offsetHeight });
+                }
+
+                document.body.removeChild(probe);
+            }
+
+            return { cardSizes, noteSizes };
+        }
+
+        // =========================================================================
+        // 7. Layered Graph Layout Engine (Multi-Level + Nested NS + Leaf Stacking)
+        // =========================================================================
+        function rebuildLayout(shouldFit = false) {
+            const { visibleClasses, visibleNotes, visibleIdSet } = computeVisibleSubset();
+
+            sidebarStatsEl.textContent = `${visibleClasses.length} / ${fullGraph.classMap.size}`;
+            updateActiveScopeBanner();
+
+            // Clear virtualized DOM pool before rebuilding geometry
+            domWorldEl.innerHTML = "";
+            mountedDomNodes.clear();
+
+            if (visibleClasses.length === 0) {
+                activeLayout = {
+                    stageW: 0,
+                    stageH: 0,
+                    cardBoxes: new Map(),
+                    cardList: [],
+                    noteBoxes: new Map(),
+                    noteList: [],
+                    namespaces: [],
+                    edges: [],
+                    arrowheads: [],
+                    parentsByChild: new Map(),
+                    childrenByParent: new Map(),
+                    cycleEdges: []
+                };
+                showCenterBanner(
+                    "No classes match current filters",
+                    "Adjust your status/kind filters or reset the active scope in the left panel."
+                );
+                scheduleRender();
+                return;
+            }
+
+            hideCenterBanner();
+
+            // 1. Analyze active subgraph: longest-path topological ranking & cycle detection
+            const subMap = new Map();
+            const parentsByChild = new Map();
+            const childrenByParent = new Map();
+            const validEdges = [];
+            const cycleEdges = [];
+
+            for (const cls of visibleClasses) {
+                subMap.set(cls.id, cls);
+                parentsByChild.set(cls.id, []);
+                childrenByParent.set(cls.id, []);
+            }
+
+            const visitState = new Map();
+            const rankMap = new Map();
+
+            function computeRank(id) {
+                if (visitState.get(id) === 2) return rankMap.get(id);
+                visitState.set(id, 1);
+
+                const cls = subMap.get(id);
+                let maxParentRank = -1;
+
+                for (const parentId of cls.extendsList) {
+                    if (parentId === id) {
+                        cycleEdges.push({ child: id, parent: parentId });
+                        continue;
+                    }
+                    if (!subMap.has(parentId)) continue;
+                    if (visitState.get(parentId) === 1) {
+                        cycleEdges.push({ child: id, parent: parentId });
+                        continue;
+                    }
+                    const pRank = computeRank(parentId);
+                    maxParentRank = Math.max(maxParentRank, pRank);
+                    validEdges.push({ child: id, parent: parentId });
+                    parentsByChild.get(id).push(parentId);
+                    childrenByParent.get(parentId).push(id);
+                }
+
+                const rank = maxParentRank + 1;
+                rankMap.set(id, rank);
+                visitState.set(id, 2);
+                return rank;
+            }
+
+            for (const id of subMap.keys()) computeRank(id);
+
+            // Surface full-graph warnings in toolbar
+            const issues = [];
+            if (fullGraph.duplicateIds.length) issues.push(`Duplicate IDs: ${fullGraph.duplicateIds.join(", ")}`);
+            if (fullGraph.missingRefs.length) {
+                const sample = fullGraph.missingRefs.slice(0, 8).join(", ");
+                const more = fullGraph.missingRefs.length > 8 ? ` (+${fullGraph.missingRefs.length - 8} more)` : "";
+                issues.push(`External/missing parents: ${sample}${more}`);
+            }
+            if (cycleEdges.length) {
+                issues.push(`Cycles: ${cycleEdges.map((e) => `${e.child} -> ${e.parent}`).join(", ")}`);
+            }
+            if (issues.length > 0) {
+                statusBadgeEl.textContent = `⚠ ${issues.length}`;
+                statusBadgeEl.title = issues.join("\n");
+                statusBadgeEl.classList.add("visible");
+            } else {
+                statusBadgeEl.classList.remove("visible");
+            }
+
+            const maxRank = Math.max(...rankMap.values(), 0);
+            const numRanks = maxRank + 1;
+            const classesByRank = Array.from({ length: numRanks }, () => []);
+            for (const [id, r] of rankMap) classesByRank[r].push(id);
+
+            // 2. Compute card & note dimensions
+            const { cardSizes, noteSizes } = measureCardsBatch(visibleClasses, visibleNotes);
+
+            // 3. Build nested namespace tree for the visible subset
+            const topLevelNamespaces = [];
+            const allNamespaces = [];
+            const nsByPath = new Map();
+            const unnamespacedByRank = new Map();
+
+            for (const [id, cls] of subMap) {
+                const rank = rankMap.get(id);
+                const segs = splitNamespacePath(cls.namespace);
+                if (segs.length === 0) {
+                    if (!unnamespacedByRank.has(rank)) unnamespacedByRank.set(rank, []);
+                    unnamespacedByRank.get(rank).push(id);
+                    continue;
+                }
+
+                let curParent = null;
+                let curPath = "";
+                let curNode = null;
+
+                segs.forEach((seg, depth) => {
+                    curPath = curPath ? `${curPath}/${seg}` : seg;
+                    let node = nsByPath.get(curPath);
+                    if (!node) {
+                        node = {
+                            path: curPath,
+                            name: seg,
+                            depth,
+                            parent: curParent,
+                            children: [],
+                            classesByRank: new Map(),
+                            rowBlocksByRank: new Map(), // rank -> layout blocks (single card or leaf stack column)
+                            allClassIds: [],
+                            minRank: Infinity,
+                            maxRank: -1,
+                            topStack: 0,
+                            bottomStack: 0,
+                            innerWidth: 0,
+                            width: 0,
+                            left: 0,
+                            right: 0,
+                            top: 0,
+                            bottom: 0,
+                            theme: fullGraph.nsThemes.get(curPath) || DEFAULT_NS_THEMES[0]
+                        };
+                        nsByPath.set(curPath, node);
+                        allNamespaces.push(node);
+                        if (depth === 0) topLevelNamespaces.push(node);
+                        else curParent.children.push(node);
+                    }
+                    curParent = node;
+                    curNode = node;
+                });
+
+                if (!curNode.classesByRank.has(rank)) curNode.classesByRank.set(rank, []);
+                curNode.classesByRank.get(rank).push(id);
+
+                let anc = curNode;
+                while (anc) {
+                    anc.allClassIds.push(id);
+                    anc.minRank = Math.min(anc.minRank, rank);
+                    anc.maxRank = Math.max(anc.maxRank, rank);
+                    anc = anc.parent;
+                }
+            }
+
+            // 4. Build row blocks (optionally stacking leaf classes into compact vertical columns)
+            function buildRowBlocks(ids) {
+                if (!filterState.stackLeaves || ids.length < 2) {
+                    return ids.map((id) => ({
+                        kind: "single",
+                        ids: [id],
+                        width: cardSizes.get(id).w,
+                        height: cardSizes.get(id).h
+                    }));
+                }
+
+                const nonLeaves = [];
+                const leaves = [];
+                for (const id of ids) {
+                    if ((childrenByParent.get(id) || []).length === 0) leaves.push(id);
+                    else nonLeaves.push(id);
+                }
+
+                const blocks = nonLeaves.map((id) => ({
+                    kind: "single",
+                    ids: [id],
+                    width: cardSizes.get(id).w,
+                    height: cardSizes.get(id).h
+                }));
+
+                if (leaves.length < 2) {
+                    for (const id of leaves) {
+                        blocks.push({
+                            kind: "single",
+                            ids: [id],
+                            width: cardSizes.get(id).w,
+                            height: cardSizes.get(id).h
+                        });
+                    }
+                    return blocks;
+                }
+
+                // Group leaves by parent signature so siblings stay in the same vertical column
+                const groups = new Map();
+                for (const id of leaves) {
+                    const key = (parentsByChild.get(id) || []).slice().sort().join("|");
+                    if (!groups.has(key)) groups.set(key, []);
+                    groups.get(key).push(id);
+                }
+
+                for (const groupIds of groups.values()) {
+                    const hasParents = (parentsByChild.get(groupIds[0]) || []).length > 0;
+                    const maxPerCol =
+                        groupIds.length <= LAYOUT.LEAF_MAX_PER_COL
+                            ? groupIds.length
+                            : Math.min(LAYOUT.LEAF_MAX_PER_COL, Math.ceil(Math.sqrt(groupIds.length)));
+
+                    for (let i = 0; i < groupIds.length; i += maxPerCol) {
+                        const slice = groupIds.slice(i, i + maxPerCol);
+                        if (slice.length === 1) {
+                            const id = slice[0];
+                            blocks.push({
+                                kind: "single",
+                                ids: [id],
+                                width: cardSizes.get(id).w,
+                                height: cardSizes.get(id).h
+                            });
+                        } else {
+                            const maxW = Math.max(...slice.map((id) => cardSizes.get(id).w));
+                            const totalH =
+                                slice.reduce((acc, id) => acc + cardSizes.get(id).h, 0) +
+                                (slice.length - 1) * LAYOUT.LEAF_GAP_Y;
+                            blocks.push({
+                                kind: "stack",
+                                ids: slice,
+                                hasSpine: hasParents,
+                                cardW: maxW,
+                                width: maxW + (hasParents ? LAYOUT.LEAF_SPINE_GUTTER : 0),
+                                height: totalH
+                            });
+                        }
+                    }
+                }
+
+                return blocks;
+            }
+
+            // Prepare row blocks inside every namespace
+            const rankHeight = new Array(numRanks).fill(0);
+            for (const ns of allNamespaces) {
+                for (const [r, ids] of ns.classesByRank) {
+                    const blocks = buildRowBlocks(ids);
+                    ns.rowBlocksByRank.set(r, blocks);
+                    for (const b of blocks) {
+                        rankHeight[r] = Math.max(rankHeight[r], b.height);
+                    }
+                }
+            }
+
+            // Also support stacking large groups of unnamespaced leaves (e.g. many orphans)
+            const unnamespacedBlocksByRank = new Map();
+            for (const [r, ids] of unnamespacedByRank) {
+                const blocks =
+                    filterState.stackLeaves && ids.length >= 4
+                        ? buildRowBlocks(ids)
+                        : ids.map((id) => ({
+                              kind: "single",
+                              ids: [id],
+                              width: cardSizes.get(id).w,
+                              height: cardSizes.get(id).h
+                          }));
+                unnamespacedBlocksByRank.set(r, blocks);
+                for (const b of blocks) {
+                    rankHeight[r] = Math.max(rankHeight[r], b.height);
+                }
+            }
+
+            // Compute namespace vertical padding stacks
+            function computeNsStacks(ns) {
+                let maxChildTop = 0;
+                let maxChildBottom = 0;
+                for (const child of ns.children) {
+                    computeNsStacks(child);
+                    if (child.minRank === ns.minRank) maxChildTop = Math.max(maxChildTop, child.topStack);
+                    if (child.maxRank === ns.maxRank) maxChildBottom = Math.max(maxChildBottom, child.bottomStack);
+                }
+                ns.topStack = LAYOUT.NS_PAD_TOP + maxChildTop;
+                ns.bottomStack = LAYOUT.NS_PAD_BOTTOM + maxChildBottom;
+            }
+            topLevelNamespaces.forEach(computeNsStacks);
+
+            // Compute Y coordinate for each rank and bus lane bands between ranks
+            const rankOpenPad = new Array(numRanks).fill(0);
+            const rankClosePad = new Array(numRanks).fill(0);
+            for (const ns of allNamespaces) {
+                rankOpenPad[ns.minRank] = Math.max(rankOpenPad[ns.minRank], ns.topStack + LAYOUT.NS_PILL_CLEARANCE);
+                rankClosePad[ns.maxRank] = Math.max(rankClosePad[ns.maxRank], ns.bottomStack + 4);
+            }
+
+            const busLaneInfo = new Map();
+            const rankY = new Array(numRanks).fill(0);
+
+            for (let r = 0; r < numRanks - 1; r++) {
+                const parentsOnRank = classesByRank[r].filter(
+                    (id) => (childrenByParent.get(id) || []).length > 0
+                );
+                const topSafe = Math.max(LAYOUT.ARROW_HEIGHT + 14, rankClosePad[r] + 10);
+                // Cap bus band growth on very dense ranks to keep vertical spacing clean
+                const laneCountCapped = Math.min(parentsOnRank.length, 10);
+                const busBand = Math.max(30, laneCountCapped * LAYOUT.BUS_LANE_STEP + 16);
+                const bottomSafe = Math.max(14, rankOpenPad[r + 1]);
+
+                rankY[r + 1] = rankY[r] + rankHeight[r] + topSafe + busBand + bottomSafe;
+
+                parentsOnRank.forEach((parentId, laneIndex) => {
+                    busLaneInfo.set(parentId, {
+                        rank: r,
+                        laneIndex,
+                        bandStart: rankY[r] + rankHeight[r] + topSafe,
+                        bandEnd: rankY[r + 1] - bottomSafe
+                    });
+                });
+            }
+
+            // 5. Measure namespace widths bottom-up
+            function measureNsWidth(ns) {
+                let childrenSum = 0;
+                for (const child of ns.children) {
+                    measureNsWidth(child);
+                    childrenSum += child.width;
+                }
+                if (ns.children.length > 1) childrenSum += (ns.children.length - 1) * LAYOUT.NS_GAP_X;
+
+                const ranksInNs = new Set(ns.rowBlocksByRank.keys());
+                for (const child of ns.children) {
+                    for (let r = child.minRank; r <= child.maxRank; r++) ranksInNs.add(r);
+                }
+
+                let maxRowW = 0;
+                for (const r of ranksInNs) {
+                    const blocks = ns.rowBlocksByRank.get(r) || [];
+                    const activeChildren = ns.children.filter((c) => r >= c.minRank && r <= c.maxRank);
+                    let rowW = 0;
+                    let parts = 0;
+                    for (const b of blocks) {
+                        rowW += b.width;
+                        parts++;
+                    }
+                    for (const c of activeChildren) {
+                        rowW += c.width;
+                        parts++;
+                    }
+                    if (parts > 1) {
+                        rowW += (parts - 1) * (activeChildren.length > 0 ? LAYOUT.NS_GAP_X : LAYOUT.CARD_GAP_X);
+                    }
+                    maxRowW = Math.max(maxRowW, rowW);
+                }
+
+                // Direct classes get their own column, to the right of every child namespace
+                let directW = 0;
+                for (const blocks of ns.rowBlocksByRank.values()) {
+                    const rowW =
+                        blocks.reduce((acc, b) => acc + b.width, 0) + (blocks.length - 1) * LAYOUT.CARD_GAP_X;
+                    directW = Math.max(directW, rowW);
+                }
+                ns.directColumnW = ns.children.length > 0 && directW > 0 ? directW + LAYOUT.NS_GAP_X : 0;
+
+                ns.innerWidth = Math.max(maxRowW, childrenSum + ns.directColumnW);
+                ns.width = ns.innerWidth + 2 * LAYOUT.NS_PAD_X;
+            }
+            topLevelNamespaces.forEach(measureNsWidth);
+
+            // 6. Place cards inside namespaces (and record stack spine X positions)
+            const cardX = new Map();
+            const cardY = new Map();
+            const stackedLeafMeta = new Map(); // id -> { spineX, colTopY }
+
+            function placeBlock(block, leftX, topY) {
+                if (block.kind === "single") {
+                    const id = block.ids[0];
+                    cardX.set(id, leftX);
+                    cardY.set(id, topY);
+                } else {
+                    let cy = topY;
+                    const spineX = block.hasSpine ? leftX + block.cardW + 14 : null;
+                    for (const id of block.ids) {
+                        cardX.set(id, leftX);
+                        cardY.set(id, cy);
+                        if (spineX !== null) {
+                            stackedLeafMeta.set(id, { spineX, colTopY: topY });
+                        }
+                        cy += cardSizes.get(id).h + LAYOUT.LEAF_GAP_Y;
+                    }
+                }
+            }
+
+            function placeNsSubtree(ns, startX) {
+                ns.left = startX;
+                ns.right = startX + ns.width;
+                const innerLeft = ns.left + LAYOUT.NS_PAD_X;
+                const innerRight = ns.right - LAYOUT.NS_PAD_X;
+
+                if (ns.children.length > 0) {
+                    const childrenSum =
+                        ns.children.reduce((acc, c) => acc + c.width, 0) +
+                        (ns.children.length - 1) * LAYOUT.NS_GAP_X +
+                        ns.directColumnW;
+                    let cursorX = innerLeft + (ns.innerWidth - childrenSum) / 2;
+                    for (const child of ns.children) {
+                        placeNsSubtree(child, cursorX);
+                        cursorX += child.width + LAYOUT.NS_GAP_X;
+                    }
+                }
+
+                for (const [r, blocks] of ns.rowBlocksByRank) {
+                    const totalBlocksW =
+                        blocks.reduce((acc, b) => acc + b.width, 0) +
+                        Math.max(0, blocks.length - 1) * LAYOUT.CARD_GAP_X;
+
+                    let cursorX;
+                    if (ns.children.length === 0) {
+                        cursorX = innerLeft + (innerRight - innerLeft - totalBlocksW) / 2;
+                    } else {
+                        const rightmostChild = Math.max(...ns.children.map((c) => c.right));
+                        cursorX = rightmostChild + LAYOUT.NS_GAP_X;
+                    }
+
+                    for (const b of blocks) {
+                        placeBlock(b, cursorX, rankY[r]);
+                        cursorX += b.width + LAYOUT.CARD_GAP_X;
+                    }
+                }
+            }
+
+            let nsCursorX = 0;
+            for (const topNs of topLevelNamespaces) {
+                placeNsSubtree(topNs, nsCursorX);
+                nsCursorX += topNs.width + LAYOUT.OUTER_NS_GAP_X;
+            }
+
+            // 7. Place unnamespaced blocks via barycenter centering (bottom-up then top-down)
+            function getCenterX(id) {
+                return cardX.get(id) + cardSizes.get(id).w / 2;
+            }
+
+            function avgCenterX(ids) {
+                const placed = ids.filter((id) => cardX.has(id));
+                if (placed.length === 0) return null;
+                return placed.reduce((acc, id) => acc + getCenterX(id), 0) / placed.length;
+            }
+
+            function shiftBlockX(block, dx) {
+                for (const id of block.ids) {
+                    cardX.set(id, cardX.get(id) + dx);
+                    if (stackedLeafMeta.has(id)) {
+                        stackedLeafMeta.get(id).spineX += dx;
+                    }
+                }
+            }
+
+            // Bottom-up pass centers unnamespaced parents over their children
+            for (let r = numRanks - 1; r >= 0; r--) {
+                for (const b of unnamespacedBlocksByRank.get(r) || []) {
+                    if (b.kind !== "single") continue;
+                    const id = b.ids[0];
+                    const targetCenter = avgCenterX(childrenByParent.get(id) || []);
+                    if (targetCenter !== null) {
+                        placeBlock(b, targetCenter - b.width / 2, rankY[r]);
+                    }
+                }
+            }
+
+            // Top-down pass places remaining unnamespaced blocks under their parents or sequentially
+            for (let r = 0; r < numRanks; r++) {
+                for (const b of unnamespacedBlocksByRank.get(r) || []) {
+                    if (cardX.has(b.ids[0])) continue;
+                    const parentList = b.ids.flatMap((id) => parentsByChild.get(id) || []);
+                    const targetCenter = avgCenterX(parentList);
+                    if (targetCenter !== null) {
+                        placeBlock(b, targetCenter - b.width / 2, rankY[r]);
+                    } else {
+                        placeBlock(b, nsCursorX, rankY[r]);
+                        nsCursorX += b.width + LAYOUT.CARD_GAP_X;
+                    }
+                }
+            }
+
+            function shiftNsRigid(ns, dx) {
+                ns.left += dx;
+                ns.right += dx;
+                for (const [, ids] of ns.classesByRank) {
+                    for (const id of ids) {
+                        cardX.set(id, cardX.get(id) + dx);
+                        if (stackedLeafMeta.has(id)) stackedLeafMeta.get(id).spineX += dx;
+                    }
+                }
+                for (const child of ns.children) shiftNsRigid(child, dx);
+            }
+
+            // Resolve horizontal overlaps per rank
+            for (let pass = 0; pass < 8; pass++) {
+                let moved = false;
+
+                for (let r = 0; r < numRanks; r++) {
+                    const items = [];
+
+                    for (const b of unnamespacedBlocksByRank.get(r) || []) {
+                        const left = cardX.get(b.ids[0]);
+                        items.push({
+                            kind: "block",
+                            block: b,
+                            left,
+                            right: left + b.width,
+                            gapAfter: LAYOUT.CARD_GAP_X
+                        });
+                    }
+
+                    for (const topNs of topLevelNamespaces) {
+                        if (r >= topNs.minRank && r <= topNs.maxRank) {
+                            items.push({
+                                kind: "ns",
+                                ns: topNs,
+                                left: topNs.left,
+                                right: topNs.right,
+                                gapAfter: LAYOUT.NS_GAP_X + 14
+                            });
+                        }
+                    }
+
+                    items.sort((a, b) => a.left - b.left);
+
+                    for (let i = 1; i < items.length; i++) {
+                        const prev = items[i - 1];
+                        const curr = items[i];
+                        const minLeft = prev.right + prev.gapAfter;
+                        if (curr.left < minLeft - 0.5) {
+                            const dx = minLeft - curr.left;
+                            if (curr.kind === "block") shiftBlockX(curr.block, dx);
+                            else shiftNsRigid(curr.ns, dx);
+                            curr.left += dx;
+                            curr.right += dx;
+                            moved = true;
+                        }
+                    }
+                }
+
+                if (!moved) break;
+            }
+
+            // Re-center single unnamespaced parents over their final children when safe
+            for (let r = numRanks - 1; r >= 0; r--) {
+                const singles = (unnamespacedBlocksByRank.get(r) || []).filter((b) => b.kind === "single");
+                singles.sort((a, b) => cardX.get(a.ids[0]) - cardX.get(b.ids[0]));
+
+                for (let i = 0; i < singles.length; i++) {
+                    const id = singles[i].ids[0];
+                    const targetCenter = avgCenterX(childrenByParent.get(id) || []);
+                    if (targetCenter === null) continue;
+
+                    const w = singles[i].width;
+                    const desiredLeft = targetCenter - w / 2;
+                    const minLeft =
+                        i > 0 ? cardX.get(singles[i - 1].ids[0]) + singles[i - 1].width + LAYOUT.CARD_GAP_X : -Infinity;
+                    const maxRight =
+                        i < singles.length - 1 ? cardX.get(singles[i + 1].ids[0]) - LAYOUT.CARD_GAP_X : Infinity;
+
+                    if (desiredLeft >= minLeft && desiredLeft + w <= maxRight) {
+                        cardX.set(id, desiredLeft);
+                    }
+                }
+            }
+
+            // Order bus lanes left-to-right per rank
+            for (let r = 0; r < numRanks - 1; r++) {
+                const parentsOnRank = classesByRank[r]
+                    .filter((id) => busLaneInfo.has(id))
+                    .sort((a, b) => getCenterX(a) - getCenterX(b));
+
+                parentsOnRank.forEach((parentId, idx) => {
+                    const info = busLaneInfo.get(parentId);
+                    const span = Math.max(0, info.bandEnd - info.bandStart);
+                    const slotCount = Math.min(parentsOnRank.length, 10);
+                    const slotIdx = idx % slotCount;
+                    info.busY =
+                        slotCount === 1
+                            ? info.bandStart + span / 2
+                            : info.bandStart + (span * slotIdx) / (slotCount - 1);
+                });
+            }
+
+            // 8. Finalize exact namespace bounding boxes
+            function updateNsBounds(ns) {
+                let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+
+                for (const [, blocks] of ns.rowBlocksByRank) {
+                    for (const b of blocks) {
+                        const x = cardX.get(b.ids[0]);
+                        const y = cardY.get(b.ids[0]);
+                        minX = Math.min(minX, x);
+                        maxX = Math.max(maxX, x + b.width);
+                        minY = Math.min(minY, y);
+                        maxY = Math.max(maxY, y + b.height);
+                    }
+                }
+
+                for (const child of ns.children) {
+                    updateNsBounds(child);
+                    minX = Math.min(minX, child.left);
+                    maxX = Math.max(maxX, child.right);
+                    minY = Math.min(minY, child.top);
+                    maxY = Math.max(maxY, child.bottom);
+                }
+
+                ns.left = minX - LAYOUT.NS_PAD_X;
+                ns.right = maxX + LAYOUT.NS_PAD_X;
+                ns.top = minY - LAYOUT.NS_PAD_TOP;
+                ns.bottom = maxY + LAYOUT.NS_PAD_BOTTOM;
+            }
+            topLevelNamespaces.forEach(updateNsBounds);
+
+            // 9. Place shared notes cleanly below their target cards/namespaces
+            const notePos = new Map();
+            const placedNoteRects = [];
+            const globalMaxBottom = Math.max(
+                ...Array.from(subMap.keys()).map((id) => cardY.get(id) + cardSizes.get(id).h),
+                ...topLevelNamespaces.map((ns) => ns.bottom),
+                0
+            );
+
+            function overlapsNoteObstacle(left, top, right, bottom) {
+                for (const id of subMap.keys()) {
+                    const x = cardX.get(id);
+                    const y = cardY.get(id);
+                    const { w, h } = cardSizes.get(id);
+                    if (left < x + w + 16 && right > x - 16 && top < y + h + 16 && bottom > y - 16) return true;
+                }
+                for (const ns of allNamespaces) {
+                    if (left < ns.right + 16 && right > ns.left - 16 && top < ns.bottom + 16 && bottom > ns.top - 16) {
+                        return true;
+                    }
+                }
+                for (const nr of placedNoteRects) {
+                    if (
+                        left < nr.right + LAYOUT.NOTE_GAP_X &&
+                        right > nr.left - LAYOUT.NOTE_GAP_X &&
+                        top < nr.bottom + 16 &&
+                        bottom > nr.top - 16
+                    ) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            for (const note of visibleNotes) {
+                const targets = (note.targets || []).filter((t) => subMap.has(t));
+                const { w, h } = noteSizes.get(note.id);
+
+                let centerX = 0;
+                let preferredTop = globalMaxBottom + LAYOUT.NOTE_GAP_Y;
+
+                if (targets.length > 0) {
+                    centerX = targets.reduce((acc, id) => acc + getCenterX(id), 0) / targets.length;
+                    let clearBottom = Math.max(...targets.map((id) => cardY.get(id) + cardSizes.get(id).h));
+                    for (const ns of allNamespaces) {
+                        if (targets.some((t) => ns.allClassIds.includes(t))) {
+                            clearBottom = Math.max(clearBottom, ns.bottom);
+                        }
+                    }
+                    preferredTop = clearBottom + LAYOUT.NOTE_GAP_Y;
+                }
+
+                let left = centerX - w / 2;
+                let top = preferredTop;
+                if (overlapsNoteObstacle(left, top, left + w, top + h)) {
+                    top = globalMaxBottom + LAYOUT.NOTE_GAP_Y;
+                    while (overlapsNoteObstacle(left, top, left + w, top + h)) {
+                        left += w + LAYOUT.NOTE_GAP_X;
+                    }
+                }
+
+                notePos.set(note.id, { x: left, y: top });
+                placedNoteRects.push({ left, top, right: left + w, bottom: top + h });
+            }
+
+            // 10. Normalize world coordinates to clean positive padding
+            let minStageX = Infinity, maxStageX = -Infinity, minStageY = Infinity, maxStageY = -Infinity;
+
+            for (const id of subMap.keys()) {
+                const x = cardX.get(id);
+                const y = cardY.get(id);
+                const { w, h } = cardSizes.get(id);
+                minStageX = Math.min(minStageX, x);
+                maxStageX = Math.max(maxStageX, x + w);
+                minStageY = Math.min(minStageY, y);
+                maxStageY = Math.max(maxStageY, y + h);
+            }
+
+            for (const ns of allNamespaces) {
+                minStageX = Math.min(minStageX, ns.left);
+                maxStageX = Math.max(maxStageX, ns.right);
+                minStageY = Math.min(minStageY, ns.top - 16);
+                maxStageY = Math.max(maxStageY, ns.bottom);
+            }
+
+            for (const note of visibleNotes) {
+                const pos = notePos.get(note.id);
+                const { w, h } = noteSizes.get(note.id);
+                minStageX = Math.min(minStageX, pos.x);
+                maxStageX = Math.max(maxStageX, pos.x + w);
+                minStageY = Math.min(minStageY, pos.y);
+                maxStageY = Math.max(maxStageY, pos.y + h);
+            }
+
+            const shiftX = LAYOUT.STAGE_PAD_X - minStageX;
+            const shiftY = LAYOUT.STAGE_PAD_TOP - minStageY;
+
+            const stageW = maxStageX - minStageX + LAYOUT.STAGE_PAD_X * 2;
+            const stageH = maxStageY - minStageY + LAYOUT.STAGE_PAD_TOP + LAYOUT.STAGE_PAD_BOTTOM;
+
+            const cardBoxes = new Map();
+            const cardList = [];
+            const boxesByRank = Array.from({ length: numRanks }, () => []);
+
+            for (const [id, cls] of subMap) {
+                const x = cardX.get(id) + shiftX;
+                const y = cardY.get(id) + shiftY;
+                const { w, h } = cardSizes.get(id);
+                const stackInfo = stackedLeafMeta.get(id) || null;
+                const box = {
+                    id,
+                    cls,
+                    x,
+                    y,
+                    w,
+                    h,
+                    rank: rankMap.get(id),
+                    isStackedLeaf: Boolean(stackInfo),
+                    spineX: stackInfo ? stackInfo.spineX + shiftX : null,
+                    colTopY: stackInfo ? stackInfo.colTopY + shiftY : null
+                };
+                cardBoxes.set(id, box);
+                cardList.push(box);
+                boxesByRank[box.rank].push(box);
+            }
+
+            const noteBoxes = new Map();
+            const noteList = [];
+            for (const note of visibleNotes) {
+                const pos = notePos.get(note.id);
+                const { w, h } = noteSizes.get(note.id);
+                const box = { id: note.id, note, x: pos.x + shiftX, y: pos.y + shiftY, w, h };
+                noteBoxes.set(note.id, box);
+                noteList.push(box);
+            }
+
+            const namespaces = allNamespaces.map((ns) => ({
+                path: ns.path,
+                name: ns.name,
+                depth: ns.depth,
+                left: ns.left + shiftX,
+                top: ns.top + shiftY,
+                right: ns.right + shiftX,
+                bottom: ns.bottom + shiftY,
+                theme: ns.theme
+            }));
+
+            const shiftedBusY = new Map();
+            for (const [parentId, info] of busLaneInfo) {
+                shiftedBusY.set(parentId, info.busY + shiftY);
+            }
+
+            // 11. Precompute edge paths & AABBs once for ultra-fast Canvas culling
+            const { edges, arrowheads } = buildEdgeGeometry(
+                cardBoxes,
+                cardList,
+                boxesByRank,
+                noteBoxes,
+                visibleNotes,
+                validEdges,
+                cycleEdges,
+                parentsByChild,
+                shiftedBusY
+            );
+
+            activeLayout = {
+                stageW,
+                stageH,
+                cardBoxes,
+                cardList,
+                noteBoxes,
+                noteList,
+                namespaces,
+                edges,
+                arrowheads,
+                parentsByChild,
+                childrenByParent,
+                cycleEdges
+            };
+
+            // Keep highlight valid if pinned node is still visible
+            if (pinnedNodeId && !cardBoxes.has(pinnedNodeId) && !noteBoxes.has(pinnedNodeId)) {
+                closeInspector(false);
+            } else {
+                recomputeHighlightSets();
+            }
+
+            if (shouldFit) {
+                fitToScreen();
+            } else {
+                scheduleRender();
+            }
+        }
+
+        // =========================================================================
+        // 8. Precomputed Obstacle-Aware Edge Geometry
+        // =========================================================================
+        function isXClear(x, boxes, margin = 10) {
+            for (let i = 0; i < boxes.length; i++) {
+                const b = boxes[i];
+                if (x >= b.x - margin && x <= b.x + b.w + margin) return false;
+            }
+            return true;
+        }
+
+        function findClearCorridorX(sx, ex, boxes, laneOffset) {
+            if (boxes.length === 0 || isXClear(sx, boxes, 10)) return sx;
+
+            const minXSearch = Math.min(sx, ex) - 600;
+            const maxXSearch = Math.max(sx, ex) + 600;
+            const localBoxes = boxes.filter((b) => b.x + b.w >= minXSearch && b.x <= maxXSearch);
+            const active = localBoxes.length > 0 ? localBoxes : boxes;
+
+            let minLeft = Infinity;
+            let maxRight = -Infinity;
+            const candidates = [];
+
+            for (const b of active) {
+                if (b.x < minLeft) minLeft = b.x;
+                if (b.x + b.w > maxRight) maxRight = b.x + b.w;
+                candidates.push(b.x - 16 - laneOffset);
+                candidates.push(b.x + b.w + 16 + laneOffset);
+            }
+            candidates.push(minLeft - 24 - laneOffset, maxRight + 24 + laneOffset);
+
+            let bestX = null;
+            let bestCost = Infinity;
+            for (const x of candidates) {
+                if (!isXClear(x, boxes, 10)) continue;
+                const cost = Math.abs(x - sx) + 0.3 * Math.abs(x - ex);
+                if (cost < bestCost) {
+                    bestCost = cost;
+                    bestX = x;
+                }
+            }
+            return bestX !== null ? bestX : sx;
+        }
+
+        function buildEdgeGeometry(
+            cardBoxes,
+            cardList,
+            boxesByRank,
+            noteBoxes,
+            visibleNotes,
+            validEdges,
+            cycleEdges,
+            parentsByChild,
+            shiftedBusY
+        ) {
+            const edges = [];
+            const arrowheads = [];
+
+            // Distribute outgoing ports for multi-parent classes
+            const portInfoByEdge = new Map();
+            for (const [childId, parentIds] of parentsByChild) {
+                if (parentIds.length === 0) continue;
+                const childBox = cardBoxes.get(childId);
+                const sortedParents = [...parentIds].sort(
+                    (a, b) =>
+                        cardBoxes.get(a).x + cardBoxes.get(a).w / 2 -
+                        (cardBoxes.get(b).x + cardBoxes.get(b).w / 2)
+                );
+                const span = Math.min(childBox.w * 0.56, Math.max(0, (sortedParents.length - 1) * 32));
+
+                sortedParents.forEach((parentId, i) => {
+                    const sx =
+                        sortedParents.length === 1
+                            ? childBox.x + childBox.w / 2
+                            : childBox.x + childBox.w / 2 - span / 2 + (span * i) / (sortedParents.length - 1);
+                    portInfoByEdge.set(`${childId}->${parentId}`, {
+                        sx,
+                        portIndex: i,
+                        portCount: sortedParents.length
+                    });
+                });
+            }
+
+            const parentsWithArrow = new Set();
+            let skipLaneCounter = 0;
+
+            for (const edge of validEdges) {
+                const childBox = cardBoxes.get(edge.child);
+                const parentBox = cardBoxes.get(edge.parent);
+                const port = portInfoByEdge.get(`${edge.child}->${edge.parent}`);
+                if (!childBox || !parentBox || !port) continue;
+
+                const ex = parentBox.x + parentBox.w / 2;
+                const tipY = parentBox.y + parentBox.h;
+                const ey = tipY + LAYOUT.ARROW_HEIGHT;
+                const busY = shiftedBusY.get(edge.parent);
+
+                let rawPoints;
+
+                if (childBox.isStackedLeaf) {
+                    // Exit right edge into column's dedicated vertical gutter spine
+                    const sx = childBox.x + childBox.w;
+                    const sy = childBox.y + childBox.h / 2;
+                    const spineX = childBox.spineX + Math.min(port.portIndex * 4, 8);
+
+                    if (childBox.rank === parentBox.rank + 1) {
+                        rawPoints = [
+                            { x: sx, y: sy },
+                            { x: spineX, y: sy },
+                            { x: spineX, y: busY },
+                            { x: ex, y: busY },
+                            { x: ex, y: ey }
+                        ];
+                    } else {
+                        const intermediate = [];
+                        for (let r = parentBox.rank + 1; r < childBox.rank; r++) {
+                            intermediate.push(...boxesByRank[r]);
+                        }
+                        const corridorX = findClearCorridorX(spineX, ex, intermediate, (skipLaneCounter++ % 4) * 6);
+                        const exitY = childBox.colTopY - 14;
+                        rawPoints = [
+                            { x: sx, y: sy },
+                            { x: spineX, y: sy },
+                            { x: spineX, y: exitY },
+                            { x: corridorX, y: exitY },
+                            { x: corridorX, y: busY },
+                            { x: ex, y: busY },
+                            { x: ex, y: ey }
+                        ];
+                    }
+                } else {
+                    const sx = port.sx;
+                    const sy = childBox.y;
+
+                    if (childBox.rank === parentBox.rank + 1) {
+                        rawPoints = [
+                            { x: sx, y: sy },
+                            { x: sx, y: busY },
+                            { x: ex, y: busY },
+                            { x: ex, y: ey }
+                        ];
+                    } else {
+                        const intermediate = [];
+                        for (let r = parentBox.rank + 1; r < childBox.rank; r++) {
+                            intermediate.push(...boxesByRank[r]);
+                        }
+                        const corridorX = findClearCorridorX(sx, ex, intermediate, (skipLaneCounter++ % 4) * 6);
+                        const childExitY = sy - 16 - (port.portIndex % 2) * 8;
+                        rawPoints = [
+                            { x: sx, y: sy },
+                            { x: sx, y: childExitY },
+                            { x: corridorX, y: childExitY },
+                            { x: corridorX, y: busY },
+                            { x: ex, y: busY },
+                            { x: ex, y: ey }
+                        ];
+                    }
+                }
+
+                const points = simplifyOrthogonalPoints(rawPoints);
+                const bounds = computePointsBounds(points);
+                edges.push({
+                    from: edge.child,
+                    to: edge.parent,
+                    type: "inheritance",
+                    points,
+                    ...bounds
+                });
+                parentsWithArrow.add(edge.parent);
+            }
+
+            for (const parentId of parentsWithArrow) {
+                const parentBox = cardBoxes.get(parentId);
+                arrowheads.push({
+                    parentId,
+                    tipX: parentBox.x + parentBox.w / 2,
+                    tipY: parentBox.y + parentBox.h
+                });
+            }
+
+            // Circular back-edges
+            for (const edge of cycleEdges) {
+                const cBox = cardBoxes.get(edge.child);
+                const pBox = cardBoxes.get(edge.parent);
+                if (!cBox || !pBox) continue;
+
+                const sx = cBox.x + cBox.w;
+                const sy = cBox.y + cBox.h / 2;
+                const ex = pBox.x + pBox.w;
+                const ey = pBox.y + pBox.h / 2;
+                const cx = Math.max(sx, ex) + 56;
+
+                edges.push({
+                    from: edge.child,
+                    to: edge.parent,
+                    type: "cycle",
+                    bezier: [sx, sy, cx, sy, cx, ey, ex, ey],
+                    minX: Math.min(sx, ex) - 10,
+                    maxX: cx + 10,
+                    minY: Math.min(sy, ey) - 10,
+                    maxY: Math.max(sy, ey) + 10
+                });
+            }
+
+            // Shared note dashed links
+            let noteLaneCounter = 0;
+            for (const note of visibleNotes) {
+                const noteBox = noteBoxes.get(note.id);
+                if (!noteBox) continue;
+
+                for (const targetId of note.targets || []) {
+                    const targetBox = cardBoxes.get(targetId);
+                    if (!targetBox) continue;
+
+                    const sx = noteBox.x + noteBox.w / 2;
+                    const sy = noteBox.y;
+                    const ex = targetBox.x + targetBox.w / 2;
+                    const ey = targetBox.y + targetBox.h;
+
+                    const minY = Math.min(sy, ey);
+                    const maxY = Math.max(sy, ey);
+                    const blockers = cardList.filter(
+                        (b) => b.id !== targetId && b.y < maxY - 10 && b.y + b.h > minY + 10
+                    );
+
+                    if (blockers.length === 0) {
+                        const cy = (sy + ey) / 2;
+                        edges.push({
+                            from: note.id,
+                            to: targetId,
+                            type: "note",
+                            bezier: [sx, sy, sx, cy, ex, cy, ex, ey],
+                            minX: Math.min(sx, ex) - 10,
+                            maxX: Math.max(sx, ex) + 10,
+                            minY: minY - 10,
+                            maxY: maxY + 10
+                        });
+                    } else {
+                        const corridorX = findClearCorridorX(ex, sx, blockers, (noteLaneCounter++ % 3) * 8);
+                        const points = simplifyOrthogonalPoints([
+                            { x: sx, y: sy },
+                            { x: sx, y: sy - 18 },
+                            { x: corridorX, y: sy - 18 },
+                            { x: corridorX, y: ey + 18 },
+                            { x: ex, y: ey + 18 },
+                            { x: ex, y: ey }
+                        ]);
+                        edges.push({
+                            from: note.id,
+                            to: targetId,
+                            type: "note",
+                            points,
+                            ...computePointsBounds(points)
+                        });
+                    }
+                }
+            }
+
+            return { edges, arrowheads };
+        }
+
+        // =========================================================================
+        // 9. Virtualized DOM Card Builder & Viewport Culling
+        // =========================================================================
+        function buildCardElement(cls, box, attachEvents = true) {
+            const el = document.createElement("div");
+            const isCompact = filterState.density === "compact";
+            el.className = isCompact ? "class-card compact" : "class-card";
+            el.dataset.nodeId = cls.id;
+            el.dataset.kind = cls.kind;
+            if (cls.status && STATUS_META[cls.status]) {
+                el.dataset.status = cls.status;
+            }
+            el.style.width = `${box.w}px`;
+            if (isCompact && box.h > 0) {
+                el.style.height = `${box.h}px`;
+            }
+            el.title = cls.id + (cls.namespace ? ` (${cls.namespace})` : "");
+
+            const stereotypeHtml = cls.stereotype
+                ? `<div class="class-stereotype">&laquo;${escapeHtml(cls.stereotype)}&raquo;</div>`
+                : "";
+
+            const statusMeta = cls.status ? STATUS_META[cls.status] : null;
+            const statusPillHtml = statusMeta
+                ? `<span class="status-pill" data-status="${escapeHtml(cls.status)}">${statusMeta.icon} ${escapeHtml(statusMeta.label)}</span>`
+                : "";
+
+            if (isCompact) {
+                const childCount = (fullGraph.childrenByParent.get(cls.id) || []).length;
+                const memberCount = cls.members.length;
+                const counts = [];
+                if (memberCount > 0) counts.push(`${memberCount}m`);
+                if (childCount > 0) counts.push(`${childCount}↓`);
+
+                el.innerHTML = `
+                    <div class="class-header">
+                        ${stereotypeHtml}
+                        <div class="class-name">${escapeHtml(cls.id)}</div>
+                    </div>
+                    <div class="class-meta-bar">
+                        ${statusPillHtml}
+                        <span class="meta-counts">${counts.join(" · ")}</span>
+                    </div>
+                `;
+            } else {
+                const descriptionHtml = cls.description
+                    ? `<div class="class-description">${escapeHtml(cls.description)}</div>`
+                    : "";
+
+                const membersHtml =
+                    cls.members.length > 0
+                        ? `<ul class="class-members">${cls.members
+                              .slice(0, LAYOUT.CARD_MAX_MEMBERS)
+                              .map(
+                                  (m) => `
+                                  <li>
+                                      ${m.vis ? `<span class="tok-vis">${escapeHtml(m.vis)}</span>` : ""}
+                                      ${m.returnType ? `<span class="tok-type">${escapeHtml(m.returnType)}</span>` : ""}
+                                      <span class="tok-name">${escapeHtml(m.name)}</span>
+                                  </li>`
+                              )
+                              .join("")}${
+                              cls.members.length > LAYOUT.CARD_MAX_MEMBERS
+                                  ? `<li class="members-more">+${cls.members.length - LAYOUT.CARD_MAX_MEMBERS} more</li>`
+                                  : ""
+                          }</ul>`
+                        : "";
+
+                const footerHtml =
+                    statusMeta || cls.source
+                        ? `<div class="class-footer">
+                                ${statusPillHtml}
+                                ${cls.source ? `<span class="class-source">${escapeHtml(cls.source)}</span>` : ""}
+                           </div>`
+                        : "";
+
+                el.innerHTML = `
+                    <div class="class-header">
+                        ${stereotypeHtml}
+                        <div class="class-name">${escapeHtml(cls.id)}</div>
+                    </div>
+                    ${descriptionHtml}
+                    ${membersHtml}
+                    ${footerHtml}
+                `;
+            }
+
+            if (attachEvents) {
+                attachDomCardEvents(el, cls.id);
+            }
+            return el;
+        }
+
+        function buildNoteElement(note, box, attachEvents = true) {
+            const el = document.createElement("div");
+            el.className = "note-card";
+            el.dataset.nodeId = note.id;
+            el.style.width = `${box.w}px`;
+            el.innerHTML = `
+                <div class="note-title">${escapeHtml(note.title)}</div>
+                <div class="note-body">${escapeHtml(note.body)}</div>
+            `;
+            if (attachEvents) {
+                attachDomCardEvents(el, note.id);
+            }
+            return el;
+        }
+
+        function attachDomCardEvents(el, nodeId) {
+            el.addEventListener("mouseenter", () => {
+                if (viewState.dragging) return;
+                hoveredNodeId = nodeId;
+                if (!pinnedNodeId) {
+                    recomputeHighlightSets();
+                    scheduleRender();
+                }
+            });
+
+            el.addEventListener("mouseleave", () => {
+                if (hoveredNodeId === nodeId) {
+                    hoveredNodeId = null;
+                    if (!pinnedNodeId) {
+                        recomputeHighlightSets();
+                        scheduleRender();
+                    }
+                }
+            });
+
+            el.addEventListener("click", (e) => {
+                if (viewState.dragMoved) return;
+                e.stopPropagation();
+                togglePinNode(nodeId);
+            });
+        }
+
+        function syncVirtualizedDom(visMinX, visMinY, visMaxX, visMaxY) {
+            const useDom = viewState.scale >= LAYOUT.LOD_DOM_MIN_SCALE;
+
+            if (!useDom) {
+                if (domWorldEl.style.display !== "none") {
+                    domWorldEl.style.display = "none";
+                }
+                lodIndicatorEl.textContent = `Canvas LOD (${activeLayout.cardList.length} classes)`;
+                return;
+            }
+
+            if (domWorldEl.style.display !== "block") {
+                domWorldEl.style.display = "block";
+            }
+
+            domWorldEl.style.transform = `translate3d(${viewState.x}px, ${viewState.y}px, 0) scale(${viewState.scale})`;
+
+            const neededIds = new Set();
+            const frag = document.createDocumentFragment();
+
+            // Mount visible class cards
+            for (const box of activeLayout.cardList) {
+                if (
+                    box.x + box.w < visMinX ||
+                    box.x > visMaxX ||
+                    box.y + box.h < visMinY ||
+                    box.y > visMaxY
+                ) {
+                    continue;
+                }
+                neededIds.add(box.id);
+
+                let el = mountedDomNodes.get(box.id);
+                if (!el) {
+                    el = buildCardElement(box.cls, box, true);
+                    el.style.left = `${box.x}px`;
+                    el.style.top = `${box.y}px`;
+                    mountedDomNodes.set(box.id, el);
+                    frag.appendChild(el);
+                }
+
+                const dimmed = Boolean(activeHighlightSet && !activeHighlightSet.has(box.id));
+                el.classList.toggle("dimmed", dimmed);
+                el.classList.toggle("pinned", pinnedNodeId === box.id);
+            }
+
+            // Mount visible shared notes
+            for (const box of activeLayout.noteList) {
+                if (
+                    box.x + box.w < visMinX ||
+                    box.x > visMaxX ||
+                    box.y + box.h < visMinY ||
+                    box.y > visMaxY
+                ) {
+                    continue;
+                }
+                neededIds.add(box.id);
+
+                let el = mountedDomNodes.get(box.id);
+                if (!el) {
+                    el = buildNoteElement(box.note, box, true);
+                    el.style.left = `${box.x}px`;
+                    el.style.top = `${box.y}px`;
+                    mountedDomNodes.set(box.id, el);
+                    frag.appendChild(el);
+                }
+
+                const dimmed = Boolean(activeHighlightSet && !activeHighlightSet.has(box.id));
+                el.classList.toggle("dimmed", dimmed);
+                el.classList.toggle("pinned", pinnedNodeId === box.id);
+            }
+
+            if (frag.childNodes.length > 0) {
+                domWorldEl.appendChild(frag);
+            }
+
+            // Unmount offscreen DOM nodes to keep DOM lean on massive graphs
+            for (const [id, el] of mountedDomNodes) {
+                if (!neededIds.has(id)) {
+                    el.remove();
+                    mountedDomNodes.delete(id);
+                }
+            }
+
+            lodIndicatorEl.textContent = `DOM: ${mountedDomNodes.size} / ${activeLayout.cardList.length + activeLayout.noteList.length}`;
+        }
+
+        // =========================================================================
+        // 10. High-FPS Canvas 2D Renderer (Grid, Namespaces, Edges, Arrows & LOD)
+        // =========================================================================
+        function resizeCanvas() {
+            const dpr = window.devicePixelRatio || 1;
+            const w = viewportEl.clientWidth;
+            const h = viewportEl.clientHeight;
+            canvasEl.width = Math.max(1, Math.floor(w * dpr));
+            canvasEl.height = Math.max(1, Math.floor(h * dpr));
+            scheduleRender();
+        }
+
+        function strokeRoundedPolyline(points, radius = 8) {
+            if (points.length < 2) return;
+            ctx.beginPath();
+            ctx.moveTo(points[0].x, points[0].y);
+
+            for (let i = 1; i < points.length - 1; i++) {
+                const prev = points[i - 1];
+                const curr = points[i];
+                const next = points[i + 1];
+
+                const d1 = Math.hypot(curr.x - prev.x, curr.y - prev.y);
+                const d2 = Math.hypot(next.x - curr.x, next.y - curr.y);
+                const r = Math.min(radius, d1 / 2, d2 / 2);
+
+                const inX = curr.x - ((curr.x - prev.x) / d1) * r;
+                const inY = curr.y - ((curr.y - prev.y) / d1) * r;
+                const outX = curr.x + ((next.x - curr.x) / d2) * r;
+                const outY = curr.y + ((next.y - curr.y) / d2) * r;
+
+                ctx.lineTo(inX, inY);
+                ctx.quadraticCurveTo(curr.x, curr.y, outX, outY);
+            }
+
+            const last = points[points.length - 1];
+            ctx.lineTo(last.x, last.y);
+            ctx.stroke();
+        }
+
+        function drawEdge(edge, isHighlighted, isDimmed) {
+            ctx.save();
+            if (isDimmed) ctx.globalAlpha = 0.14;
+
+            if (edge.type === "note") {
+                ctx.strokeStyle = palette.edgeNote;
+                ctx.lineWidth = isHighlighted ? 2.3 : 1.5;
+                ctx.setLineDash([6, 5]);
+            } else if (edge.type === "cycle") {
+                ctx.strokeStyle = palette.edgeCycle;
+                ctx.lineWidth = isHighlighted ? 2.6 : 2.0;
+                ctx.setLineDash([4, 4]);
+            } else {
+                ctx.strokeStyle = isHighlighted ? palette.edgeHighlight : palette.edgeInheritance;
+                ctx.lineWidth = isHighlighted ? 2.5 : 1.75;
+                ctx.setLineDash([]);
+            }
+
+            ctx.lineCap = "round";
+            ctx.lineJoin = "round";
+
+            if (edge.bezier) {
+                const [x0, y0, x1, y1, x2, y2, x3, y3] = edge.bezier;
+                ctx.beginPath();
+                ctx.moveTo(x0, y0);
+                ctx.bezierCurveTo(x1, y1, x2, y2, x3, y3);
+                ctx.stroke();
+            } else if (edge.points) {
+                strokeRoundedPolyline(edge.points, 9);
+            }
+            ctx.restore();
+        }
+
+        function drawLodBlocks(visMinX, visMinY, visMaxX, visMaxY) {
+            // Simplified ultra-fast Canvas representation when zoomed far out
+            for (const box of activeLayout.cardList) {
+                if (
+                    box.x + box.w < visMinX ||
+                    box.x > visMaxX ||
+                    box.y + box.h < visMinY ||
+                    box.y > visMaxY
+                ) {
+                    continue;
+                }
+
+                const dimmed = Boolean(activeHighlightSet && !activeHighlightSet.has(box.id));
+                const pinned = pinnedNodeId === box.id;
+                const cls = box.cls;
+
+                ctx.save();
+                if (dimmed) ctx.globalAlpha = 0.16;
+
+                drawRoundedRectPath(ctx, box.x, box.y, box.w, box.h, 8);
+                ctx.fillStyle = palette.bgCard;
+                ctx.fill();
+
+                // Border reflects status or pin state
+                ctx.lineWidth = pinned ? 4 : 2;
+                if (pinned) {
+                    ctx.strokeStyle = palette.borderAccent;
+                } else if (cls.status === "to-fix") {
+                    ctx.strokeStyle = palette.statusBorders["to-fix"];
+                } else {
+                    ctx.strokeStyle = palette.borderDefault;
+                }
+                if (cls.status === "planned") ctx.setLineDash([6, 4]);
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                // Top kind accent strip
+                let topColor = palette.borderDefault;
+                if (cls.kind === "base") topColor = palette.borderAccent;
+                else if (cls.kind === "abstract") topColor = palette.borderAbstract;
+                else if (cls.kind === "interface") topColor = palette.borderInterface;
+
+                ctx.fillStyle = topColor;
+                ctx.fillRect(box.x + 2, box.y, box.w - 4, 8);
+
+                // Status indicator dot
+                if (cls.status && palette.statusColors[cls.status]) {
+                    ctx.beginPath();
+                    ctx.arc(box.x + 18, box.y + box.h - 16, 6, 0, Math.PI * 2);
+                    ctx.fillStyle = palette.statusColors[cls.status];
+                    ctx.fill();
+                }
+
+                // Render readable title when zoom is still moderate
+                if (viewState.scale >= 0.16) {
+                    ctx.fillStyle = palette.textPrimary;
+                    ctx.font = '700 18px ui-monospace, SFMono-Regular, "JetBrains Mono", Consolas, monospace';
+                    ctx.textBaseline = "middle";
+                    const maxChars = 22;
+                    const label = cls.id.length > maxChars ? cls.id.slice(0, maxChars - 1) + "…" : cls.id;
+                    ctx.fillText(label, box.x + 14, box.y + box.h * 0.45);
+                }
+
+                ctx.restore();
+            }
+
+            // Simplified shared notes
+            for (const box of activeLayout.noteList) {
+                if (
+                    box.x + box.w < visMinX ||
+                    box.x > visMaxX ||
+                    box.y + box.h < visMinY ||
+                    box.y > visMaxY
+                ) {
+                    continue;
+                }
+                const dimmed = Boolean(activeHighlightSet && !activeHighlightSet.has(box.id));
+                ctx.save();
+                if (dimmed) ctx.globalAlpha = 0.16;
+                drawRoundedRectPath(ctx, box.x, box.y, box.w, box.h, 8);
+                ctx.fillStyle = palette.bgNote;
+                ctx.fill();
+                ctx.strokeStyle = palette.borderNote;
+                ctx.lineWidth = 2;
+                ctx.setLineDash([6, 4]);
+                ctx.stroke();
+                ctx.restore();
+            }
+        }
+
+        function renderFrame() {
+            rafScheduled = false;
+
+            const dpr = window.devicePixelRatio || 1;
+            const vw = viewportEl.clientWidth;
+            const vh = viewportEl.clientHeight;
+
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            ctx.fillStyle = palette.bgCanvas;
+            ctx.fillRect(0, 0, vw, vh);
+
+            // 1. Adaptive dot grid in screen space
+            const baseStep = 24;
+            let screenStep = baseStep * viewState.scale;
+            while (screenStep < 14) screenStep *= 2;
+            while (screenStep > 44) screenStep /= 2;
+
+            const startX = ((viewState.x % screenStep) + screenStep) % screenStep;
+            const startY = ((viewState.y % screenStep) + screenStep) % screenStep;
+
+            ctx.fillStyle = palette.bgDot;
+            for (let x = startX; x < vw; x += screenStep) {
+                for (let y = startY; y < vh; y += screenStep) {
+                    ctx.fillRect(x, y, 1.5, 1.5);
+                }
+            }
+
+            // World-space viewport culling bounds
+            const marginWorld = LAYOUT.CULL_MARGIN_PX / Math.max(0.1, viewState.scale);
+            const visMinX = -viewState.x / viewState.scale - marginWorld;
+            const visMinY = -viewState.y / viewState.scale - marginWorld;
+            const visMaxX = (vw - viewState.x) / viewState.scale + marginWorld;
+            const visMaxY = (vh - viewState.y) / viewState.scale + marginWorld;
+
+            ctx.save();
+            ctx.translate(viewState.x, viewState.y);
+            ctx.scale(viewState.scale, viewState.scale);
+
+            // 2. Namespace tinted containers (Layer 1)
+            for (const ns of activeLayout.namespaces) {
+                if (ns.right < visMinX || ns.left > visMaxX || ns.bottom < visMinY || ns.top > visMaxY) {
+                    continue;
+                }
+                const theme = palette.ns[ns.theme] || palette.ns.blue;
+                drawRoundedRectPath(ctx, ns.left, ns.top, ns.right - ns.left, ns.bottom - ns.top, ns.depth > 0 ? 10 : 14);
+                ctx.fillStyle = theme.bg;
+                ctx.fill();
+                ctx.strokeStyle = theme.border;
+                ctx.lineWidth = 1.5;
+                ctx.setLineDash([6, 4]);
+                ctx.stroke();
+                ctx.setLineDash([]);
+            }
+
+            // 3. Edges (Layer 2 — non-highlighted first, highlighted painted on top)
+            const highlightedEdges = [];
+            for (const edge of activeLayout.edges) {
+                if (edge.maxX < visMinX || edge.minX > visMaxX || edge.maxY < visMinY || edge.minY > visMaxY) {
+                    continue;
+                }
+                const isLinked = Boolean(
+                    activeHighlightSet &&
+                    activeHighlightSet.has(edge.from) &&
+                    activeHighlightSet.has(edge.to)
+                );
+                if (isLinked) {
+                    highlightedEdges.push(edge);
+                } else {
+                    drawEdge(edge, false, Boolean(activeHighlightSet));
+                }
+            }
+
+            for (const edge of highlightedEdges) {
+                drawEdge(edge, true, false);
+            }
+
+            // 4. UML hollow triangle arrowheads
+            for (const arrow of activeLayout.arrowheads) {
+                if (
+                    arrow.tipX + 12 < visMinX ||
+                    arrow.tipX - 12 > visMaxX ||
+                    arrow.tipY + 16 < visMinY ||
+                    arrow.tipY - 4 > visMaxY
+                ) {
+                    continue;
+                }
+                const isActive = activeHighlightParents.has(arrow.parentId);
+                const isDimmed = Boolean(activeHighlightSet && !isActive);
+
+                ctx.save();
+                if (isDimmed) ctx.globalAlpha = 0.16;
+                ctx.beginPath();
+                ctx.moveTo(arrow.tipX, arrow.tipY);
+                ctx.lineTo(arrow.tipX - LAYOUT.ARROW_HALF_WIDTH, arrow.tipY + LAYOUT.ARROW_HEIGHT);
+                ctx.lineTo(arrow.tipX + LAYOUT.ARROW_HALF_WIDTH, arrow.tipY + LAYOUT.ARROW_HEIGHT);
+                ctx.closePath();
+                ctx.fillStyle = palette.bgCanvas;
+                ctx.fill();
+                ctx.strokeStyle = isActive ? palette.edgeHighlight : palette.edgeInheritance;
+                ctx.lineWidth = isActive ? 2.2 : 1.75;
+                ctx.lineJoin = "round";
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // 5. Namespace pill labels (Layer 3 — always crisp above edges)
+            if (viewState.scale >= 0.16) {
+                ctx.font = '600 11px ui-monospace, SFMono-Regular, "JetBrains Mono", Consolas, monospace';
+                ctx.textBaseline = "middle";
+                for (const ns of activeLayout.namespaces) {
+                    if (ns.right < visMinX || ns.left > visMaxX || ns.bottom < visMinY || ns.top > visMaxY) {
+                        continue;
+                    }
+                    const theme = palette.ns[ns.theme] || palette.ns.blue;
+                    const textW = ctx.measureText(ns.name).width;
+                    const pillW = textW + 20;
+                    const pillH = 22;
+                    const pillX = ns.left + 16;
+                    const pillY = ns.top - pillH / 2;
+
+                    drawRoundedRectPath(ctx, pillX, pillY, pillW, pillH, 11);
+                    ctx.fillStyle = palette.bgCanvas;
+                    ctx.fill();
+                    ctx.strokeStyle = theme.border;
+                    ctx.lineWidth = 1;
+                    ctx.stroke();
+
+                    ctx.fillStyle = theme.accent;
+                    ctx.fillText(ns.name, pillX + 10, ns.top + 0.5);
+                }
+            }
+
+            // 6. Canvas LOD blocks when zoomed out below DOM threshold
+            if (viewState.scale < LAYOUT.LOD_DOM_MIN_SCALE) {
+                drawLodBlocks(visMinX, visMinY, visMaxX, visMaxY);
+            }
+
+            ctx.restore();
+
+            // 7. Sync virtualized DOM cards for high-zoom views
+            syncVirtualizedDom(visMinX, visMinY, visMaxX, visMaxY);
+        }
+
+        function scheduleRender() {
+            if (!rafScheduled) {
+                rafScheduled = true;
+                requestAnimationFrame(renderFrame);
+            }
+        }
+
+        // =========================================================================
+        // 11. Highlighting & Inspector Panel
+        // =========================================================================
+        function collectActiveRelatedNodes(startId) {
+            const related = new Set([startId]);
+
+            // Walk ancestors on active layout
+            let q = [startId];
+            while (q.length > 0) {
+                const cur = q.shift();
+                for (const p of activeLayout.parentsByChild.get(cur) || []) {
+                    if (!related.has(p)) {
+                        related.add(p);
+                        q.push(p);
+                    }
+                }
+            }
+
+            // Walk descendants on active layout
+            q = [startId];
+            while (q.length > 0) {
+                const cur = q.shift();
+                for (const c of activeLayout.childrenByParent.get(cur) || []) {
+                    if (!related.has(c)) {
+                        related.add(c);
+                        q.push(c);
+                    }
+                }
+            }
+
+            // Include connected notes & their targets
+            for (const nb of activeLayout.noteList) {
+                const targets = nb.note.targets || [];
+                if (nb.id === startId) {
+                    targets.forEach((t) => related.add(t));
+                } else if (targets.includes(startId)) {
+                    related.add(nb.id);
+                }
+            }
+
+            return related;
+        }
+
+        function recomputeHighlightSets() {
+            const focusId = pinnedNodeId || hoveredNodeId;
+            if (!focusId) {
+                activeHighlightSet = null;
+                activeHighlightParents = new Set();
+                return;
+            }
+
+            activeHighlightSet = collectActiveRelatedNodes(focusId);
+            activeHighlightParents = new Set();
+            for (const edge of activeLayout.edges) {
+                if (
+                    edge.type === "inheritance" &&
+                    activeHighlightSet.has(edge.from) &&
+                    activeHighlightSet.has(edge.to)
+                ) {
+                    activeHighlightParents.add(edge.to);
+                }
+            }
+        }
+
+        function togglePinNode(nodeId) {
+            if (pinnedNodeId === nodeId) {
+                closeInspector(true);
+            } else {
+                pinnedNodeId = nodeId;
+                recomputeHighlightSets();
+                openInspector(nodeId);
+                scheduleRender();
+            }
+        }
+
+        function openInspector(nodeId) {
+            const stereotypeEl = document.getElementById("insp-stereotype");
+            const titleEl = document.getElementById("insp-title");
+            const actionsEl = document.getElementById("insp-actions");
+            const bodyEl = document.getElementById("insp-body");
+
+            const cls = fullGraph.classMap.get(nodeId);
+            const note = fullGraph.noteMap.get(nodeId);
+
+            if (!cls && !note) return;
+
+            inspectorEl.classList.remove("hidden");
+            actionsEl.innerHTML = "";
+            bodyEl.innerHTML = "";
+
+            if (note) {
+                stereotypeEl.textContent = "«Shared Note»";
+                titleEl.textContent = note.title;
+
+                const centerBtn = createActionBtn("Center", () => flyToNode(note.id));
+                actionsEl.appendChild(centerBtn);
+
+                bodyEl.innerHTML = `
+                    <div class="inspector-block">
+                        <div class="inspector-label">Content</div>
+                        <div class="inspector-text">${escapeHtml(note.body)}</div>
+                    </div>
+                `;
+
+                const targets = (note.targets || []).filter((t) => fullGraph.classMap.has(t));
+                if (targets.length > 0) {
+                    const block = document.createElement("div");
+                    block.className = "inspector-block";
+                    block.innerHTML = `<div class="inspector-label">Linked Classes (${targets.length})</div>`;
+                    const list = document.createElement("div");
+                    list.className = "rel-list";
+                    for (const t of targets) {
+                        const btn = document.createElement("button");
+                        btn.className = "rel-chip";
+                        btn.textContent = t;
+                        btn.addEventListener("click", () => jumpToClass(t));
+                        list.appendChild(btn);
+                    }
+                    block.appendChild(list);
+                    bodyEl.appendChild(block);
+                }
+                return;
+            }
+
+            // Class Inspector
+            stereotypeEl.textContent = cls.stereotype ? `«${cls.stereotype}»` : cls.kind.toUpperCase();
+            titleEl.textContent = cls.id;
+
+            actionsEl.appendChild(
+                createActionBtn("Focus Lineage", () => {
+                    filterState.focusScope = { id: cls.id, mode: "lineage" };
+                    filterState.activeNamespaces.clear();
+                    rebuildLayout(true);
+                    renderExplorerLists();
+                })
+            );
+
+            const directChildren = fullGraph.childrenByParent.get(cls.id) || [];
+            if (directChildren.length > 0) {
+                actionsEl.appendChild(
+                    createActionBtn("Focus Subtree", () => {
+                        filterState.focusScope = { id: cls.id, mode: "subtree" };
+                        filterState.activeNamespaces.clear();
+                        rebuildLayout(true);
+                        renderExplorerLists();
+                    })
+                );
+            }
+
+            actionsEl.appendChild(createActionBtn("Center", () => flyToNode(cls.id)));
+
+            // Metadata badges (Kind, Status, Namespace)
+            const metaBlock = document.createElement("div");
+            metaBlock.className = "inspector-block";
+            metaBlock.innerHTML = `<div class="inspector-label">Metadata</div>`;
+            const chipRow = document.createElement("div");
+            chipRow.className = "chip-group";
+
+            const kindChip = document.createElement("span");
+            kindChip.className = "filter-chip active";
+            kindChip.style.cursor = "default";
+            kindChip.textContent = KIND_META[cls.kind]?.label || cls.kind;
+            chipRow.appendChild(kindChip);
+
+            if (cls.status && STATUS_META[cls.status]) {
+                const st = STATUS_META[cls.status];
+                const pill = document.createElement("span");
+                pill.className = "status-pill";
+                pill.dataset.status = cls.status;
+                pill.textContent = `${st.icon} ${st.label}`;
+                chipRow.appendChild(pill);
+            }
+
+            if (cls.namespace) {
+                const nsChip = document.createElement("button");
+                nsChip.className = "filter-chip";
+                nsChip.textContent = `📁 ${cls.namespace}`;
+                nsChip.title = "Filter diagram by this namespace";
+                nsChip.addEventListener("click", () => {
+                    // Add the class's namespace to the active selection
+                    filterState.activeNamespaces.add(cls.namespace);
+                    filterState.focusScope = null;
+                    rebuildLayout(true);
+                    renderExplorerLists();
+                });
+                chipRow.appendChild(nsChip);
+            }
+
+            metaBlock.appendChild(chipRow);
+            bodyEl.appendChild(metaBlock);
+
+            // Source file with click-to-copy
+            if (cls.source) {
+                const srcBlock = document.createElement("div");
+                srcBlock.className = "inspector-block";
+                srcBlock.innerHTML = `<div class="inspector-label">Source File (click to copy)</div>`;
+                const srcBox = document.createElement("div");
+                srcBox.className = "inspector-source";
+                srcBox.textContent = cls.source;
+                srcBox.addEventListener("click", () => {
+                    navigator.clipboard?.writeText(cls.source).catch(() => {});
+                    const prev = srcBox.textContent;
+                    srcBox.textContent = "Copied to clipboard!";
+                    setTimeout(() => (srcBox.textContent = prev), 900);
+                });
+                srcBlock.appendChild(srcBox);
+                bodyEl.appendChild(srcBlock);
+            }
+
+            // Description
+            if (cls.description) {
+                const descBlock = document.createElement("div");
+                descBlock.className = "inspector-block";
+                descBlock.innerHTML = `
+                    <div class="inspector-label">Description</div>
+                    <div class="inspector-text">${escapeHtml(cls.description)}</div>
+                `;
+                bodyEl.appendChild(descBlock);
+            }
+
+            // Parents (extends)
+            const parents = fullGraph.parentsByChild.get(cls.id) || [];
+            if (parents.length > 0) {
+                bodyEl.appendChild(createRelationListBlock(`Extends (${parents.length})`, parents));
+            }
+
+            // Direct subclasses
+            if (directChildren.length > 0) {
+                bodyEl.appendChild(createRelationListBlock(`Subclasses (${directChildren.length})`, directChildren));
+            }
+
+            // Members
+            if (cls.members.length > 0) {
+                const memBlock = document.createElement("div");
+                memBlock.className = "inspector-block";
+                memBlock.innerHTML = `
+                    <div class="inspector-label">Members (${cls.members.length})</div>
+                    <ul class="inspector-members">${cls.members
+                        .map(
+                            (m) => `
+                            <li>
+                                ${m.vis ? `<span class="tok-vis">${escapeHtml(m.vis)}</span>` : ""}
+                                ${m.returnType ? `<span class="tok-type">${escapeHtml(m.returnType)}</span>` : ""}
+                                <span class="tok-name">${escapeHtml(m.name)}</span>
+                            </li>`
+                        )
+                        .join("")}</ul>
+                `;
+                bodyEl.appendChild(memBlock);
+            }
+
+            // Attached Notes
+            const attachedNotes = fullGraph.notes.filter((n) => (n.targets || []).includes(cls.id));
+            if (attachedNotes.length > 0) {
+                const noteBlock = document.createElement("div");
+                noteBlock.className = "inspector-block";
+                noteBlock.innerHTML = `<div class="inspector-label">Attached Notes (${attachedNotes.length})</div>`;
+                for (const n of attachedNotes) {
+                    const box = document.createElement("div");
+                    box.className = "inspector-source";
+                    box.style.borderStyle = "dashed";
+                    box.style.cursor = "default";
+                    box.innerHTML = `<strong>${escapeHtml(n.title)}</strong><br/>${escapeHtml(n.body)}`;
+                    noteBlock.appendChild(box);
+                }
+                bodyEl.appendChild(noteBlock);
+            }
+
+            // Resize canvas cleanly after inspector slides in
+            setTimeout(resizeCanvas, 190);
+        }
+
+        function createActionBtn(label, onClick) {
+            const btn = document.createElement("button");
+            btn.className = "toolbar-btn";
+            btn.textContent = label;
+            btn.addEventListener("click", onClick);
+            return btn;
+        }
+
+        function createRelationListBlock(title, ids) {
+            const block = document.createElement("div");
+            block.className = "inspector-block";
+            block.innerHTML = `<div class="inspector-label">${escapeHtml(title)}</div>`;
+            const list = document.createElement("div");
+            list.className = "rel-list";
+            for (const id of ids) {
+                const btn = document.createElement("button");
+                btn.className = "rel-chip";
+                btn.textContent = id;
+                btn.addEventListener("click", () => jumpToClass(id));
+                list.appendChild(btn);
+            }
+            block.appendChild(list);
+            return block;
+        }
+
+        function closeInspector(rerender = true) {
+            pinnedNodeId = null;
+            inspectorEl.classList.add("hidden");
+            recomputeHighlightSets();
+            if (rerender) scheduleRender();
+            setTimeout(resizeCanvas, 190);
+        }
+
+        // Jumps to a class, relaxing filters automatically if it is currently hidden
+        function jumpToClass(classId) {
+            if (!activeLayout.cardBoxes.has(classId)) {
+                filterState.focusScope = null;
+                filterState.activeNamespaces.clear();
+                filterState.disabledStatuses.clear();
+                filterState.disabledKinds.clear();
+                filterState.hideOrphans = false;
+                document.getElementById("chk-hide-orphans").checked = false;
+                renderFilterChips();
+                renderExplorerLists();
+                rebuildLayout(false);
+            }
+            pinnedNodeId = classId;
+            recomputeHighlightSets();
+            openInspector(classId);
+            flyToNode(classId);
+        }
+
+        // =========================================================================
+        // 12. Sidebar Rendering (Filters, Search, Namespace Tree & Root Trees)
+        // =========================================================================
+        function renderFilterChips() {
+            const statusContainer = document.getElementById("status-filter-chips");
+            const kindContainer = document.getElementById("kind-filter-chips");
+            statusContainer.innerHTML = "";
+            kindContainer.innerHTML = "";
+
+            const statusCounts = { implemented: 0, "in-progress": 0, planned: 0, "to-fix": 0, none: 0 };
+            const kindCounts = { base: 0, abstract: 0, interface: 0, concrete: 0 };
+
+            for (const cls of fullGraph.classMap.values()) {
+                const sk = cls.status && STATUS_META[cls.status] ? cls.status : "none";
+                statusCounts[sk]++;
+                if (kindCounts[cls.kind] !== undefined) kindCounts[cls.kind]++;
+            }
+
+            for (const [key, meta] of Object.entries(STATUS_META)) {
+                if (statusCounts[key] === 0) continue;
+                const chip = document.createElement("button");
+                const isDisabled = filterState.disabledStatuses.has(key);
+                chip.className = `filter-chip ${isDisabled ? "off" : "active"}`;
+                chip.dataset.status = key;
+                chip.innerHTML = `${meta.icon} ${meta.label} <span class="chip-count">${statusCounts[key]}</span>`;
+                chip.addEventListener("click", () => {
+                    if (filterState.disabledStatuses.has(key)) filterState.disabledStatuses.delete(key);
+                    else filterState.disabledStatuses.add(key);
+                    renderFilterChips();
+                    rebuildLayout(true);
+                });
+                statusContainer.appendChild(chip);
+            }
+
+            // Without any status in the data, this filter has nothing to offer
+            const hasStatus = statusCounts.none < fullGraph.classMap.size;
+            document.getElementById("status-filter-header").style.display = hasStatus ? "" : "none";
+            statusContainer.style.display = hasStatus ? "" : "none";
+
+            if (hasStatus && statusCounts.none > 0) {
+                const chip = document.createElement("button");
+                const isDisabled = filterState.disabledStatuses.has("none");
+                chip.className = `filter-chip ${isDisabled ? "off" : "active"}`;
+                chip.innerHTML = `No status <span class="chip-count">${statusCounts.none}</span>`;
+                chip.addEventListener("click", () => {
+                    if (filterState.disabledStatuses.has("none")) filterState.disabledStatuses.delete("none");
+                    else filterState.disabledStatuses.add("none");
+                    renderFilterChips();
+                    rebuildLayout(true);
+                });
+                statusContainer.appendChild(chip);
+            }
+
+            for (const [key, meta] of Object.entries(KIND_META)) {
+                if (kindCounts[key] === 0) continue;
+                const chip = document.createElement("button");
+                const isDisabled = filterState.disabledKinds.has(key);
+                chip.className = `filter-chip ${isDisabled ? "off" : "active"}`;
+                chip.innerHTML = `${meta.label} <span class="chip-count">${kindCounts[key]}</span>`;
+                chip.addEventListener("click", () => {
+                    if (filterState.disabledKinds.has(key)) filterState.disabledKinds.delete(key);
+                    else filterState.disabledKinds.add(key);
+                    renderFilterChips();
+                    rebuildLayout(true);
+                });
+                kindContainer.appendChild(chip);
+            }
+        }
+
+        function renderExplorerLists() {
+            // 1. Namespace Tree
+            explorerNsEl.innerHTML = "";
+            if (fullGraph.nsTree.length === 0) {
+                explorerNsEl.innerHTML = `<div class="empty-hint">No namespaces declared in dataset.</div>`;
+            } else {
+                const frag = document.createDocumentFragment();
+                function appendNsNodes(nodes) {
+                    for (const node of nodes) {
+                        const row = document.createElement("div");
+                        row.className = "tree-row";
+                        row.style.paddingLeft = `${8 + node.depth * 14}px`;
+
+                        // Highlight every currently selected namespace
+                        if (filterState.activeNamespaces.has(node.path)) row.classList.add("active");
+
+                        const hasChildren = node.children.length > 0;
+                        const isCollapsed = filterState.collapsedNsTree.has(node.path);
+
+                        const caret = document.createElement("span");
+                        caret.className = "tree-caret";
+                        caret.textContent = hasChildren ? (isCollapsed ? "▸" : "▾") : "";
+                        if (hasChildren) {
+                            caret.addEventListener("click", (e) => {
+                                e.stopPropagation();
+                                if (filterState.collapsedNsTree.has(node.path)) {
+                                    filterState.collapsedNsTree.delete(node.path);
+                                } else {
+                                    filterState.collapsedNsTree.add(node.path);
+                                }
+                                renderExplorerLists();
+                            });
+                        }
+
+                        const dot = document.createElement("span");
+                        dot.className = "theme-dot";
+                        dot.style.background = `var(--ns-${node.theme}-accent)`;
+
+                        const label = document.createElement("span");
+                        label.className = "row-label";
+                        label.textContent = node.name;
+                        label.title = node.path;
+
+                        const badge = document.createElement("span");
+                        badge.className = "row-badge";
+                        badge.textContent = String(node.count);
+
+                        row.append(caret, dot, label, badge);
+
+                        // Toggle the clicked namespace inside the active selection set
+                        row.addEventListener("click", () => {
+                            if (filterState.activeNamespaces.has(node.path)) {
+                                filterState.activeNamespaces.delete(node.path);
+                            } else {
+                                filterState.activeNamespaces.add(node.path);
+                            }
+                            filterState.focusScope = null;
+                            renderExplorerLists();
+                            rebuildLayout(true);
+                        });
+
+                        frag.appendChild(row);
+                        if (hasChildren && !isCollapsed) {
+                            appendNsNodes(node.children);
+                        }
+                    }
+                }
+                appendNsNodes(fullGraph.nsTree);
+                explorerNsEl.appendChild(frag);
+            }
+
+            // 2. Root Hierarchies List
+            explorerRootsEl.innerHTML = "";
+            if (fullGraph.rootStats.length === 0) {
+                explorerRootsEl.innerHTML = `<div class="empty-hint">No multi-class inheritance trees found.</div>`;
+            } else {
+                const frag = document.createDocumentFragment();
+                for (const root of fullGraph.rootStats) {
+                    const row = document.createElement("div");
+                    row.className = "list-item";
+                    if (filterState.focusScope?.id === root.id) row.classList.add("active");
+
+                    const label = document.createElement("span");
+                    label.className = "row-label";
+                    label.textContent = root.id;
+                    label.title = `${root.id} (${root.totalSize} classes in hierarchy)`;
+
+                    const badge = document.createElement("span");
+                    badge.className = "row-badge";
+                    badge.textContent = String(root.totalSize);
+
+                    row.append(label, badge);
+                    row.addEventListener("click", () => {
+                        if (filterState.focusScope?.id === root.id) {
+                            filterState.focusScope = null;
+                        } else {
+                            filterState.focusScope = { id: root.id, mode: "subtree" };
+                            filterState.activeNamespaces.clear();
+                        }
+                        renderExplorerLists();
+                        rebuildLayout(true);
+                    });
+
+                    frag.appendChild(row);
+                }
+                explorerRootsEl.appendChild(frag);
+            }
+        }
+
+        function updateActiveScopeBanner() {
+            if (filterState.focusScope) {
+                const tag = filterState.focusScope.mode === "subtree" ? "Subtree" : "Lineage";
+                const label = `${tag}: ${filterState.focusScope.id}`;
+                activeScopeTextEl.textContent = label;
+                activeScopeTextEl.title = label;
+                activeScopeBannerEl.classList.add("visible");
+            } else if (filterState.activeNamespaces.size > 0) {
+                const selected = Array.from(filterState.activeNamespaces);
+                activeScopeTextEl.textContent =
+                    selected.length === 1 ? `NS: ${selected[0]}` : `NS (${selected.length}): ${selected.join(", ")}`;
+                activeScopeTextEl.title = selected.join("\n");
+                activeScopeBannerEl.classList.add("visible");
+            } else {
+                activeScopeBannerEl.classList.remove("visible");
+            }
+        }
+
+        function handleSearchInput() {
+            const q = searchInputEl.value.trim().toLowerCase();
+            searchClearEl.classList.toggle("visible", q.length > 0);
+
+            if (!q) {
+                searchResultsSecEl.style.display = "none";
+                searchResultsListEl.innerHTML = "";
+                return;
+            }
+
+            const matches = [];
+            for (const cls of fullGraph.classMap.values()) {
+                const inId = cls.id.toLowerCase().includes(q);
+                const inNs = cls.namespace.toLowerCase().includes(q);
+                const inSrc = (cls.source || "").toLowerCase().includes(q);
+                const inDesc = (cls.description || "").toLowerCase().includes(q);
+                const inMember = cls.members.some((m) => m.name.toLowerCase().includes(q));
+                if (inId || inNs || inSrc || inDesc || inMember) {
+                    // Prioritize class name matches first
+                    matches.push({ cls, score: inId ? 0 : inNs ? 1 : 2 });
+                }
+            }
+
+            matches.sort((a, b) => a.score - b.score || a.cls.id.localeCompare(b.cls.id));
+            searchResultsCountEl.textContent = `${matches.length}`;
+            searchResultsSecEl.style.display = "flex";
+            searchResultsListEl.innerHTML = "";
+
+            if (matches.length === 0) {
+                searchResultsListEl.innerHTML = `<div class="empty-hint">No matches for "${escapeHtml(q)}"</div>`;
+                return;
+            }
+
+            const frag = document.createDocumentFragment();
+            const limit = Math.min(matches.length, 40);
+            for (let i = 0; i < limit; i++) {
+                const { cls } = matches[i];
+                const item = document.createElement("div");
+                item.className = "search-item";
+                const statusMeta = cls.status ? STATUS_META[cls.status] : null;
+                item.innerHTML = `
+                    <div class="search-item-top">
+                        <span class="search-item-name">${escapeHtml(cls.id)}</span>
+                        ${statusMeta ? `<span class="status-pill" data-status="${escapeHtml(cls.status)}">${statusMeta.icon}</span>` : ""}
+                    </div>
+                    <div class="search-item-meta">${escapeHtml(cls.namespace || cls.source || cls.kind)}</div>
+                `;
+                item.addEventListener("click", () => jumpToClass(cls.id));
+                frag.appendChild(item);
+            }
+
+            if (matches.length > limit) {
+                const more = document.createElement("div");
+                more.className = "empty-hint";
+                more.style.padding = "6px";
+                more.textContent = `Showing top ${limit} of ${matches.length} matches`;
+                frag.appendChild(more);
+            }
+
+            searchResultsListEl.appendChild(frag);
+        }
+
+        // =========================================================================
+        // 13. Pan, Zoom, Smooth Fly-To & Canvas Hit-Testing (LOD Mode)
+        // =========================================================================
+        function updateZoomReadout() {
+            zoomReadoutEl.textContent = `${Math.round(viewState.scale * 100)}%`;
+        }
+
+        function cancelCameraAnimation() {
+            if (viewState.animId !== null) {
+                cancelAnimationFrame(viewState.animId);
+                viewState.animId = null;
+            }
+        }
+
+        function animateViewTo(targetX, targetY, targetScale, durationMs = 260) {
+            cancelCameraAnimation();
+            const startX = viewState.x;
+            const startY = viewState.y;
+            const startScale = viewState.scale;
+            const startTime = performance.now();
+
+            function step(now) {
+                const t = Math.min(1, (now - startTime) / durationMs);
+                const ease = 1 - Math.pow(1 - t, 3);
+                viewState.x = startX + (targetX - startX) * ease;
+                viewState.y = startY + (targetY - startY) * ease;
+                viewState.scale = startScale + (targetScale - startScale) * ease;
+                updateZoomReadout();
+                scheduleRender();
+
+                if (t < 1) {
+                    viewState.animId = requestAnimationFrame(step);
+                } else {
+                    viewState.animId = null;
+                }
+            }
+            viewState.animId = requestAnimationFrame(step);
+        }
+
+        function fitToScreen() {
+            cancelCameraAnimation();
+            if (activeLayout.stageW === 0 || activeLayout.stageH === 0) return;
+
+            const vw = viewportEl.clientWidth;
+            const vh = viewportEl.clientHeight;
+            const topReserve = 66;
+            const bottomReserve = 42;
+            const availW = Math.max(100, vw - 32);
+            const availH = Math.max(100, vh - topReserve - bottomReserve);
+
+            const scale = Math.min(1, Math.min(availW / activeLayout.stageW, availH / activeLayout.stageH));
+            viewState.scale = Math.max(0.06, scale);
+            viewState.x = (vw - activeLayout.stageW * viewState.scale) / 2;
+            viewState.y = topReserve + (availH - activeLayout.stageH * viewState.scale) / 2;
+            updateZoomReadout();
+            scheduleRender();
+        }
+
+        function flyToNode(nodeId) {
+            const box = activeLayout.cardBoxes.get(nodeId) || activeLayout.noteBoxes.get(nodeId);
+            if (!box) return;
+
+            const vw = viewportEl.clientWidth;
+            const vh = viewportEl.clientHeight;
+            const targetScale = Math.max(viewState.scale, 0.9);
+            const clampedScale = Math.min(1.15, targetScale);
+            const targetX = vw / 2 - (box.x + box.w / 2) * clampedScale;
+            const targetY = vh / 2 - (box.y + box.h / 2) * clampedScale;
+            animateViewTo(targetX, targetY, clampedScale);
+        }
+
+        function zoomAtViewportPoint(factor, localX, localY) {
+            cancelCameraAnimation();
+            const newScale = Math.min(2.4, Math.max(0.06, viewState.scale * factor));
+            const ratio = newScale / viewState.scale;
+            viewState.x = localX - (localX - viewState.x) * ratio;
+            viewState.y = localY - (localY - viewState.y) * ratio;
+            viewState.scale = newScale;
+            updateZoomReadout();
+            scheduleRender();
+        }
+
+        function hitTestWorldNode(localX, localY) {
+            const wx = (localX - viewState.x) / viewState.scale;
+            const wy = (localY - viewState.y) / viewState.scale;
+
+            for (const box of activeLayout.cardList) {
+                if (wx >= box.x && wx <= box.x + box.w && wy >= box.y && wy <= box.y + box.h) {
+                    return box.id;
+                }
+            }
+            for (const box of activeLayout.noteList) {
+                if (wx >= box.x && wx <= box.x + box.w && wy >= box.y && wy <= box.y + box.h) {
+                    return box.id;
+                }
+            }
+            return null;
+        }
+
+        viewportEl.addEventListener("mousedown", (e) => {
+            if (e.button !== 0) return;
+            cancelCameraAnimation();
+            viewState.dragging = true;
+            viewState.dragMoved = false;
+            viewState.downX = e.clientX;
+            viewState.downY = e.clientY;
+            viewState.startX = e.clientX - viewState.x;
+            viewState.startY = e.clientY - viewState.y;
+            viewportEl.classList.add("dragging");
+        });
+
+        window.addEventListener("mousemove", (e) => {
+            if (viewState.dragging) {
+                if (Math.hypot(e.clientX - viewState.downX, e.clientY - viewState.downY) > 4) {
+                    viewState.dragMoved = true;
+                }
+                viewState.x = e.clientX - viewState.startX;
+                viewState.y = e.clientY - viewState.startY;
+                scheduleRender();
+                return;
+            }
+
+            // Hit-test Canvas LOD blocks when zoomed out below DOM threshold
+            if (viewState.scale < LAYOUT.LOD_DOM_MIN_SCALE && e.target === canvasEl) {
+                const rect = viewportEl.getBoundingClientRect();
+                const hitId = hitTestWorldNode(e.clientX - rect.left, e.clientY - rect.top);
+                viewportEl.style.cursor = hitId ? "pointer" : "grab";
+                if (hitId !== hoveredNodeId) {
+                    hoveredNodeId = hitId;
+                    if (!pinnedNodeId) {
+                        recomputeHighlightSets();
+                        scheduleRender();
+                    }
+                }
+            } else if (!viewState.dragging && e.target === canvasEl) {
+                viewportEl.style.cursor = "grab";
+            }
+        });
+
+        window.addEventListener("mouseup", () => {
+            if (!viewState.dragging) return;
+            viewState.dragging = false;
+            viewportEl.classList.remove("dragging");
+            scheduleRender();
+        });
+
+        viewportEl.addEventListener("click", (e) => {
+            if (viewState.dragMoved) return;
+
+            // Allow clicking simplified blocks directly in Canvas LOD mode
+            if (viewState.scale < LAYOUT.LOD_DOM_MIN_SCALE) {
+                const rect = viewportEl.getBoundingClientRect();
+                const hitId = hitTestWorldNode(e.clientX - rect.left, e.clientY - rect.top);
+                if (hitId) {
+                    togglePinNode(hitId);
+                    return;
+                }
+            }
+
+            if (pinnedNodeId) {
+                closeInspector(true);
+            }
+        });
+
+        viewportEl.addEventListener(
+            "wheel",
+            (e) => {
+                e.preventDefault();
+                const rect = viewportEl.getBoundingClientRect();
+                const factor = e.deltaY < 0 ? 1.12 : 0.89;
+                zoomAtViewportPoint(factor, e.clientX - rect.left, e.clientY - rect.top);
+            },
+            { passive: false }
+        );
+
+        // =========================================================================
+        // 14. UI Control Wiring & Keyboard Shortcuts
+        // =========================================================================
+        function showCenterBanner(title, body) {
+            bannerTitleEl.textContent = title;
+            bannerBodyEl.innerHTML = body;
+            centerBannerEl.classList.add("visible");
+        }
+
+        function hideCenterBanner() {
+            centerBannerEl.classList.remove("visible");
+        }
+
+        document.getElementById("btn-toggle-sidebar").addEventListener("click", () => {
+            sidebarEl.classList.toggle("collapsed");
+            setTimeout(resizeCanvas, 190);
+        });
+
+        const densityBtn = document.getElementById("btn-density");
+        densityBtn.addEventListener("click", () => {
+            filterState.density = filterState.density === "compact" ? "detailed" : "compact";
+            densityBtn.textContent = filterState.density === "compact" ? "Compact" : "Detailed";
+            densityBtn.classList.toggle("active", filterState.density === "detailed");
+            rebuildLayout(false);
+        });
+
+        document.getElementById("btn-zoom-in").addEventListener("click", () => {
+            zoomAtViewportPoint(1.2, viewportEl.clientWidth / 2, viewportEl.clientHeight / 2);
+        });
+
+        document.getElementById("btn-zoom-out").addEventListener("click", () => {
+            zoomAtViewportPoint(0.82, viewportEl.clientWidth / 2, viewportEl.clientHeight / 2);
+        });
+
+        document.getElementById("btn-fit").addEventListener("click", fitToScreen);
+
+        const themeBtn = document.getElementById("btn-theme");
+        themeBtn.addEventListener("click", () => {
+            const root = document.documentElement;
+            const nextTheme = root.dataset.theme === "dark" ? "light" : "dark";
+            root.dataset.theme = nextTheme;
+            themeBtn.textContent = nextTheme === "dark" ? "Light" : "Dark";
+            readThemePalette();
+            scheduleRender();
+        });
+
+        document.getElementById("btn-close-inspector").addEventListener("click", () => closeInspector(true));
+
+        document.getElementById("btn-clear-scope").addEventListener("click", () => {
+            filterState.focusScope = null;
+            filterState.activeNamespaces.clear();
+            renderExplorerLists();
+            rebuildLayout(true);
+        });
+
+        document.getElementById("btn-reset-filters").addEventListener("click", () => {
+            filterState.focusScope = null;
+            filterState.activeNamespaces.clear();
+            filterState.disabledStatuses.clear();
+            filterState.disabledKinds.clear();
+            filterState.hideOrphans = false;
+            filterState.stackLeaves = true;
+            filterState.includeAncestors = true;
+            document.getElementById("chk-hide-orphans").checked = false;
+            document.getElementById("chk-stack-leaves").checked = true;
+            document.getElementById("chk-include-ancestors").checked = true;
+            searchInputEl.value = "";
+            handleSearchInput();
+            renderFilterChips();
+            renderExplorerLists();
+            rebuildLayout(true);
+        });
+
+        document.getElementById("chk-stack-leaves").addEventListener("change", (e) => {
+            filterState.stackLeaves = e.target.checked;
+            rebuildLayout(true);
+        });
+
+        document.getElementById("chk-hide-orphans").addEventListener("change", (e) => {
+            filterState.hideOrphans = e.target.checked;
+            rebuildLayout(true);
+        });
+
+        document.getElementById("chk-include-ancestors").addEventListener("change", (e) => {
+            filterState.includeAncestors = e.target.checked;
+            if (filterState.activeNamespaces.size > 0) rebuildLayout(true);
+        });
+
+        // Explorer tabs
+        document.querySelectorAll(".sidebar-tab").forEach((tab) => {
+            tab.addEventListener("click", () => {
+                document.querySelectorAll(".sidebar-tab").forEach((t) => t.classList.remove("active"));
+                tab.classList.add("active");
+                const mode = tab.dataset.tab;
+                explorerNsEl.style.display = mode === "namespaces" ? "flex" : "none";
+                explorerRootsEl.style.display = mode === "roots" ? "flex" : "none";
+            });
+        });
+
+        searchInputEl.addEventListener("input", handleSearchInput);
+        searchClearEl.addEventListener("click", () => {
+            searchInputEl.value = "";
+            handleSearchInput();
+            searchInputEl.focus();
+        });
+
+        window.addEventListener("keydown", (e) => {
+            const inInput = document.activeElement === searchInputEl;
+            if ((e.key === "/" && !inInput) || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k")) {
+                e.preventDefault();
+                sidebarEl.classList.remove("collapsed");
+                searchInputEl.focus();
+                searchInputEl.select();
+                return;
+            }
+            if (e.key === "Escape") {
+                if (inInput) {
+                    searchInputEl.blur();
+                } else if (pinnedNodeId) {
+                    closeInspector(true);
+                }
+                return;
+            }
+            if (inInput) return;
+
+            if (e.key.toLowerCase() === "f") {
+                fitToScreen();
+            } else if (e.key === "+" || e.key === "=") {
+                zoomAtViewportPoint(1.2, viewportEl.clientWidth / 2, viewportEl.clientHeight / 2);
+            } else if (e.key === "-") {
+                zoomAtViewportPoint(0.82, viewportEl.clientWidth / 2, viewportEl.clientHeight / 2);
+            }
+        });
+
+        window.addEventListener("resize", resizeCanvas);
+
+        // =========================================================================
+        // 15. Bootstrapping
+        // =========================================================================
+        window.addEventListener("DOMContentLoaded", () => {
+            readThemePalette();
+            resizeCanvas();
+
+            if (typeof DIAGRAM_DATA === "undefined") {
+                showCenterBanner(
+                    "Missing Data File",
+                    "Could not load <code>./diagram-data.js</code>. Run <code>python3 tools/generate_architecture.py</code> to create it."
+                );
+                return;
+            }
+
+            if (DIAGRAM_DATA.title) {
+                document.title = DIAGRAM_DATA.title;
+                document.getElementById("sidebar-title").textContent = DIAGRAM_DATA.title;
+            }
+
+            indexFullDataset();
+            renderFilterChips();
+            renderExplorerLists();
+            rebuildLayout(true);
+        });
+    </script>
+</body>
+
+</html>
