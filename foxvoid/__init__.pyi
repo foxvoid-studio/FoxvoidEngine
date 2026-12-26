@@ -940,14 +940,18 @@ class TileMap(Component):
     and physics collision. Useful for level design and procedural generation.
     """
     
-    grid_width: int
-    """The number of columns in the grid."""
-    
-    grid_height: int
-    """The number of rows in the grid."""
-    
     tile_spacing: int
     """The gap in pixels between each tile in the source textures."""
+
+    @property
+    def grid_width(self) -> int:
+        """The number of columns in the grid. Use resize() to change it."""
+        ...
+
+    @property
+    def grid_height(self) -> int:
+        """The number of rows in the grid. Use resize() to change it."""
+        ...
 
     def __init__(self) -> None:
         """Initializes a new TileMap with a default 'Background' layer."""

@@ -27,7 +27,27 @@ class Smoke(Component):
         assert self._transform.position.x == 10.0, f"unexpected x: {self._transform.position.x}"
         assert self._transform.position.y == 20.0, f"unexpected y: {self._transform.position.y}"
 
+        self._check_tile_map()
+
         print("[SmokeTest] start passed", flush=True)
+
+    def _check_tile_map(self):
+        """Checks the Base64 layers of the scene file."""
+        tile_map = self.game_object.get_component(TileMap)
+        assert tile_map is not None, "TileMap not found"
+
+        expected_layers = {
+            "Ground": [[0, 1, 2], [-1, 300, 70000]],
+            "Decor": [[-1, -1, 5], [-1, -1, -1]],
+        }
+        for index, (name, expected) in enumerate(expected_layers.items()):
+            assert tile_map.get_layer(index).name == name, f"unexpected layer {index}"
+
+            tiles = [
+                [tile_map.get_tile(index, x, y) for x in range(tile_map.grid_width)]
+                for y in range(tile_map.grid_height)
+            ]
+            assert tiles == expected, f"layer {name} is {tiles}, expected {expected}"
 
     def update(self, delta_time: float):
         assert self._transform is not None, "update called without a successful start"

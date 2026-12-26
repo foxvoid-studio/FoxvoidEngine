@@ -10,7 +10,7 @@
 // Represents a single layer of tiles in the TileMap
 struct TileLayer {
     std::string name;
-    std::vector<int> data; // 1D array representing a 2D grid. -1 means empty tile.
+    std::vector<int> data; // 1D array of gridWidth * gridHeight tile IDs. -1 means empty tile.
     bool isVisible;
     bool isSolid;
 
@@ -87,7 +87,8 @@ class TileMap : public Component {
         // Fills an enclosed area of identical tiles with a new tile ID
         void FloodFill(int layerIndex, int startX, int startY, int newTileID);
 
-        // Allows commands to save and restore full layer states
+        // Allows commands to save and restore full layer states.
+        // SetLayerData ignores data that does not match the size of the grid.
         std::vector<int> GetLayerData(int layerIndex) const;
         void SetLayerData(int layerIndex, const std::vector<int>& data);
 

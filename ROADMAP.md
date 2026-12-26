@@ -300,11 +300,19 @@ Ticket intermédiaire, ajouté le 2026-12-23.
   - Ajouté au ticket : paramètre `timeout` de `HttpClient.get` et `post` (30 s sans données reçues, connexion limitée à 10 s ; sur le Web, durée totale de la requête). Le bouton Stop de l'éditeur annule les callbacks en attente. La CI lance l'éditeur avec `--frames 30`.
   - Vérification, sur une copie du dépôt (Linux, Debug, ASan) : fermetures répétées avec requête lente, connexion sans réponse, réponses qui arrivent pendant la fermeture, objet persistant et asset en cache ; timeouts ; annulation ; éditeur ; smoke test. Le clic sur Stop et les builds Web, Windows et Android n'ont pas été testés par Claude.
 
-### [ ] 2.7 — TileMap : couches encodées en base64
+### [x] 2.7 — TileMap : couches encodées en base64
 Ce ticket reprend `todo.md`. Il est fait avant la v1 parce qu'il change le format de scène : après, il faudrait gérer l'ancien.
 - Sérialiser les couches en base64 (ou en base64 compressé) au lieu de longues listes d'entiers dans le JSON.
 - Le nouveau format **remplace** l'ancien. Les scènes de test sont recréées ou converties une fois, avec un script jetable non commité.
 - **Fini quand :** une TileMap à plusieurs couches est identique après sauvegarde et rechargement, et le code de l'ancien format a disparu.
+- **Fait le 2026-12-26.** Notes :
+  - `data` est un tableau de `gridHeight` chaînes base64, une par ligne de la grille. Chacune contient `gridWidth` entiers de 32 bits en little-endian. Peindre une zone ne change que ses lignes dans le diff git. Une couche de 200×200 passe d'environ 1,4 Mo à 220 Ko (estimation).
+  - Compression écartée : diffs illisibles, et `DecompressData` de raylib alloue 64 Mo par appel.
+  - `src/core/utils/Base64` est un module maison : le décodeur de raylib 5.5 lit hors limites sur une entrée corrompue.
+  - Lecture stricte : si les données ne correspondent pas à la grille, la couche reste vide et une erreur `[TileMap]` est journalisée. Enregistrer la scène ensuite écrase donc les tuiles d'origine.
+  - Python : `grid_width` et `grid_height` sont en lecture seule, il faut passer par `resize()`.
+  - Le smoke test vérifie une TileMap à deux couches, depuis le disque et depuis le `.pak`. Aucune scène n'était à convertir.
+  - Vérification, sur une copie du dépôt (Linux, Debug) : build des trois exécutables, smoke tests, éditeur avec `--frames 30`, aller-retour par fichier identique jusqu'à 1000×1000 sur trois couches, données invalides. L'essai à la souris dans l'éditeur est reporté au 2.17. Les builds Web, Windows et Android n'ont pas été testés.
 
 ### [ ] 2.8 — Monter pybind11 en 3.x
 Ajouté au 0.2. À faire après le 0.3, pour que le smoke test valide la montée.
@@ -368,6 +376,24 @@ Ajouté au 2.6. Hypothèse issue de la lecture du code, **à confirmer** en prem
 Ajouté au 2.5.
 - `ScriptComponent::Deserialize` appelle `LoadScript` sans avoir lu `className` dans le JSON. Le moteur prend alors la première classe du fichier : un `.py` qui en contient plusieurs charge toujours la première, quel que soit le choix enregistré dans la scène.
 - **Fini quand :** deux objets qui utilisent deux classes différentes du même fichier gardent chacun la leur après sauvegarde et rechargement.
+
+### [ ] 2.16 — Tileset introuvable dans une TileMap
+Ajouté au 2.7.
+- Si la texture d'un tileset est introuvable au chargement, `TileMap::AddTileset` l'ignore sans message. Les identifiants des tilesets suivants se décalent, et l'enregistrement de la scène perd la référence.
+- Piste : garder l'entrée avec son UUID et enregistrer son nombre de tuiles dans la scène, pour conserver les plages d'identifiants, puis journaliser une erreur.
+- **Fini quand :** ouvrir puis enregistrer une scène dont une texture manque ne change ni ses tilesets ni ses tuiles, et l'erreur est visible.
+
+### [ ] 2.17 — Tutoriels de jeux 2D et tests manuels du chantier 2
+Ajouté au 2.7, à la demande de l'utilisateur. **À faire en dernier dans le chantier 2.**
+- L'utilisateur ne fait pas de test manuel pendant les tickets du chantier 2. Claude rédige à la fin plusieurs tutoriels de petits jeux 2D, que l'utilisateur suit pour tout tester d'un coup.
+- Chaque point ci-dessous doit être couvert par au moins un tutoriel. Les tickets suivants complètent la liste :
+  - 2.2 : manipuler les panneaux de l'éditeur en Debug, sans déclencher d'`assert` ;
+  - 2.5 : fluidité à 144 Hz avec une caméra qui suit, bouton « Save » de « Physics Settings » ;
+  - 2.6 : bouton Stop pendant une requête HTTP lente ;
+  - 2.7 : TileMap à deux couches (peindre, enregistrer, recharger), undo après un changement de taille de la grille, collisions avec une couche solide ;
+  - exports Web, Windows et Android d'un des jeux.
+- **À décider :** où vivent les tutoriels (site MkDocs ou hors du dépôt). S'ils entraînent trop de travail pour un ticket, faire un ticket par jeu.
+- **Fini quand :** l'utilisateur a suivi les tutoriels, tous les points de la liste sont vérifiés, et chaque bug trouvé est corrigé ou a son ticket.
 
 ---
 
@@ -592,4 +618,4 @@ Idées notées pour ne pas les perdre. **Rien ici ne bloque la v1**, et aucun de
 | 2.8 | 2.7 | | 3.14 | 4.18 et règle transverse |
 | 2.9 | 0.3 | | 3.15 | 4.3 (début) et 4.19 |
 
-Nouveaux tickets : 3.1 à 3.4 (raylib 6), 2.8 (pybind11 3.x, ajouté au 0.2), 2.12 et 2.13 (ajoutés au 2.5), 2.14 (ajouté au 2.12), 2.15 (ajouté au 2.6), 0.4 (build Web en CI, découpé du 0.3 ; fait, avec l'empaqueteur `FoxvoidPacker`).
+Nouveaux tickets : 3.1 à 3.4 (raylib 6), 2.8 (pybind11 3.x, ajouté au 0.2), 2.12 et 2.13 (ajoutés au 2.5), 2.14 (ajouté au 2.12), 2.15 (ajouté au 2.6), 2.16 et 2.17 (ajoutés au 2.7), 0.4 (build Web en CI, découpé du 0.3 ; fait, avec l'empaqueteur `FoxvoidPacker`).

@@ -3,8 +3,10 @@
 #include "scene/GameObject.hpp"
 #include "graphics/Graphics.hpp"
 #include "core/assets/AssetRegistry.hpp"
+#include "core/utils/Base64.hpp"
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <iostream>
 #include <queue>
 
@@ -12,6 +14,58 @@
 #include "editor/EditorUI.hpp"
 #include <imgui.h>
 #endif
+
+namespace {
+    // A tile ID is stored as a 32-bit integer, least significant byte first on every platform
+    constexpr size_t BYTES_PER_TILE = 4;
+
+    // Encodes a layer as one Base64 string per row, so that painting an area
+    // only changes the matching lines of the scene file
+    nlohmann::json EncodeRows(const std::vector<int>& data, int width, int height) {
+        nlohmann::json rows = nlohmann::json::array();
+
+        for (int y = 0; y < height; ++y) {
+            std::vector<uint8_t> bytes;
+            bytes.reserve(width * BYTES_PER_TILE);
+
+            for (int x = 0; x < width; ++x) {
+                uint32_t tile = static_cast<uint32_t>(data[static_cast<size_t>(y) * width + x]);
+                for (size_t i = 0; i < BYTES_PER_TILE; ++i) {
+                    bytes.push_back(static_cast<uint8_t>((tile >> (8 * i)) & 0xFF));
+                }
+            }
+            rows.push_back(Base64::Encode(bytes));
+        }
+        return rows;
+    }
+
+    // Reads the rows written by EncodeRows. Returns false, without changing the data,
+    // if they are invalid or do not match the size of the grid.
+    bool DecodeRows(const nlohmann::json& rows, int width, int height, std::vector<int>& data) {
+        if (!rows.is_array() || rows.size() != static_cast<size_t>(height)) return false;
+
+        std::vector<int> decoded;
+        decoded.reserve(static_cast<size_t>(width) * height);
+
+        for (const auto& row : rows) {
+            if (!row.is_string()) return false;
+
+            auto bytes = Base64::Decode(row.get<std::string>());
+            if (!bytes || bytes->size() != width * BYTES_PER_TILE) return false;
+
+            for (size_t offset = 0; offset < bytes->size(); offset += BYTES_PER_TILE) {
+                uint32_t tile = 0;
+                for (size_t i = 0; i < BYTES_PER_TILE; ++i) {
+                    tile |= static_cast<uint32_t>((*bytes)[offset + i]) << (8 * i);
+                }
+                decoded.push_back(static_cast<int>(tile));
+            }
+        }
+
+        data = std::move(decoded);
+        return true;
+    }
+}
 
 TileMap::TileMap()
     : tileSize { 32.0f, 32.0f }, tileSpacing(0), gridWidth(10), gridHeight(10)
@@ -360,7 +414,7 @@ nlohmann::json TileMap::Serialize() const {
             {"name", layer.name},
             {"isVisible", layer.isVisible},
             {"isSolid", layer.isSolid},
-            {"data", layer.data}
+            {"data", EncodeRows(layer.data, gridWidth, gridHeight)}
         });
     }
     j["layers"] = layersArray;
@@ -377,8 +431,8 @@ void TileMap::Deserialize(const nlohmann::json& j) {
     }
 
     tileSpacing = j.value("tileSpacing", 0);
-    gridWidth = j.value("gridWidth", 10);
-    gridHeight = j.value("gridHeight", 10);
+    gridWidth = std::max(1, j.value("gridWidth", 10));
+    gridHeight = std::max(1, j.value("gridHeight", 10));
     showGrid = j.value("showGrid", true);
     
     ClearTilesets();
@@ -396,8 +450,9 @@ void TileMap::Deserialize(const nlohmann::json& j) {
             layer.isVisible = layerJson.value("isVisible", true);
             layer.isSolid = layerJson.value("isSolid", false);
             
-            if (layerJson.contains("data") && layerJson["data"].is_array()) {
-                layer.data = layerJson["data"].get<std::vector<int>>();
+            // An invalid layer stays empty, with the size of the grid
+            if (!layerJson.contains("data") || !DecodeRows(layerJson["data"], gridWidth, gridHeight, layer.data)) {
+                std::cerr << "[TileMap] Invalid tile data, layer left empty: " << layer.name << std::endl;
             }
             m_layers.push_back(layer);
         }
@@ -412,9 +467,12 @@ std::vector<int> TileMap::GetLayerData(int layerIndex) const {
 }
 
 void TileMap::SetLayerData(int layerIndex, const std::vector<int>& data) {
-    if (layerIndex >= 0 && layerIndex < m_layers.size()) {
-        m_layers[layerIndex].data = data;
-    }
+    if (layerIndex < 0 || layerIndex >= m_layers.size()) return;
+
+    // The size of a layer always matches the grid
+    if (data.size() != m_layers[layerIndex].data.size()) return;
+
+    m_layers[layerIndex].data = data;
 }
 
 std::vector<Rectangle> TileMap::GetCollisionRects() const {

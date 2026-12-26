@@ -17,6 +17,35 @@
                     "zIndex": 0
                 },
                 {
+                    "type": "TileMap",
+                    "tileSize": [16.0, 16.0],
+                    "tileSpacing": 0,
+                    "gridWidth": 3,
+                    "gridHeight": 2,
+                    "showGrid": true,
+                    "tilesets": [],
+                    "layers": [
+                        {
+                            "name": "Ground",
+                            "isVisible": true,
+                            "isSolid": true,
+                            "data": [
+                                "AAAAAAEAAAACAAAA",
+                                "/////ywBAABwEQEA"
+                            ]
+                        },
+                        {
+                            "name": "Decor",
+                            "isVisible": true,
+                            "isSolid": false,
+                            "data": [
+                                "//////////8FAAAA",
+                                "////////////////"
+                            ]
+                        }
+                    ]
+                },
+                {
                     "type": "ScriptComponent",
                     "scriptUUID": 8215550731234007001,
                     "className": "Smoke",

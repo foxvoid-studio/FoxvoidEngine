@@ -209,8 +209,9 @@ void BindGraphics(py::module_& m) {
     py::class_<TileMap, Component>(m, "TileMap")
         .def(py::init<>())
         // Expose public properties
-        .def_readwrite("grid_width", &TileMap::gridWidth)
-        .def_readwrite("grid_height", &TileMap::gridHeight)
+        // The grid size is read-only: resize() also resizes the layers
+        .def_readonly("grid_width", &TileMap::gridWidth)
+        .def_readonly("grid_height", &TileMap::gridHeight)
         .def_readwrite("tile_spacing", &TileMap::tileSpacing)
         // Expose public methods
         .def("add_tileset", py::overload_cast<const std::string&>(&TileMap::AddTileset))
