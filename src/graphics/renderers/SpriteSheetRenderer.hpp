@@ -10,8 +10,6 @@
 #include <imgui.h>
 #endif
 
-class Transform2d; // Forward declaration
-
 // Draws one frame of a grid. Driven by Animation2d or Animator2d.
 class SpriteSheetRenderer : public Component {
     public:
@@ -70,7 +68,6 @@ class SpriteSheetRenderer : public Component {
         UUID m_textureUUID = 0;
     
         Texture2D m_texture;
-        Transform2d* m_transform;
 
         int m_columns;
         int m_rows;

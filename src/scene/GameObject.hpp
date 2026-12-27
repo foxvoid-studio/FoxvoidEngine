@@ -162,24 +162,37 @@ class GameObject {
             }
         }
 
-        // Safely removes a component from the entity
-        void RemoveComponent(Component* compToRemove) {
-            if (!compToRemove) return;
-
+        // Detaches a component without destroying it, and gives its position in the list.
+        // Returns null if the component does not belong to this GameObject.
+        // If the caller drops the result, the component is destroyed after being detached:
+        // its destructor may run Python code that calls GetComponent, which must never find it.
+        std::unique_ptr<Component> ExtractComponent(Component* target, size_t& index) {
             auto it = std::find_if(components.begin(), components.end(),
-                [compToRemove](const std::unique_ptr<Component>& comp) {
-                    return comp.get() == compToRemove;
+                [target](const std::unique_ptr<Component>& comp) {
+                    return comp.get() == target;
                 });
 
-            if (it == components.end()) return;
+            if (it == components.end()) return nullptr;
 
-            // Detach the component BEFORE destroying it: its destructor may run Python code
-            // that calls GetComponent, which must never find (or cache) a dying component.
-            std::unique_ptr<Component> removed = std::move(*it);
+            index = static_cast<size_t>(it - components.begin());
+
+            std::unique_ptr<Component> extracted = std::move(*it);
             components.erase(it);
             InvalidateComponentCache();
 
-            // 'removed' is destroyed here, once the GameObject is consistent again
+            return extracted;
+        }
+
+        // Puts an extracted component back at its position. Start() is not called again.
+        void InsertComponent(std::unique_ptr<Component> component, size_t index) {
+            if (!component) return;
+
+            component->owner = this;
+
+            // The list may have become shorter in the meantime
+            index = std::min(index, components.size());
+            components.insert(components.begin() + index, std::move(component));
+            InvalidateComponentCache();
         }
 
         // Template method to dynamically add any component type to this GameObject

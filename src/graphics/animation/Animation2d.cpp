@@ -16,27 +16,31 @@
 Animation2d::Animation2d(const std::vector<int>& frames, float speed, bool loop, bool flipX, bool flipY)
     : m_frames(frames), m_speed(speed), m_loop(loop),
       m_flipX(flipX), m_flipY(flipY),
-      m_currentIndex(0), m_timer(0.0f), m_sprite(nullptr) {}
+      m_currentIndex(0), m_timer(0.0f) {}
 
 void Animation2d::Start() {
     // Fetch the renderer attached to the same GameObject
-    m_sprite = owner->GetComponent<SpriteSheetRenderer>();
+    SpriteSheetRenderer* sprite = owner->GetComponent<SpriteSheetRenderer>();
     
-    if (!m_sprite) {
+    if (!sprite) {
         std::cerr << "[Animation2d] Warning: No SpriteSheetRenderer found!" << std::endl;
     } else if (!m_frames.empty()) {
         // Apply the very first frame immediately
-        m_sprite->SetFrame(m_frames[0]);
+        sprite->SetFrame(m_frames[0]);
 
         // Apply flip states immediately
-        m_sprite->flipX = m_flipX;
-        m_sprite->flipY = m_flipY;
+        sprite->flipX = m_flipX;
+        sprite->flipY = m_flipY;
     }
 }
 
 void Animation2d::Update(float deltaTime) {
-    // Do nothing if we lack a sprite or frames
-    if (!m_sprite || m_frames.empty()) return;
+    // Do nothing if we lack a GameObject, a sprite or frames
+    if (!owner || m_frames.empty()) return;
+
+    // Looked up every time: the renderer can be added or removed in the inspector
+    SpriteSheetRenderer* sprite = owner->GetComponent<SpriteSheetRenderer>();
+    if (!sprite) return;
 
     // Accumulate the time passed since the last frame
     m_timer += deltaTime;
@@ -56,11 +60,11 @@ void Animation2d::Update(float deltaTime) {
         }
         
         // Tell the renderer to display the new frame
-        m_sprite->SetFrame(m_frames[m_currentIndex]);
+        sprite->SetFrame(m_frames[m_currentIndex]);
 
         // Ensure flip states are continuously applied
-        m_sprite->flipX = m_flipX;
-        m_sprite->flipY = m_flipY;
+        sprite->flipX = m_flipX;
+        sprite->flipY = m_flipY;
     }
 }
 

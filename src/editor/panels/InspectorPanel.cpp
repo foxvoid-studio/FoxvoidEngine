@@ -4,6 +4,7 @@
 #include "scripting/ScriptableObject.hpp"
 #include "scripting/DataManager.hpp"
 #include "editor/commands/ChangeTagCommand.hpp"
+#include "editor/commands/RemoveComponentCommand.hpp"
 
 void InspectorPanel::Draw(GameObject*& selectedObject, py::object& selectedAsset, std::string& selectedAssetPath) {
     ImGui::Begin("Inspector");
@@ -161,7 +162,8 @@ void InspectorPanel::Draw(GameObject*& selectedObject, py::object& selectedAsset
         }
 
         if (componentToRemove != nullptr) {
-            selectedObject->RemoveComponent(componentToRemove);
+            // The command keeps the component alive, so that older commands can still point to it
+            CommandHistory::AddCommand(std::make_unique<RemoveComponentCommand>(selectedObject, componentToRemove));
         }
 
         ImGui::Separator();

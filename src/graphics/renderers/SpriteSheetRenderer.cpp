@@ -10,7 +10,7 @@
 #include <filesystem>
 
 SpriteSheetRenderer::SpriteSheetRenderer(const std::string& texturePath, int columns, int rows)
-    : m_columns(columns), m_rows(rows), m_currentFrame(0), m_transform(nullptr) 
+    : m_columns(columns), m_rows(rows), m_currentFrame(0)
 {
     m_texture.id = 0;
 
@@ -72,8 +72,7 @@ void SpriteSheetRenderer::SetOpacity(float alpha) {
 }
 
 void SpriteSheetRenderer::Start() {
-    m_transform = owner->GetComponent<Transform2d>();
-    if (!m_transform && !isHUD) {
+    if (!isHUD && !owner->GetComponent<Transform2d>()) {
         std::cerr << "[SpriteSheetRenderer] Warning: No Transform2d found!" << std::endl;
     }
 }
@@ -110,18 +109,22 @@ Rectangle SpriteSheetRenderer::GetSourceRec() const {
 
 void SpriteSheetRenderer::Render() {
     // Early exit if the component is disabled or the sprite is set to invisible
-    if (!m_isVisible || !m_transform || isHUD) return;
+    if (!m_isVisible || isHUD) return;
+
+    // Looked up every time: the Transform2d can be added or removed in the inspector
+    Transform2d* transform = owner->GetComponent<Transform2d>();
+    if (!transform) return;
 
     // Source Rectangle: The specific frame from the spritesheet
     Rectangle sourceRec = GetSourceRec();
 
     // Destination Rectangle: Position and scaled size of that single frame
-    auto position = m_transform->GetGlobalPosition();
+    auto position = transform->GetGlobalPosition();
     Rectangle destRec = {
         position.x,
         position.y,
-        sourceRec.width * m_transform->scale.x,
-        sourceRec.height * m_transform->scale.y
+        sourceRec.width * transform->scale.x,
+        sourceRec.height * transform->scale.y
     };
 
     // Origin: Center of the scaled frame
@@ -135,7 +138,7 @@ void SpriteSheetRenderer::Render() {
     drawRec.height = std::abs(drawRec.height) * (flipY ? -1.0f : 1.0f);
 
     // Draw with full transform support
-    DrawTexturePro(m_texture, drawRec, destRec, origin, m_transform->rotation, m_tint);
+    DrawTexturePro(m_texture, drawRec, destRec, origin, transform->rotation, m_tint);
 }
 
 void SpriteSheetRenderer::RenderHUD() {
@@ -267,9 +270,6 @@ void SpriteSheetRenderer::OnInspector() {
              CommandHistory::AddCommand(std::make_unique<ModifyComponentCommand>(this, initialState, Serialize()));
         }
     }
-
-    ImGui::Separator();
-    EditorUI::Checkbox("Is HUD (Screen Space)", &isHUD, this);
 
     ImGui::Separator();
     EditorUI::Checkbox("Is HUD (Screen Space)", &isHUD, this);

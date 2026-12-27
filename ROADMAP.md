@@ -358,11 +358,18 @@ Ajouté au 2.3. À faire de préférence avant le chantier 4, qui élargit l'API
   - `CheckStubs` doit rester la première classe de son fichier, à cause du bug décrit au 2.13.
   - Vérification, sur une copie du dépôt (Linux, Debug, Python 3.12) : contrôle et smoke test réussis, et 7 stubs faussés exprès tous détectés. L'éditeur n'a pas été compilé et l'étape de CI n'a pas encore tourné sur GitHub.
 
-### [ ] 2.11 — Pointeurs bruts entre composants voisins
+### [x] 2.11 — Pointeurs bruts entre composants voisins
 Ajouté au 2.4.
 - `SpriteRenderer` et `SpriteSheetRenderer` (`m_transform`), `Animation2d` (`m_sprite`) et `Animator2d` (`m_spriteRenderer`) gardent un pointeur brut vers un composant du même objet. Si ce composant est retiré dans l'inspecteur, le pointeur devient invalide et l'éditeur peut planter.
 - Piste : supprimer ces membres et appeler `GetComponent` à chaque utilisation, ce qui est peu coûteux depuis le 2.4.
 - **Fini quand :** retirer un `Transform2d` ou un `SpriteSheetRenderer` dans l'inspecteur ne provoque aucun accès invalide, vérifié avec ASan.
+- **Fait le 2026-12-27.** Notes :
+  - Les quatre membres ont disparu, `GetComponent` est appelé à chaque utilisation. Un `Transform2d` ajouté après le renderer est donc pris en compte sans passer par le Play, et `Animator2d::Play()` affiche sa première frame immédiatement.
+  - Ajouté au ticket : l'historique d'undo gardait aussi un pointeur brut vers le composant retiré (`ModifyComponentCommand`, `TileMapPaintCommand`). Le retrait passe maintenant par `RemoveComponentCommand`, qui conserve le composant : il est annulable, et les commandes plus anciennes restent valides.
+  - `GameObject::RemoveComponent` est remplacé par `ExtractComponent` et `InsertComponent`. La réinsertion garde la position et ne rappelle pas `Start()`.
+  - `Animation2d::Update` et `Animator2d::UpdateSprite` acceptent un `owner` nul : un script Python peut créer ces composants sans objet.
+  - La case « Is HUD » en double dans l'inspecteur de `SpriteSheetRenderer` est retirée.
+  - Vérification : test jetable sous ASan (retrait d'un `Transform2d` et d'un `SpriteSheetRenderer`, undo, redo), qui échoue sur l'ancien code et passe sur le nouveau. Smoke test et contrôle des stubs sous ASan, sans détection de fuites. Le clic dans l'inspecteur n'a pas été testé (voir 2.17).
 
 ### [x] 2.12 — Générer `diagram-data.js` automatiquement
 Ajouté au 2.5. **À faire juste après le 2.5, avant le 2.6** : le schéma publié est périmé en attendant.
@@ -405,6 +412,12 @@ Ajouté au 2.7.
 - Piste : garder l'entrée avec son UUID et enregistrer son nombre de tuiles dans la scène, pour conserver les plages d'identifiants, puis journaliser une erreur.
 - **Fini quand :** ouvrir puis enregistrer une scène dont une texture manque ne change ni ses tilesets ni ses tuiles, et l'erreur est visible.
 
+### [ ] 2.19 — Undo sur un objet détruit pendant le Play
+Ajouté au 2.11. Hypothèse issue de la lecture du code, **à confirmer** en premier.
+- Les commandes d'undo gardent un pointeur brut vers leur `GameObject` ou leur composant. Si un script détruit l'objet pendant le Play, les commandes qui le visent restent dans l'historique, et Ctrl+Z accède à de la mémoire libérée.
+- Pistes : retrouver l'objet par son identifiant au moment de l'undo, ou désactiver l'historique pendant le Play.
+- **Fini quand :** modifier un objet pendant le Play, le détruire par script, puis faire Ctrl+Z ne provoque aucun accès invalide, vérifié avec ASan.
+
 ### [ ] 2.18 — Build Windows en CI
 Ajouté au 2.8, dont la montée de pybind11 cassait l'export Windows sans que la CI puisse le voir. À faire avant le chantier 3.
 - Ajouter un job qui compile `FoxvoidStandalone` avec MinGW-w64 et `cmake/mingw-toolchain.cmake`, avec les mêmes options que `WindowsBuilder`.
@@ -422,6 +435,7 @@ Ajouté au 2.7, à la demande de l'utilisateur. **À faire en dernier dans le ch
   - 2.7 : TileMap à deux couches (peindre, enregistrer, recharger), undo après un changement de taille de la grille, collisions avec une couche solide ;
   - 2.8 : dans l'inspecteur, une variable enum, une variable d'un type non géré (affichée `nom : [Type]`) et un `ScriptableObject` ; modifier un script pendant le Play (hot reload) ;
   - 2.9 : export Windows depuis l'éditeur, copié sans le reste du dossier de build (liste dans `docs/building.md`), lancé par double-clic, avec un script qui importe `json`, `random` et `asyncio` ;
+  - 2.11 : dans l'inspecteur, modifier puis retirer un `Transform2d` et un `SpriteSheetRenderer`, puis Ctrl+Z et Ctrl+Y ;
   - exports Web, Windows et Android d'un des jeux, avec des scripts Python qui s'exécutent (2.8).
 - **À décider :** où vivent les tutoriels (site MkDocs ou hors du dépôt). S'ils entraînent trop de travail pour un ticket, faire un ticket par jeu.
 - **Fini quand :** l'utilisateur a suivi les tutoriels, tous les points de la liste sont vérifiés, et chaque bug trouvé est corrigé ou a son ticket.
@@ -649,4 +663,4 @@ Idées notées pour ne pas les perdre. **Rien ici ne bloque la v1**, et aucun de
 | 2.8 | 2.7 | | 3.14 | 4.18 et règle transverse |
 | 2.9 | 0.3 | | 3.15 | 4.3 (début) et 4.19 |
 
-Nouveaux tickets : 3.1 à 3.4 (raylib 6), 2.8 (pybind11 3.x, ajouté au 0.2), 2.12 et 2.13 (ajoutés au 2.5), 2.14 (ajouté au 2.12), 2.15 (ajouté au 2.6), 2.16 et 2.17 (ajoutés au 2.7), 2.18 (build Windows en CI, ajouté au 2.8), 0.4 (build Web en CI, découpé du 0.3 ; fait, avec l'empaqueteur `FoxvoidPacker`).
+Nouveaux tickets : 3.1 à 3.4 (raylib 6), 2.8 (pybind11 3.x, ajouté au 0.2), 2.12 et 2.13 (ajoutés au 2.5), 2.14 (ajouté au 2.12), 2.15 (ajouté au 2.6), 2.16 et 2.17 (ajoutés au 2.7), 2.18 (build Windows en CI, ajouté au 2.8), 2.19 (ajouté au 2.11), 0.4 (build Web en CI, découpé du 0.3 ; fait, avec l'empaqueteur `FoxvoidPacker`).

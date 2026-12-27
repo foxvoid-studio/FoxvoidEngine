@@ -5,9 +5,6 @@
 #include <unordered_map>
 #include <vector>
 
-// Forward declarations to avoid cyclic includes and speed up compilation
-class SpriteSheetRenderer;
-
 enum class LoopMode {
     Once = 0,
     Loop = 1,
@@ -86,7 +83,4 @@ class Animator2d : public Component {
         float m_playbackSpeed;
 
         PlayState m_playState;
-        
-        // Cached pointer to the renderer to avoid querying it every frame
-        SpriteSheetRenderer* m_spriteRenderer;
 };

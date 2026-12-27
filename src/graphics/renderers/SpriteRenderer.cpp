@@ -13,10 +13,9 @@
 #endif
 
 SpriteRenderer::SpriteRenderer(const std::string& texturePath) {
-    // Load the image into GPU memory
-    m_transform = nullptr;
     m_texture.id = 0;
 
+    // Load the image into GPU memory
     if (!texturePath.empty()) {
         SetTexture(texturePath);
     }
@@ -67,35 +66,36 @@ void SpriteRenderer::SetOpacity(float alpha) {
 }
 
 void SpriteRenderer::Start() {
-    // Cache the Transform2d so we don't have to search for it every single frame
-    m_transform = owner->GetComponent<Transform2d>();
-
-    if (!m_transform) {
+    if (!owner->GetComponent<Transform2d>()) {
         std::cerr << "[SpriteRenderer] Warning: No Transform2d found on GameObject!" << std::endl;
     }
 }
 
 void SpriteRenderer::Render() {
     // Early exit if the component is disabled or the sprite is invisible
-    if (!m_isVisible || !m_transform) return;
+    if (!m_isVisible) return;
+
+    // Looked up every time: the Transform2d can be added or removed in the inspector
+    Transform2d* transform = owner->GetComponent<Transform2d>();
+    if (!transform) return;
 
     // Source Rectangle: The entire texture
     Rectangle sourceRec = { 0.0f, 0.0f, (float)m_texture.width, (float)m_texture.height };
     
     // Destination Rectangle: Position and scaled size
-    auto position = m_transform->GetGlobalPosition();
+    auto position = transform->GetGlobalPosition();
     Rectangle destRec = {
         position.x,
         position.y,
-        m_texture.width * m_transform->scale.x,
-        m_texture.height * m_transform->scale.y
+        m_texture.width * transform->scale.x,
+        m_texture.height * transform->scale.y
     };
 
     // Origin: Center of the scaled texture for correct rotation
     Vector2 origin = { destRec.width / 2.0f, destRec.height / 2.0f };
 
     // 4. Draw with full transform support and the tint color
-    DrawTexturePro(m_texture, sourceRec, destRec, origin, m_transform->rotation, m_tint);
+    DrawTexturePro(m_texture, sourceRec, destRec, origin, transform->rotation, m_tint);
 }
 
 std::string SpriteRenderer::GetName() const {

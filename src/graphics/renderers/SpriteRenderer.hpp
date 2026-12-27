@@ -6,8 +6,6 @@
 #include <raylib.h>
 #include <nlohmann/json.hpp>
 
-class Transform2d; // Forward declaration to avoid circular includes
-
 // Draws one texture at the Transform2d.
 class SpriteRenderer : public Component {
     public:
@@ -50,9 +48,6 @@ class SpriteRenderer : public Component {
 
         // Raylib's native texture structure
         Texture2D m_texture;
-
-        // Cached pointer to the transform for fast position reading every frame
-        Transform2d* m_transform;
 
         // Internal Visual State
         Color m_tint = WHITE;

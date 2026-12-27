@@ -4,8 +4,6 @@
 #include <sstream>
 #include <vector>
 
-class SpriteSheetRenderer; // Forward declaration
-
 // Plays a single list of frames on a SpriteSheetRenderer.
 class Animation2d : public Component {
 public:
@@ -39,8 +37,6 @@ private:
 
     int m_currentIndex;        // Current position in the m_frames array
     float m_timer;             // Time accumulator
-    
-    SpriteSheetRenderer* m_sprite; // Pointer to the renderer we want to control
 
     // Helpers to easily edit the vector in ImGui text input
     std::string GetFramesAsString() const;

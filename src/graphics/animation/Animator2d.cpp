@@ -19,8 +19,7 @@ Animator2d::Animator2d()
       m_currentAnimation(""), 
       m_playbackDirection(1),
       m_playbackSpeed(1.0f),
-      m_playState(PlayState::Stopped),
-      m_spriteRenderer(nullptr) 
+      m_playState(PlayState::Stopped)
 {
 }
 
@@ -95,15 +94,9 @@ void Animator2d::Update(float deltaTime) {
         return;
     }
 
-    // Lazily fetch the SpriteSheetRenderer if we don't have it yet
-    if (!m_spriteRenderer) {
-        // We use the owner (GameObject) to find the sibling component
-        m_spriteRenderer = owner->GetComponent<SpriteSheetRenderer>();
-        
-        // If the GameObject doesn't have a SpriteSheetRenderer, we can't animate
-        if (!m_spriteRenderer) {
-            return; 
-        }
+    // If the GameObject doesn't have a SpriteSheetRenderer, we can't animate
+    if (!owner->GetComponent<SpriteSheetRenderer>()) {
+        return;
     }
 
     AnimationData& anim = m_animations[m_currentAnimation];
@@ -206,16 +199,22 @@ void Animator2d::Render() {
 }
 
 void Animator2d::UpdateSprite() {
+    // An animator created from Python may not belong to a GameObject
+    if (!owner) return;
+
+    // Looked up every time: the renderer can be added or removed in the inspector
+    SpriteSheetRenderer* sprite = owner->GetComponent<SpriteSheetRenderer>();
+
     // Ensure we have a valid renderer and a valid animation playing
-    if (m_spriteRenderer && !m_currentAnimation.empty()) {
+    if (sprite && !m_currentAnimation.empty()) {
         AnimationData& anim = m_animations[m_currentAnimation];
         
         if (!anim.frames.empty()) {
             // Apply the actual frame index to the SpriteSheetRenderer
-            m_spriteRenderer->SetFrame(anim.frames[m_currentFrameIndex]);
+            sprite->SetFrame(anim.frames[m_currentFrameIndex]);
         
-            m_spriteRenderer->flipX = anim.flipX;
-            m_spriteRenderer->flipY = anim.flipY;
+            sprite->flipX = anim.flipX;
+            sprite->flipY = anim.flipY;
         }
     }
 }
