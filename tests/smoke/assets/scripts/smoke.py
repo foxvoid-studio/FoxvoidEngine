@@ -3,6 +3,19 @@ import os
 from foxvoid import *
 
 
+class SmokeSecondary(Component):
+    """Declared before Smoke on purpose: each object must get the class saved in the scene."""
+
+    def __init__(self):
+        super().__init__()
+        self.value = 0
+        self._started = False
+
+    def start(self):
+        assert self.game_object.name == "SecondaryObject", f"unexpected name: {self.game_object.name}"
+        self._started = True
+
+
 class Smoke(Component):
     """CI smoke test: checks that a Python component runs end to end."""
 
@@ -49,6 +62,17 @@ class Smoke(Component):
             ]
             assert tiles == expected, f"layer {name} is {tiles}, expected {expected}"
 
+    def _check_secondary_script(self):
+        """Checks the object that uses another class of this file."""
+        secondary_object = Scene.find_object_by_name("SecondaryObject")
+        assert secondary_object is not None, "SecondaryObject not found"
+        assert secondary_object.get_component(Smoke) is None, "SecondaryObject loaded the wrong class"
+
+        secondary = secondary_object.get_component(SmokeSecondary)
+        assert secondary is not None, "SmokeSecondary not found"
+        assert secondary._started, "SmokeSecondary was not started"
+        assert secondary.value == 42, f"value is {secondary.value}, expected 42"
+
     def update(self, delta_time: float):
         assert self._transform is not None, "update called without a successful start"
 
@@ -59,5 +83,6 @@ class Smoke(Component):
         if self._frames == Smoke.CHECK_FRAME:
             expected_x = 10.0 + Smoke.CHECK_FRAME
             assert self._transform.position.x == expected_x, f"x is {self._transform.position.x}, expected {expected_x}"
+            self._check_secondary_script()
             print("[SmokeTest] OK", flush=True)
             

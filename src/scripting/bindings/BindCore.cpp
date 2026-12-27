@@ -130,9 +130,9 @@ void BindCore(py::module_& m) {
                 // Retrieve the actual Python instance running inside this ScriptComponent
                 py::object py_instance = script->GetInstance(); 
                 
-                // Check if the instance is valid and matches the requested Python type
+                // The instance is null when the script could not be loaded.
                 // py::isinstance correctly handles Python inheritance
-                if (!py_instance.is_none() && py::isinstance(py_instance, type_obj)) {
+                if (py_instance && py::isinstance(py_instance, type_obj)) {
                     return py_instance;
                 }
             }

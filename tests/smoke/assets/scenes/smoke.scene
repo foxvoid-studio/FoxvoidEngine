@@ -52,6 +52,23 @@
                     "properties": {}
                 }
             ]
+        },
+        {
+            "id": 2,
+            "parentId": 0,
+            "isActive": true,
+            "name": "SecondaryObject",
+            "tag": "Untagged",
+            "components": [
+                {
+                    "type": "ScriptComponent",
+                    "scriptUUID": 8215550731234007001,
+                    "className": "SmokeSecondary",
+                    "properties": {
+                        "value": 42
+                    }
+                }
+            ]
         }
     ]
 }

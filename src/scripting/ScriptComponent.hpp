@@ -29,7 +29,8 @@ class [[gnu::visibility("default")]] ScriptComponent : public Component {
 
         void OnGUIClick(const std::string& buttonName) override;
 
-        // Core method to load a script safely via UUID
+        // Replaces the current instance with a new one. An empty className selects the first class
+        // of the file. If the script cannot be loaded, the component is left without an instance.
         void LoadScript(UUID scriptUUID, const std::string& className);
 
         py::object GetInstance() const;
@@ -45,6 +46,17 @@ class [[gnu::visibility("default")]] ScriptComponent : public Component {
     private:
         void HotReload();
 
+        // Detaches the Python instance from its GameObject, then drops it
+        void ReleaseInstance();
+
+        // Writes m_savedProperties into the Python instance, then clears them
+        void ApplySavedProperties();
+
+#ifndef STANDALONE_MODE
+        // Undoable change of script or class, from the inspector
+        void ChangeScript(UUID scriptUUID, const std::string& className);
+#endif
+
         // The UUID linking this component to its .py file on disk
         UUID m_scriptUUID = 0;
 
@@ -54,5 +66,9 @@ class [[gnu::visibility("default")]] ScriptComponent : public Component {
         std::string m_scriptFilePath;
 
         py::object m_instance; 
+
+        // Properties waiting for an instance. They are kept while the script cannot be loaded,
+        // so that saving the scene does not lose them.
+        nlohmann::json m_savedProperties;
         std::filesystem::file_time_type m_lastWriteTime;
 };

@@ -33,10 +33,7 @@ GENERATED_NAMES = {
 
 
 class CheckStubs(Component):
-    """
-    Raises an exception if the stubs and the bindings differ, which fails the run.
-    Must stay the first class of the file: the engine loads that one.
-    """
+    """Raises an exception if the stubs and the bindings differ, which fails the run."""
 
     def __init__(self):
         super().__init__()

@@ -6,6 +6,8 @@
 #include <map>
 #include <vector>
 #include <algorithm>
+#include <stdexcept>
+#include <utility>
 
 #include "core/assets/AssetRegistry.hpp"
 #include "scene/GameObject.hpp"
@@ -28,25 +30,33 @@ ScriptComponent::ScriptComponent(const std::string& moduleName, const std::strin
 }
 
 ScriptComponent::~ScriptComponent() {
-    if (m_instance) {
-        try {
-            Component* nativeComponent = m_instance.cast<Component*>();
-            if (nativeComponent) {
-                nativeComponent->owner = nullptr;
-            }
-            
-            m_instance = py::none(); 
-        } catch (...) {
-            
+    ReleaseInstance();
+}
+
+void ScriptComponent::ReleaseInstance() {
+    if (!m_instance) return;
+
+    try {
+        // Other scripts may still hold this instance: it must not point to a GameObject anymore
+        Component* nativeComponent = m_instance.cast<Component*>();
+        if (nativeComponent) {
+            nativeComponent->owner = nullptr;
         }
+    } catch (const std::exception& e) {
+        std::cerr << "[ScriptComponent] Failed to detach the Python instance: " << e.what() << std::endl;
     }
+
+    m_instance = py::object();
 }
 
 void ScriptComponent::LoadScript(UUID scriptUUID, const std::string& className) {
+    ReleaseInstance();
+
     m_scriptUUID = scriptUUID;
     m_className = className;
+    m_scriptName.clear();
+    m_scriptFilePath.clear();
 
-    // On ne s'arrête plus si className est vide, on a juste besoin de l'UUID valide !
     if (m_scriptUUID == 0) return;
 
     // Resolve the UUID to the physical file path
@@ -105,21 +115,25 @@ void ScriptComponent::LoadScript(UUID scriptUUID, const std::string& className) 
     try {
         py::module_ mod = py::module_::import(m_scriptName.c_str());
         py::object cls = mod.attr(m_className.c_str());
-        
-        m_instance = cls();
-        
-        // Immediately bind the owner pointer so Python knows its GameObject
-        Component* nativeComponent = m_instance.cast<Component*>();
-        if (nativeComponent && this->owner) {
-            nativeComponent->owner = this->owner;
+        py::object instance = cls();
+
+        if (!py::isinstance<Component>(instance)) {
+            throw std::runtime_error("Class '" + m_className + "' does not inherit from Component");
         }
+
+        // Immediately bind the owner pointer so Python knows its GameObject
+        instance.cast<Component*>()->owner = this->owner;
+        m_instance = instance;
 
         if (std::filesystem::exists(m_scriptFilePath)) {
             m_lastWriteTime = std::filesystem::last_write_time(m_scriptFilePath);
         }
-
-    } catch (const py::error_already_set& e) {
+    } catch (const std::exception& e) {
         ScriptEngine::ReportError("[ScriptComponent] LoadScript Error (" + m_scriptName + ")", e);
+    }
+
+    if (m_instance) {
+        ApplySavedProperties();
     }
 }
 
@@ -145,6 +159,8 @@ void ScriptComponent::Start() {
 }
 
 void ScriptComponent::Update(float deltaTime) {
+    if (!m_instance) return;
+
     // Hot reloading check
     try {
         // Ensure the path is not empty before checking the filesystem
@@ -163,7 +179,7 @@ void ScriptComponent::Update(float deltaTime) {
 
     // Standard update execution
     try {
-        if (m_instance && py::hasattr(m_instance, "update")) {
+        if (py::hasattr(m_instance, "update")) {
             m_instance.attr("update")(deltaTime);
         }
     } catch (const py::error_already_set& e) {
@@ -305,6 +321,16 @@ std::string ScriptComponent::GetName() const {
 }
 
 #ifndef STANDALONE_MODE
+void ScriptComponent::ChangeScript(UUID scriptUUID, const std::string& className) {
+    nlohmann::json initialState = Serialize();
+    nlohmann::json newState = initialState;
+    newState["scriptUUID"] = (uint64_t)scriptUUID;
+    newState["className"] = className;
+
+    // AddCommand executes the command: Deserialize loads the script
+    CommandHistory::AddCommand(std::make_unique<ModifyComponentCommand>(this, initialState, newState));
+}
+
 void ScriptComponent::OnInspector() {
     // Script Binding (Only visible if no script is currently loaded)
     if (!m_instance) {
@@ -313,9 +339,8 @@ void ScriptComponent::OnInspector() {
         std::string currentPath = m_scriptUUID != 0 ? AssetRegistry::GetPathForUUID(m_scriptUUID).string() : "Drop a .py file here";
         
         char pathBuffer[256];
-        char clsBuffer[256];
         strncpy(pathBuffer, currentPath.c_str(), sizeof(pathBuffer));
-        strncpy(clsBuffer, m_className.c_str(), sizeof(clsBuffer));
+        pathBuffer[sizeof(pathBuffer) - 1] = '\0';
 
         // Make the path input read-only in the UI. Drag & Drop is the primary way to assign scripts now.
         ImGui::InputText("File", pathBuffer, sizeof(pathBuffer), ImGuiInputTextFlags_ReadOnly);
@@ -327,48 +352,32 @@ void ScriptComponent::OnInspector() {
                 std::filesystem::path fsPath(droppedPath);
                 
                 if (fsPath.extension() == ".py") {
-                    nlohmann::json initialState = Serialize();
-
-                    UUID newUUID = AssetRegistry::GetUUIDForPath(fsPath);
-                    std::string parsedClassName = fsPath.stem().string(); // Default fallback
-
-                    // Extract class name from the file
-                    std::ifstream file(fsPath);
-                    if (file.is_open()) {
-                        std::string line;
-                        while (std::getline(file, line)) {
-                            size_t classPos = line.find("class ");
-                            if (classPos != std::string::npos) {
-                                size_t start = classPos + 6;
-                                size_t end = line.find_first_of("(: \r\n", start);
-                                if (end != std::string::npos) {
-                                    parsedClassName = line.substr(start, end - start);
-                                    break; 
-                                }
-                            }
-                        }
-                        file.close();
-                    }
-
-                    LoadScript(newUUID, parsedClassName);
-                    CommandHistory::AddCommand(std::make_unique<ModifyComponentCommand>(this, initialState, Serialize()));
+                    // No class name: LoadScript selects the first class of the file
+                    ChangeScript(AssetRegistry::GetUUIDForPath(fsPath), "");
                 }
             }
             ImGui::EndDragDropTarget();
         }
+    }
 
-        // Allow manual class name edits (useful if multiple classes exist in one file)
-        if (ImGui::InputText("Class", clsBuffer, sizeof(clsBuffer), ImGuiInputTextFlags_EnterReturnsTrue)) {
-            if (m_scriptUUID != 0 && std::string(clsBuffer) != m_className) {
-                nlohmann::json initialState = Serialize();
-                LoadScript(m_scriptUUID, clsBuffer);
-                CommandHistory::AddCommand(std::make_unique<ModifyComponentCommand>(this, initialState, Serialize()));
+    // Always visible, because a file may contain several classes
+    if (m_scriptUUID != 0) {
+        char clsBuffer[256];
+        strncpy(clsBuffer, m_className.c_str(), sizeof(clsBuffer));
+        clsBuffer[sizeof(clsBuffer) - 1] = '\0';
+
+        // The ID suffix avoids a conflict with a Python variable named "Class"
+        if (ImGui::InputText("Class##ScriptClass", clsBuffer, sizeof(clsBuffer), ImGuiInputTextFlags_EnterReturnsTrue)) {
+            if (std::string(clsBuffer) != m_className) {
+                ChangeScript(m_scriptUUID, clsBuffer);
             }
         }
 
         ImGui::Separator();
-        return; // Stop drawing here if no instance is loaded
     }
+
+    // Stop drawing here if no instance is loaded
+    if (!m_instance) return;
 
     // Hot Reload Check for Editor Mode (Only runs if a script is loaded)
     try {
@@ -827,8 +836,10 @@ nlohmann::json ScriptComponent::Serialize() const {
     j["scriptUUID"] = (uint64_t)m_scriptUUID;
     j["className"] = m_className;
 
-    // Automatically save all valid Python variables
+    // Automatically save all valid Python variables.
+    // Without an instance, write back the values that could not be applied.
     nlohmann::json properties;
+    if (!m_instance) properties = m_savedProperties;
 
     if (m_instance) {
         try {
@@ -876,72 +887,54 @@ nlohmann::json ScriptComponent::Serialize() const {
 }
 
 void ScriptComponent::Deserialize(const nlohmann::json& j) {
-    // Restore the script identifiers
-    if (j.contains("scriptName")) m_scriptName = j["scriptName"].get<std::string>();
-    
-    if (j.contains("scriptUUID")) {
-        LoadScript(UUID(j["scriptUUID"].get<uint64_t>()), m_className);
-    }
-    
-    // If this component was created via deserialization (empty), we need to instantiate Python now
-    if (!m_instance && !m_scriptName.empty() && !m_className.empty()) {
-        try {
-            py::module_ mod = py::module_::import(m_scriptName.c_str());
-            py::object cls = mod.attr(m_className.c_str());
-            m_instance = cls();
-            
-            // IMPORTANT: Immediately bind the owner pointer so Python knows its GameObject
-            Component* nativeComponent = m_instance.cast<Component*>();
-            if (nativeComponent) {
-                nativeComponent->owner = this->owner;
-            }
+    UUID scriptUUID(j.value("scriptUUID", uint64_t{0}));
+    std::string className = j.value("className", "");
 
-            // Initialize hot reload paths when loading a scene
-            m_scriptFilePath = "assets/scripts/" + m_scriptName + ".py";
-            if (std::filesystem::exists(m_scriptFilePath)) {
-                m_lastWriteTime = std::filesystem::last_write_time(m_scriptFilePath);
+    m_savedProperties = j.value("properties", nlohmann::json::object());
+
+    // Same script and class (undo of a property, for example): keep the instance,
+    // because a new one would lose its private variables and never receive start()
+    if (m_instance && scriptUUID == m_scriptUUID && className == m_className) {
+        ApplySavedProperties();
+        return;
+    }
+
+    LoadScript(scriptUUID, className);
+}
+
+void ScriptComponent::ApplySavedProperties() {
+    nlohmann::json properties = std::exchange(m_savedProperties, nlohmann::json());
+
+    for (auto& el : properties.items()) {
+        std::string key = el.key();
+        try {
+            // We must check the CURRENT type of the variable in the active Python script 
+            // to know if it's an Enum. This prevents replacing an Enum with a raw string!
+            py::object currentValue = m_instance.attr(key.c_str());
+            py::object cls = currentValue.attr("__class__");
+
+            // Reconstruct the Python Enum instance safely
+            if (py::hasattr(cls, "__members__") && el.value().is_string()) {
+                std::string enumName = el.value().get<std::string>();
+                
+                // This dynamically invokes cls.UP, returning the true Enum instance
+                m_instance.attr(key.c_str()) = cls.attr(enumName.c_str());
+            }
+            // Determine the standard JSON types
+            else if (el.value().is_boolean()) {
+                m_instance.attr(key.c_str()) = el.value().get<bool>();
+            } 
+            else if (el.value().is_number_float()) {
+                m_instance.attr(key.c_str()) = el.value().get<float>();
+            } 
+            else if (el.value().is_number_integer()) {
+                m_instance.attr(key.c_str()) = el.value().get<int>();
+            } 
+            else if (el.value().is_string()) {
+                m_instance.attr(key.c_str()) = el.value().get<std::string>();
             }
         } catch (const py::error_already_set& e) {
-            ScriptEngine::ReportError("[ScriptComponent] Deserialize Instantiation Error", e);
-            return;
-        }
-    }
-
-    // Automatically restore all saved variables into the Python instance
-    if (j.contains("properties") && m_instance) {
-        auto props = j["properties"];
-        
-        for (auto& el : props.items()) {
-            std::string key = el.key();
-            try {
-                // We must check the CURRENT type of the variable in the active Python script 
-                // to know if it's an Enum. This prevents replacing an Enum with a raw string!
-                py::object currentValue = m_instance.attr(key.c_str());
-                py::object cls = currentValue.attr("__class__");
-
-                // Reconstruct the Python Enum instance safely
-                if (py::hasattr(cls, "__members__") && el.value().is_string()) {
-                    std::string enumName = el.value().get<std::string>();
-                    
-                    // This dynamically invokes cls.UP, returning the true Enum instance
-                    m_instance.attr(key.c_str()) = cls.attr(enumName.c_str());
-                }
-                // Determine the standard JSON types
-                else if (el.value().is_boolean()) {
-                    m_instance.attr(key.c_str()) = el.value().get<bool>();
-                } 
-                else if (el.value().is_number_float()) {
-                    m_instance.attr(key.c_str()) = el.value().get<float>();
-                } 
-                else if (el.value().is_number_integer()) {
-                    m_instance.attr(key.c_str()) = el.value().get<int>();
-                } 
-                else if (el.value().is_string()) {
-                    m_instance.attr(key.c_str()) = el.value().get<std::string>();
-                }
-            } catch (const py::error_already_set& e) {
-                std::cerr << "[ScriptComponent] Failed to restore property '" << key << "':\n" << e.what() << std::endl;
-            }
+            std::cerr << "[ScriptComponent] Failed to restore property '" << key << "':\n" << e.what() << std::endl;
         }
     }
 }

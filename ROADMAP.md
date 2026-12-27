@@ -355,7 +355,7 @@ Ajouté au 2.3. À faire de préférence avant le chantier 4, qui élargit l'API
   - 52 écarts corrigés, dont `get_child_by_name` sans paramètre dans les stubs, les constantes `Keys.MOUSE_*` et `Keys.INPUT_TOUCH_*` absentes, et des `py::arg` manquants. Deux types faux aussi, trouvés à la main : `add_animation` (`loop` est un `LoopMode`, pas un `bool`) et `Globals.set_bool`.
   - `Vector2` et `Rectangle` ont un seul constructeur à valeurs par défaut : `Vector2(1.0)` est accepté.
   - Les signatures sont lues dans les docstrings de pybind11. Une signature illisible fait échouer le contrôle : à surveiller lors d'une mise à jour de pybind11.
-  - `CheckStubs` doit rester la première classe de son fichier, à cause du bug décrit au 2.13.
+  - `CheckStubs` doit rester la première classe de son fichier, à cause du bug décrit au 2.13 (contrainte levée par le 2.13).
   - Vérification, sur une copie du dépôt (Linux, Debug, Python 3.12) : contrôle et smoke test réussis, et 7 stubs faussés exprès tous détectés. L'éditeur n'a pas été compilé et l'étape de CI n'a pas encore tourné sur GitHub.
 
 ### [x] 2.11 — Pointeurs bruts entre composants voisins
@@ -401,10 +401,20 @@ Ajouté au 2.6. Hypothèse issue de la lecture du code, **à confirmer** en prem
 - Piste : demander confirmation à la fermeture tant que `Build::IsBuilding()` est vrai.
 - **Fini quand :** fermer l'éditeur pendant un export ne plante pas, et l'utilisateur sait que l'export est interrompu.
 
-### [ ] 2.13 — Classe chargée par `ScriptComponent`
+### [x] 2.13 — Classe chargée par `ScriptComponent`
 Ajouté au 2.5.
 - `ScriptComponent::Deserialize` appelle `LoadScript` sans avoir lu `className` dans le JSON. Le moteur prend alors la première classe du fichier : un `.py` qui en contient plusieurs charge toujours la première, quel que soit le choix enregistré dans la scène.
 - **Fini quand :** deux objets qui utilisent deux classes différentes du même fichier gardent chacun la leur après sauvegarde et rechargement.
+- **Fait le 2026-12-27.** Hypothèse confirmée. Enregistrer la scène ou faire Play/Stop écrasait aussi le choix. Notes :
+  - `Deserialize` lit `className`. S'il est vide, la première classe du fichier est choisie. Le format `scriptName` n'est plus lu.
+  - Une classe introuvable, ou qui n'hérite pas de `Component` (ce qui arrêtait le moteur), est une erreur signalée, sans repli sur la première classe. Le composant reste alors sans instance.
+  - Ajouté au ticket : les propriétés d'un script qui ne se charge pas sont conservées, réenregistrées telles quelles, puis réappliquées quand il se charge.
+  - Ajouté au ticket : le champ « Class » de l'inspecteur est toujours visible. Changer de classe garde les propriétés communes.
+  - Undo et redo restaurent le script et la classe. Si les deux sont inchangés, l'instance Python est conservée, avec ses variables privées.
+  - `get_component` faisait planter le moteur sur un objet dont le script n'avait pas pu être chargé : corrigé dans `BindCore.cpp`.
+  - `tests/smoke` contient un second objet, `SecondaryObject`, qui utilise une autre classe de `smoke.py`.
+  - **Reste ouvert, sans ticket :** une classe manquante ajoutée dans le `.py` n'est pas toujours vue sans relancer l'éditeur, car Python garde le module en mémoire.
+  - Vérification, sur une copie du dépôt (Linux, Debug) : trois cibles compilées, smoke test (disque et `data.pak`), contrôle des stubs, et test jetable sous ASan sans détection de fuites (sauvegarde, undo, redo, retrait). La saisie dans l'inspecteur n'a pas été testée (voir 2.17), ni les builds Windows, Web et Android.
 
 ### [ ] 2.16 — Tileset introuvable dans une TileMap
 Ajouté au 2.7.
