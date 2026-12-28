@@ -66,6 +66,7 @@ jobs:
         run: |
           xvfb-run -a ../../build/FoxvoidStandalone . --frames 120 2>&1 | tee "$RUNNER_TEMP/smoke.log"
           grep -q "\[SmokeTest\] OK" "$RUNNER_TEMP/smoke.log"
+          grep -q "\[TileMap\] Could not load tileset missing_tiles" "$RUNNER_TEMP/smoke.log"
 
       - name: Smoke test fails on a Python error
         working-directory: tests/smoke
@@ -95,6 +96,7 @@ jobs:
           xvfb-run -a "$GITHUB_WORKSPACE/build/FoxvoidStandalone" --frames 120 2>&1 | tee "$RUNNER_TEMP/smoke-pak.log"
           grep -q "\[AssetRegistry\] VFS Mounted" "$RUNNER_TEMP/smoke-pak.log"
           grep -q "\[SmokeTest\] OK" "$RUNNER_TEMP/smoke-pak.log"
+          grep -q "\[TileMap\] Could not load tileset missing_tiles" "$RUNNER_TEMP/smoke-pak.log"
 
       # Opens the Project Hub, then closes: covers the editor shutdown order.
       # Runs from the repository root, where the editor finds its fonts.

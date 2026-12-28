@@ -416,11 +416,20 @@ Ajouté au 2.5.
   - **Reste ouvert, sans ticket :** une classe manquante ajoutée dans le `.py` n'est pas toujours vue sans relancer l'éditeur, car Python garde le module en mémoire.
   - Vérification, sur une copie du dépôt (Linux, Debug) : trois cibles compilées, smoke test (disque et `data.pak`), contrôle des stubs, et test jetable sous ASan sans détection de fuites (sauvegarde, undo, redo, retrait). La saisie dans l'inspecteur n'a pas été testée (voir 2.17), ni les builds Windows, Web et Android.
 
-### [ ] 2.16 — Tileset introuvable dans une TileMap
+### [x] 2.16 — Tileset introuvable dans une TileMap
 Ajouté au 2.7.
 - Si la texture d'un tileset est introuvable au chargement, `TileMap::AddTileset` l'ignore sans message. Les identifiants des tilesets suivants se décalent, et l'enregistrement de la scène perd la référence.
 - Piste : garder l'entrée avec son UUID et enregistrer son nombre de tuiles dans la scène, pour conserver les plages d'identifiants, puis journaliser une erreur.
 - **Fini quand :** ouvrir puis enregistrer une scène dont une texture manque ne change ni ses tilesets ni ses tuiles, et l'erreur est visible.
+- **Fait le 2026-12-28.** Hypothèse confirmée. Play/Stop et undo/redo perdaient aussi le tileset. Notes :
+  - Dans la scène, chaque élément de `tilesets` est un objet `{ uuid, name, tileCount }`. L'ancien format (un simple UUID) n'est plus lu : l'entrée est signalée et ignorée.
+  - Un tileset dont la texture manque ou est illisible reste dans la liste et réserve sa plage d'identifiants. Une erreur `[TileMap]` donne son nom et son UUID. Ses tuiles sont conservées mais pas dessinées. L'inspecteur et la palette affichent « (missing) ».
+  - Réparation : remettre l'image avec son `.meta`, puis recharger la scène.
+  - Un nouveau tileset dont la texture ne se charge pas n'est pas ajouté, et l'erreur est journalisée.
+  - `tests/smoke` contient un tileset manquant, volontairement, suivi d'un vrai (`tiles.png`). La CI vérifie aussi que l'erreur est dans le log.
+  - **Limites connues :** une image remplacée par une autre de taille différente décale toujours les tilesets suivants. Si la taille de tuile change pendant qu'une texture manque, la plage réservée garde l'ancien nombre de tuiles.
+  - **Écarté, sans ticket :** déposer une image sur un tileset manquant pour le remplacer. Ce serait utile quand le `.meta` est perdu, notamment après une suppression depuis l'éditeur.
+  - Vérification, sur une copie du dépôt (Linux, Debug, ASan) : trois cibles compilées, smoke test (disque et `data.pak`), contrôle des stubs, éditeur avec `--frames 30`, et test jetable (aller-retour par fichier, undo, redo, texture absente, corrompue puis remise). L'affichage dans l'inspecteur et la palette n'a pas été testé (voir 2.17), ni les builds Windows, Web et Android.
 
 ### [ ] 2.19 — Undo sur un objet détruit pendant le Play
 Ajouté au 2.11. Hypothèse issue de la lecture du code, **à confirmer** en premier.
@@ -446,6 +455,8 @@ Ajouté au 2.7, à la demande de l'utilisateur. **À faire en dernier dans le ch
   - 2.8 : dans l'inspecteur, une variable enum, une variable d'un type non géré (affichée `nom : [Type]`) et un `ScriptableObject` ; modifier un script pendant le Play (hot reload) ;
   - 2.9 : export Windows depuis l'éditeur, copié sans le reste du dossier de build (liste dans `docs/building.md`), lancé par double-clic, avec un script qui importe `json`, `random` et `asyncio` ;
   - 2.11 : dans l'inspecteur, modifier puis retirer un `Transform2d` et un `SpriteSheetRenderer`, puis Ctrl+Z et Ctrl+Y ;
+  - 2.13 : dans l'inspecteur, changer la classe d'un script dont le fichier en contient plusieurs, puis Ctrl+Z et Ctrl+Y ;
+  - 2.16 : TileMap à deux tilesets, retirer l'image du premier hors de l'éditeur (en gardant son `.meta`), rouvrir la scène (erreur dans la console, « (missing) » dans l'inspecteur et la palette), enregistrer, remettre l'image, puis rouvrir la scène ;
   - exports Web, Windows et Android d'un des jeux, avec des scripts Python qui s'exécutent (2.8).
 - **À décider :** où vivent les tutoriels (site MkDocs ou hors du dépôt). S'ils entraînent trop de travail pour un ticket, faire un ticket par jeu.
 - **Fini quand :** l'utilisateur a suivi les tutoriels, tous les points de la liste sont vérifiés, et chaque bug trouvé est corrigé ou a son ticket.

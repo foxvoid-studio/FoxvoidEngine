@@ -58,11 +58,15 @@ void TilePalettePanel::Draw(int& selectedTileID, int& selectedLayer, TileTool& a
         ImGui::Separator();
 
         // --- Tileset Selection (Dropdown) ---
+        auto getTilesetLabel = [](const Tileset& tileset) {
+            return tileset.IsMissing() ? tileset.name + " (missing)" : tileset.name;
+        };
+
         ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
-        if (ImGui::BeginCombo("##TilesetCombo", tilesets[m_selectedTilesetIndex].name.c_str())) {
+        if (ImGui::BeginCombo("##TilesetCombo", getTilesetLabel(tilesets[m_selectedTilesetIndex]).c_str())) {
             for (int i = 0; i < tilesets.size(); i++) {
                 bool isSelected = (m_selectedTilesetIndex == i);
-                if (ImGui::Selectable(tilesets[i].name.c_str(), isSelected)) {
+                if (ImGui::Selectable(getTilesetLabel(tilesets[i]).c_str(), isSelected)) {
                     m_selectedTilesetIndex = i; 
                 }
                 if (isSelected) ImGui::SetItemDefaultFocus();
@@ -132,8 +136,8 @@ void TilePalettePanel::Draw(int& selectedTileID, int& selectedLayer, TileTool& a
         // We use a child window to allow scrolling if the tileset is large
         ImGui::BeginChild("PaletteRegion", ImVec2(0, 0), true, ImGuiWindowFlags_HorizontalScrollbar);
 
-        // Safety check in case the texture failed to load but the tileset entry exists
-        if (currentTileset.id != 0) {
+        // A missing tileset has no texture to draw
+        if (!activeTileset.IsMissing()) {
             float displayWidth = currentTileset.width * m_zoom;
             float displayHeight = currentTileset.height * m_zoom;
 
@@ -217,7 +221,7 @@ void TilePalettePanel::Draw(int& selectedTileID, int& selectedLayer, TileTool& a
                 }
             }
         } else {
-            ImGui::TextDisabled("Invalid Texture");
+            ImGui::TextDisabled("Texture not found. The tiles already painted are kept.");
         }
 
         ImGui::EndChild();

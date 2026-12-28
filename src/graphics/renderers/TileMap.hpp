@@ -22,7 +22,8 @@ struct TileLayer {
     }
 };
 
-// Represents a single texture atlas (Tileset) mapped to a specific range of global IDs
+// Represents a single texture atlas (Tileset) mapped to a specific range of global IDs.
+// If its texture cannot be loaded, the tileset keeps its range, so the IDs of the next ones do not shift.
 struct Tileset {
     std::string name;
     UUID uuid = 0;
@@ -31,6 +32,8 @@ struct Tileset {
     int firstTileID = 0; // The starting global ID for this specific tileset
     int tileCount = 0;   // Total number of tiles in this texture
     int columns = 0;     // Cached for fast math during rendering
+
+    bool IsMissing() const { return texture.id == 0; }
 };
 
 // Tile layers and tilesets. Solid layers give collision rectangles to the physics.
@@ -60,13 +63,14 @@ class TileMap : public Component {
 
         // TileMap Operations
 
-        // Appends a new tileset to the map and calculates its ID range
+        // Appends a new tileset to the map and calculates its ID range.
+        // If its texture cannot be loaded, logs an error and leaves the map unchanged.
         void AddTileset(UUID uuid);
 
         // Adds a new tileset using a file path (Used by Python bindings)
         void AddTileset(const std::string& path);
 
-        // Returns a read-only list of all loaded tilesets (Used by the Palette Panel)
+        // Returns a read-only list of all tilesets, including the missing ones (Used by the Palette Panel)
         const std::vector<Tileset>& GetTilesets() const { return m_tilesets; }
         
         // Clears all tilesets and unloads textures
@@ -116,6 +120,12 @@ class TileMap : public Component {
         // Helper to safely access 1D vector as 2D
         bool IsInBounds(int x, int y) const;
 
+        // Loads the texture of a tileset, then updates its name, tile count and columns.
+        // Returns false, without changing the tileset, if the texture cannot be loaded.
+        bool LoadTilesetTexture(Tileset& tileset) const;
+
+        // Adds a tileset at the end of the list, right after the ID range of the previous one
+        void AppendTileset(Tileset tileset);
 
         // Bounding boxes of the solid tiles in a range of cells (bounds included)
         std::vector<Rectangle> CollectSolidTiles(int firstX, int firstY, int lastX, int lastY) const;

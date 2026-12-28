@@ -23,7 +23,18 @@
                     "gridWidth": 3,
                     "gridHeight": 2,
                     "showGrid": true,
-                    "tilesets": [],
+                    "tilesets": [
+                        {
+                            "uuid": 8215550731234007999,
+                            "name": "missing_tiles",
+                            "tileCount": 4
+                        },
+                        {
+                            "uuid": 8215550731234007005,
+                            "name": "tiles",
+                            "tileCount": 2
+                        }
+                    ],
                     "layers": [
                         {
                             "name": "Ground",

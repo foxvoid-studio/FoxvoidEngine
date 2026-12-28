@@ -45,9 +45,13 @@ class Smoke(Component):
         print("[SmokeTest] start passed", flush=True)
 
     def _check_tile_map(self):
-        """Checks the Base64 layers of the scene file."""
+        """Checks the tilesets and the Base64 layers of the scene file."""
         tile_map = self.game_object.get_component(TileMap)
         assert tile_map is not None, "TileMap not found"
+
+        # The texture of the first tileset does not exist, on purpose: it must keep its range of IDs
+        tilesets = [(t.name, t.first_tile_id, t.tile_count, t.columns) for t in tile_map.get_tilesets()]
+        assert tilesets == [("missing_tiles", 0, 4, 0), ("tiles", 4, 2, 2)], f"unexpected tilesets: {tilesets}"
 
         expected_layers = {
             "Ground": [[0, 1, 2], [-1, 300, 70000]],

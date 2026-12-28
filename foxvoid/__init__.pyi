@@ -934,12 +934,12 @@ class Tileset:
         
     @property
     def tile_count(self) -> int:
-        """The total number of tiles contained in this texture."""
+        """The total number of tiles contained in this texture. If it is missing, the count saved in the scene."""
         ...
         
     @property
     def columns(self) -> int:
-        """The number of columns of tiles in this texture."""
+        """The number of columns of tiles in this texture. 0 if the texture is missing."""
         ...
 
 
@@ -970,6 +970,7 @@ class TileMap(Component):
         """
         Appends a new tileset texture from the specified file path.
         The tileset is assigned a specific range of Global IDs based on its size.
+        If the texture cannot be loaded, an error is logged and nothing is added.
         """
         ...
 
@@ -981,7 +982,8 @@ class TileMap(Component):
 
     def get_tilesets(self) -> List[Tileset]:
         """
-        Returns a list of all currently loaded Tilesets. 
+        Returns a list of all Tilesets of the map.
+        A tileset whose texture is missing stays in the list and keeps its range of Global IDs.
         Useful for retrieving the 'first_tile_id' ranges during procedural generation.
         """
         ...

@@ -7,8 +7,10 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <filesystem>
 #include <iostream>
 #include <queue>
+#include <utility>
 
 #ifndef STANDALONE_MODE
 #include "editor/EditorUI.hpp"
@@ -65,6 +67,21 @@ namespace {
         data = std::move(decoded);
         return true;
     }
+
+    // Reads a tileset entry of the scene file, without loading its texture.
+    // Returns false if the entry is invalid.
+    bool ReadTileset(const nlohmann::json& j, Tileset& tileset) {
+        if (!j.is_object() || !j.contains("uuid") || !j.contains("name") || !j.contains("tileCount")) return false;
+        if (!j["uuid"].is_number_unsigned() || !j["name"].is_string() || !j["tileCount"].is_number_integer()) return false;
+
+        int tileCount = j["tileCount"].get<int>();
+        if (tileCount < 0) return false;
+
+        tileset.uuid = UUID(j["uuid"].get<uint64_t>());
+        tileset.name = j["name"].get<std::string>();
+        tileset.tileCount = tileCount;
+        return true;
+    }
 }
 
 TileMap::TileMap()
@@ -99,35 +116,49 @@ void TileMap::AddTileset(UUID uuid) {
         if (existingTs.uuid == uuid) return;
     }
 
-    std::string path = AssetRegistry::GetPathForUUID(uuid).string();
-    if (path.empty()) return;
-
-    Texture2D tex = Graphics::LoadTextureFiltered(path);
-    if (tex.id == 0) return;
-
-    int stepX = (int)tileSize.x + tileSpacing;
-    int stepY = (int)tileSize.y + tileSpacing;
-    if (stepX <= 0 || stepY <= 0) return;
-
     Tileset ts;
     ts.uuid = uuid;
-    ts.texture = tex;
-    ts.name = std::filesystem::path(path).stem().string();
-    
-    // Cache the grid dimensions of this specific texture
-    ts.columns = (tex.width + tileSpacing) / stepX;
-    int rows = (tex.height + tileSpacing) / stepY;
-    ts.tileCount = ts.columns * rows;
 
-    // Calculate the Global ID offset for this tileset
-    if (m_tilesets.empty()) {
-        ts.firstTileID = 0;
-    } else {
-        const auto& lastTs = m_tilesets.back();
-        ts.firstTileID = lastTs.firstTileID + lastTs.tileCount;
+    // Without its texture, the size of the ID range of a new tileset is unknown
+    if (!LoadTilesetTexture(ts)) {
+        std::cerr << "[TileMap] Could not load tileset (UUID " << (uint64_t)uuid << "), it was not added" << std::endl;
+        return;
     }
 
-    m_tilesets.push_back(ts);
+    AppendTileset(std::move(ts));
+}
+
+bool TileMap::LoadTilesetTexture(Tileset& tileset) const {
+    int stepX = (int)tileSize.x + tileSpacing;
+    int stepY = (int)tileSize.y + tileSpacing;
+    if (stepX <= 0 || stepY <= 0) return false;
+
+    std::string path = AssetRegistry::GetPathForUUID(tileset.uuid).string();
+    if (path.empty()) return false;
+
+    Texture2D tex = Graphics::LoadTextureFiltered(path);
+    if (tex.id == 0) return false;
+
+    tileset.texture = tex;
+    tileset.name = std::filesystem::path(path).stem().string();
+
+    // Cache the grid dimensions of this specific texture
+    tileset.columns = (tex.width + tileSpacing) / stepX;
+    int rows = (tex.height + tileSpacing) / stepY;
+    tileset.tileCount = tileset.columns * rows;
+    return true;
+}
+
+void TileMap::AppendTileset(Tileset tileset) {
+    // Calculate the Global ID offset for this tileset
+    if (m_tilesets.empty()) {
+        tileset.firstTileID = 0;
+    } else {
+        const auto& lastTs = m_tilesets.back();
+        tileset.firstTileID = lastTs.firstTileID + lastTs.tileCount;
+    }
+
+    m_tilesets.push_back(std::move(tileset));
 }
 
 void TileMap::AddTileset(const std::string& path) {
@@ -258,7 +289,11 @@ void TileMap::OnInspector() {
             ImGui::PushID(static_cast<int>(i));
             const auto& ts = m_tilesets[i];
             
-            ImGui::TextColored(ImVec4(0.4f, 0.8f, 0.4f, 1.0f), "%s", ts.name.c_str());
+            if (ts.IsMissing()) {
+                ImGui::TextColored(ImVec4(0.9f, 0.3f, 0.3f, 1.0f), "%s (missing)", ts.name.c_str());
+            } else {
+                ImGui::TextColored(ImVec4(0.4f, 0.8f, 0.4f, 1.0f), "%s", ts.name.c_str());
+            }
             ImGui::SameLine();
             ImGui::TextDisabled("(IDs: %d - %d)", ts.firstTileID, ts.firstTileID + ts.tileCount - 1);
             
@@ -401,10 +436,14 @@ nlohmann::json TileMap::Serialize() const {
     j["gridHeight"] = gridHeight;
     j["showGrid"] = showGrid;
 
-    // Save all tilesets
+    // Save all tilesets. The name and the tile count are used if the texture is missing at the next load.
     nlohmann::json tilesetsArray = nlohmann::json::array();
     for (const auto& ts : m_tilesets) {
-        tilesetsArray.push_back((uint64_t)ts.uuid);
+        tilesetsArray.push_back({
+            {"uuid", (uint64_t)ts.uuid},
+            {"name", ts.name},
+            {"tileCount", ts.tileCount}
+        });
     }
     j["tilesets"] = tilesetsArray;
 
@@ -438,8 +477,19 @@ void TileMap::Deserialize(const nlohmann::json& j) {
     ClearTilesets();
 
     if (j.contains("tilesets") && j["tilesets"].is_array()) {
-        for (const auto& tsUUID : j["tilesets"]) {
-            AddTileset(UUID(tsUUID.get<uint64_t>()));
+        for (const auto& tilesetJson : j["tilesets"]) {
+            Tileset ts;
+            if (!ReadTileset(tilesetJson, ts)) {
+                std::cerr << "[TileMap] Invalid tileset entry ignored: " << tilesetJson.dump() << std::endl;
+                continue;
+            }
+
+            // A missing tileset stays in the list with its saved tile count: the IDs of the next ones do not shift
+            if (!LoadTilesetTexture(ts)) {
+                std::cerr << "[TileMap] Could not load tileset " << ts.name << " (UUID " << (uint64_t)ts.uuid
+                          << "), its tiles are kept but not drawn" << std::endl;
+            }
+            AppendTileset(std::move(ts));
         }
     }
 
