@@ -53,6 +53,10 @@ class Scene {
         // Returns the top-most GameObject at the given world position, or nullptr if empty
         GameObject* PickObject(Vector2 worldPos);
 
+        // Checks if the object belongs to this scene, pending objects included.
+        // The pointer is only compared, so it may point to a destroyed object.
+        bool Contains(const GameObject* target) const;
+
         // Remove the object from the scene but returns its ownership without destroying it
         std::unique_ptr<GameObject> ExtractGameObject(GameObject* target);
 

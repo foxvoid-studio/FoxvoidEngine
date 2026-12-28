@@ -65,7 +65,11 @@ void HierarchyPanel::Draw(Scene& activeScene, GameObject*& selectedObject) {
             // Unparent an existing hierarchy object
             if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("HIERARCHY_GAMEOBJECT")) {
                 GameObject* droppedNode = *(GameObject**)payload->Data;
-                droppedNode->SetParent(nullptr); // Move to root
+
+                // A script may have destroyed the object while it was being dragged
+                if (activeScene.Contains(droppedNode)) {
+                    droppedNode->SetParent(nullptr); // Move to root
+                }
             }
             
             // Instantiate a prefab from the Content Browser
@@ -148,8 +152,9 @@ void HierarchyPanel::DrawNode(Scene& activeScene, GameObject* node, GameObject*&
         if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("HIERARCHY_GAMEOBJECT")) {
             GameObject* droppedNode = *(GameObject**)payload->Data;
             
-            // Safety: A node cannot be parented to itself or to its own children
-            if (droppedNode != node && !IsDescendant(node, droppedNode)) {
+            // Safety: A node cannot be parented to itself or to its own children,
+            // and a script may have destroyed the dropped one while it was being dragged
+            if (activeScene.Contains(droppedNode) && droppedNode != node && !IsDescendant(node, droppedNode)) {
                 droppedNode->SetParent(node);
             }
         }

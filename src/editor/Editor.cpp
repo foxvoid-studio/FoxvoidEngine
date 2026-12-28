@@ -75,6 +75,9 @@ void Editor::Draw(Scene& activeScene, RenderTexture2D& gameTexture, bool& isRunn
         return;
     }
     
+    // A script may have destroyed the selected object since the last frame
+    ValidateSelection(activeScene);
+
     // Pass 1: Render the Scene View (what the editor sees)
     BeginTextureMode(m_sceneTexture);
         ClearBackground(Color{ 40, 40, 40, 255 });
@@ -100,6 +103,9 @@ void Editor::Draw(Scene& activeScene, RenderTexture2D& gameTexture, bool& isRunn
         ImGui::DockSpaceOverViewport(0, ImGui::GetMainViewport()); 
 
         m_mainMenuBar.Draw(activeScene, currentScenePath, isRunning, m_selectedObject, m_inputSettingsPanel, m_gameStatePanel, m_showGlobalGrid);
+
+        // An undo or a redo may have removed the selected object from the scene
+        ValidateSelection(activeScene);
 
         m_inputSettingsPanel.Draw();
         m_gameStatePanel.Draw();
@@ -142,6 +148,19 @@ void Editor::Draw(Scene& activeScene, RenderTexture2D& gameTexture, bool& isRunn
         m_performancePanel.Draw(activeScene);
 
     rlImGuiEnd();
+
+    // Opening another prefab destroys the objects of the previous one: check before reading the ID
+    m_selectedObjectId = IsSelectionAlive(activeScene) ? m_selectedObject->id : 0;
+}
+
+bool Editor::IsSelectionAlive(const Scene& activeScene) {
+    return activeScene.Contains(m_selectedObject) || m_prefabPanel.GetPrefabScene().Contains(m_selectedObject);
+}
+
+void Editor::ValidateSelection(const Scene& activeScene) {
+    if (!IsSelectionAlive(activeScene) || m_selectedObject->id != m_selectedObjectId) {
+        m_selectedObject = nullptr;
+    }
 }
 
 void Editor::OnProjectLoaded() {

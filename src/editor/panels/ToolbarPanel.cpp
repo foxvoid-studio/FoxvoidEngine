@@ -2,6 +2,7 @@
 #include <iostream>
 #include "core/GameStateManager.hpp"
 #include "core/Engine.hpp"
+#include "editor/commands/CommandHistory.hpp"
 #include "network/HttpClient.hpp"
 
 void ToolbarPanel::Draw(Scene& activeScene, GameObject*& selectedObject, nlohmann::json& sceneBackup, EditorViewMode& currentViewMode) {
@@ -22,6 +23,11 @@ void ToolbarPanel::Draw(Scene& activeScene, GameObject*& selectedObject, nlohman
 
             m_savedScenePathBeforePlay = Engine::Get()->GetCurrentScenePath();
             
+            // Scripts can destroy the objects that the commands point to. Stop restores the backup,
+            // so nothing done during Play needs an undo. Before the backup, because clearing
+            // the history destroys the deleted objects, which unlinks their children.
+            CommandHistory::SetEnabled(false);
+
             // Backup the scene before any scripts modify it
             sceneBackup = activeScene.Serialize();
 
@@ -48,6 +54,9 @@ void ToolbarPanel::Draw(Scene& activeScene, GameObject*& selectedObject, nlohman
 
             // Restore the scene to its initial state
             activeScene.Deserialize(sceneBackup, false);
+
+            // The objects are safe from the scripts again
+            CommandHistory::SetEnabled(true);
 
             Engine::Get()->SetCurrentScenePath(m_savedScenePathBeforePlay);
 

@@ -3,10 +3,14 @@
 // Initialize the static stacks
 std::vector<std::unique_ptr<ICommand>> CommandHistory::m_undoStack;
 std::vector<std::unique_ptr<ICommand>> CommandHistory::m_redoStack;
+bool CommandHistory::s_isEnabled = true;
 
 void CommandHistory::AddCommand(std::unique_ptr<ICommand> command) {
     // When a new command is added, it executes immediately
     command->Execute();
+
+    // Not recorded: the command is destroyed here, with the object or component it may have removed
+    if (!s_isEnabled) return;
 
     // We add it to the undo stack
     m_undoStack.push_back(std::move(command));
@@ -18,6 +22,12 @@ void CommandHistory::AddCommand(std::unique_ptr<ICommand> command) {
     if (m_undoStack.size() > MAX_HISTORY) {
         m_undoStack.erase(m_undoStack.begin());
     }
+}
+
+void CommandHistory::SetEnabled(bool enabled) {
+    s_isEnabled = enabled;
+
+    if (!enabled) Clear();
 }
 
 void CommandHistory::Undo() {

@@ -586,6 +586,16 @@ GameObject* Scene::PickObject(Vector2 worldPos) {
     return nullptr;
 }
 
+// Checks if the object belongs to this scene, pending objects included
+bool Scene::Contains(const GameObject* target) const {
+    if (!target) return false;
+
+    auto isTarget = [target](const std::unique_ptr<GameObject>& go) { return go.get() == target; };
+
+    return std::any_of(m_gameObjects.begin(), m_gameObjects.end(), isTarget)
+        || std::any_of(m_pendingObjects.begin(), m_pendingObjects.end(), isTarget);
+}
+
 // Remove the object from the scene but returns its ownership without destroying it
 std::unique_ptr<GameObject> Scene::ExtractGameObject(GameObject* target) {
     // Find the object in our container

@@ -25,6 +25,16 @@ void SceneViewPanel::Draw(RenderTexture2D& sceneTexture, EditorCamera& camera, S
     // We store the current tool (Translate, Rotate, Scale)
     static ImGuizmo::OPERATION currentGizmoOperation = ImGuizmo::TRANSLATE;
 
+    // True while the user drags the gizmo
+    static bool wasUsingGizmo = false;
+
+    // If the object disappeared during a drag, end the drag: the next selected object must not follow the mouse
+    if (!selectedObject && wasUsingGizmo) {
+        ImGuizmo::Enable(false);
+        ImGuizmo::Enable(true);
+        wasUsingGizmo = false;
+    }
+
     ImGuiIO& io = ImGui::GetIO();
     if (!io.WantTextInput) {
         if (ImGui::IsKeyPressed(ImGuiKey_W)) currentGizmoOperation = ImGuizmo::TRANSLATE;
@@ -227,7 +237,6 @@ void SceneViewPanel::Draw(RenderTexture2D& sceneTexture, EditorCamera& camera, S
                 ImGuizmo::Manipulate(view, proj, currentGizmoOperation, ImGuizmo::WORLD, objMatrix);
 
                 // Undo / Redo gizmo tracking
-                static bool wasUsingGizmo = false;
                 static Transform2dState initialTransformState;
 
                 if (ImGuizmo::IsUsing()) {
@@ -486,7 +495,10 @@ void SceneViewPanel::Draw(RenderTexture2D& sceneTexture, EditorCamera& camera, S
         if (isPainting && ImGui::IsMouseReleased(ImGuiMouseButton_Left)) {
             isPainting = false;
             
-            if (activePaintMap) {
+            // The TileMap may have been destroyed during the stroke: use it only if it is still selected
+            TileMap* selectedTileMap = selectedObject ? selectedObject->GetComponent<TileMap>() : nullptr;
+
+            if (activePaintMap && activePaintMap == selectedTileMap) {
                 // Apply Rectangle Tool fill
                 if (currentTileTool == TileTool::Rectangle) {
                     int minX = std::max(0, std::min(rectStartX, rectCurrentX));

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <string>
 #include <filesystem>
 #include <memory>
@@ -47,6 +48,16 @@ class [[gnu::visibility("default")]] Editor {
 
         // Editor State
         GameObject* m_selectedObject = nullptr;
+
+        // ID of the selected object at the end of the last frame, 0 if there was none.
+        // It tells the object apart from a new one allocated at the same address.
+        uint64_t m_selectedObjectId = 0;
+
+        // Checks if the selected object still exists in the active scene or in the open prefab
+        bool IsSelectionAlive(const Scene& activeScene);
+
+        // Deselects the object if it was destroyed, or removed by an undo
+        void ValidateSelection(const Scene& activeScene);
 
         // Track the currently selected ScriptableObject
         pybind11::object m_selectedAsset = pybind11::none();
