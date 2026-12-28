@@ -457,12 +457,18 @@ Ajouté au 2.19. Hypothèse issue de la lecture du code, **à confirmer** en pre
   - **Reste ouvert, sans ticket :** le bouton œil (`isActive`) n'est pas annulable. C'est sans danger.
   - Vérification, sur une copie du dépôt (Linux, Debug, ASan sans détection de fuites) : test jetable de 7 scénarios, dont le glisser-déposer et la suppression dans le vrai panneau avec une souris simulée. Toutes les cibles compilées, smoke test (disque et `data.pak`), contrôle des stubs, éditeur avec `--frames 30`, schéma d'architecture. N'ont pas été testés : le dépôt d'un prefab à la souris (voir 2.17) et les builds Windows, Web et Android.
 
-### [ ] 2.18 — Build Windows en CI
+### [x] 2.18 — Build Windows en CI
 Ajouté au 2.8, dont la montée de pybind11 cassait l'export Windows sans que la CI puisse le voir. À faire avant le chantier 3.
 - Ajouter un job qui compile `FoxvoidStandalone` avec MinGW-w64 et `cmake/mingw-toolchain.cmake`, avec les mêmes options que `WindowsBuilder`.
 - Vérifier que l'exécutable, les DLL Python, `python311._pth` et `python/python311.zip` sont présents (2.9).
 - Étudier l'exécution du smoke test sous Windows en CI, si OpenGL 3.3 y est disponible (ajouté au 2.9).
 - **Fini quand :** la CI compile la cible Windows à chaque push et pull request sur `main`, et reste verte.
+- **Fait le 2026-12-28.** Aucune erreur de compilation Windows à corriger après les derniers tickets. Notes :
+  - Le job `windows` compile sous Ubuntu 24.04, copie dans un dossier vide les seuls fichiers livrés (liste dans `docs/building.md`), puis lance le smoke test sous **Wine** avec le `data.pak` du job `linux`. Un fichier absent fait échouer le job.
+  - Wine plutôt qu'un runner Windows : ces runners n'ont pas de GPU, il aurait fallu y ajouter une archive Mesa tierce. Wine utilise le rendu logiciel de Mesa (OpenGL 4.5).
+  - Wine a ses propres versions de certaines DLL système : le vrai Windows reste à tester au 2.17.
+  - Sous Wine, Python ne démarre pas si la sortie est redirigée vers un fichier : garder le pipe (`| tee`).
+  - Vérification : commandes du job exécutées dans un conteneur Ubuntu 24.04 (GCC 13), `[SmokeTest] OK`. Un script en échec donne le code 1. Compilé aussi avec GCC 15 (Fedora). Le job n'a pas encore tourné sur GitHub : le premier push le confirmera.
 
 ### [ ] 2.17 — Tutoriels de jeux 2D et tests manuels du chantier 2
 Ajouté au 2.7, à la demande de l'utilisateur. **À faire en dernier dans le chantier 2.**

@@ -10,7 +10,7 @@ engine is known to build with.
 | Python (desktop) | 3.14, system install | editor and Linux standalone |
 | Emscripten SDK | 5.0.7, cloned in `vendor/emsdk` | Web export |
 | Android NDK | system install, found through `ANDROID_NDK_HOME` | Android export |
-| MinGW-w64 | `x86_64-w64-mingw32-gcc` from the distribution | Windows export |
+| MinGW-w64 | `x86_64-w64-mingw32-gcc` from the distribution (tested with GCC 13 and 15) | Windows export |
 
 Embedded Python versions for exports:
 
@@ -41,7 +41,8 @@ installs. To force the system Python:
 
 `tests/smoke/` is a minimal project used by the CI (`.github/workflows/ci.yml`).
 The CI runs it twice: from the project folder, then packed into a `data.pak`
-like an exported game. It also builds the Web target with that `data.pak`.
+like an exported game. It also builds the Web target with that `data.pak`, and
+runs the Windows target with it under Wine.
 The Standalone loads it, runs its Python script, executes a fixed number of
 frames and quits. Run it from the project folder, because asset paths are
 relative to the working directory:
@@ -91,6 +92,7 @@ current folder, as an exported game does:
     cd /tmp/smoke-pak
     ../path/to/build/FoxvoidStandalone --frames 120
 
+
 ## Web build without the editor
 
 The Web link preloads `data.pak` from the build folder, so pack a project
@@ -100,6 +102,25 @@ into it before building:
     emcmake cmake -B build-web -DCMAKE_BUILD_TYPE=Release -DPLATFORM=Web
     ./build/FoxvoidPacker tests/smoke build-web/data.pak
     cmake --build build-web --target FoxvoidStandalone
+
+
+## Windows build without the editor
+
+From Linux, with MinGW-w64:
+
+    cmake -B build-windows -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/mingw-toolchain.cmake"
+    cmake --build build-windows --target FoxvoidStandalone -j
+    ./build/FoxvoidPacker tests/smoke build-windows/data.pak
+
+The CI runs the result under Wine, from a folder that only contains the files
+listed below:
+
+    cd build-windows
+    xvfb-run -a wine FoxvoidStandalone.exe --frames 120 2>&1 | tee /tmp/smoke-windows.log
+
+Keep the pipe: under Wine, Python does not start when the output is redirected
+to a file. Wine has its own version of some system DLLs, so also test a release
+on a real Windows.
 
 
 ## Files of a Windows export
