@@ -443,12 +443,19 @@ Ajouté au 2.11. Hypothèse issue de la lecture du code, **à confirmer** en pre
   - **Limites acceptées :** l'historique est commun à la scène et à l'éditeur de prefabs, donc modifier un prefab pendant le Play n'est pas annulable. Un objet ou un composant supprimé à la main pendant le Play est détruit immédiatement.
   - Vérification, sur une copie du dépôt (Linux, Debug, ASan) : test jetable de 14 scénarios, avec une souris simulée. Neuf provoquaient un accès invalide sur l'ancien code, tous passent sur le nouveau. Toutes les cibles compilées, smoke test, contrôle des stubs, éditeur avec `--frames 30`. N'ont pas été testés : `data.pak`, les builds Windows, Web et Android, et la sélection dans l'éditeur de prefabs.
 
-### [ ] 2.20 — Supprimer un parent dans la hiérarchie
+### [x] 2.20 — Supprimer un parent dans la hiérarchie
 Ajouté au 2.19. Hypothèse issue de la lecture du code, **à confirmer** en premier.
 - « Delete Game Object » ne retire que l'objet visé (`Scene::ExtractGameObject`). Ses enfants restent dans la scène, avec un parent qui n'y est plus : ils sont toujours affichés dans la vue, mais disparaissent du panneau Hierarchy, qui part des objets sans parent. L'annulation d'une création a le même défaut si l'objet a reçu des enfants.
 - Si la scène est enregistrée dans cet état, le `parentId` des enfants vise un objet absent. Au chargement, ils redeviennent des racines, avec un avertissement.
 - Piste : retirer et réinsérer toute la descendance avec l'objet, comme `GameObject::Destroy`, qui détruit déjà les enfants. Conserver aussi la position dans la liste, qui décide de l'ordre d'affichage : la réinsertion se fait aujourd'hui à la fin.
 - **Fini quand :** supprimer un parent retire ses enfants de la scène, et Ctrl+Z rétablit la hiérarchie et l'ordre d'affichage, vérifié avec ASan.
+- **Fait le 2026-12-28.** Hypothèse confirmée. Supprimer un enfant avait aussi un défaut : il restait affiché dans le panneau, car son parent le gardait dans sa liste. Notes :
+  - `Scene::ExtractHierarchy` et `InjectHierarchy` remplacent `ExtractGameObject` et `InjectGameObject`. Elles retirent et remettent l'objet avec sa descendance, à la même position dans la scène et au même rang parmi les enfants de son parent.
+  - Ajouté au ticket : le glisser-déposer dans la hiérarchie est annulable (`ReparentCommand`). C'était nécessaire : sans cela, retirer la descendance provoquait un accès invalide dans l'historique, vérifié sur un prototype. **Hors Play, tout nouveau code de l'éditeur qui change un parent doit donc passer par `ReparentCommand`**, sauf juste après la création de l'objet.
+  - Ajouté au ticket : déposer un prefab dans le vide du panneau Hierarchy est annulable.
+  - Supprimer un parent désélectionne aussi ses descendants. Pendant le Play, ils sont détruits immédiatement.
+  - **Reste ouvert, sans ticket :** le bouton œil (`isActive`) n'est pas annulable. C'est sans danger.
+  - Vérification, sur une copie du dépôt (Linux, Debug, ASan sans détection de fuites) : test jetable de 7 scénarios, dont le glisser-déposer et la suppression dans le vrai panneau avec une souris simulée. Toutes les cibles compilées, smoke test (disque et `data.pak`), contrôle des stubs, éditeur avec `--frames 30`, schéma d'architecture. N'ont pas été testés : le dépôt d'un prefab à la souris (voir 2.17) et les builds Windows, Web et Android.
 
 ### [ ] 2.18 — Build Windows en CI
 Ajouté au 2.8, dont la montée de pybind11 cassait l'export Windows sans que la CI puisse le voir. À faire avant le chantier 3.
@@ -471,6 +478,7 @@ Ajouté au 2.7, à la demande de l'utilisateur. **À faire en dernier dans le ch
   - 2.13 : dans l'inspecteur, changer la classe d'un script dont le fichier en contient plusieurs, puis Ctrl+Z et Ctrl+Y ;
   - 2.16 : TileMap à deux tilesets, retirer l'image du premier hors de l'éditeur (en gardant son `.meta`), rouvrir la scène (erreur dans la console, « (missing) » dans l'inspecteur et la palette), enregistrer, remettre l'image, puis rouvrir la scène ;
   - 2.19 : pendant le Play, sélectionner et modifier un objet qu'un script détruit (il est désélectionné, Undo et Redo sont grisés), puis Stop et vérifier que l'undo remarche ; ouvrir un prefab, sélectionner un de ses objets et le modifier ;
+  - 2.20 : dans la hiérarchie, supprimer un parent puis un enfant, glisser un objet sous un autre puis vers le vide, déposer un prefab dans le vide, avec Ctrl+Z et Ctrl+Y à chaque fois ;
   - exports Web, Windows et Android d'un des jeux, avec des scripts Python qui s'exécutent (2.8).
 - **À décider :** où vivent les tutoriels (site MkDocs ou hors du dépôt). S'ils entraînent trop de travail pour un ticket, faire un ticket par jeu.
 - **Fini quand :** l'utilisateur a suivi les tutoriels, tous les points de la liste sont vérifiés, et chaque bug trouvé est corrigé ou a son ticket.

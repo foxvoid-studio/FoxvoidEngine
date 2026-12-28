@@ -2,20 +2,11 @@
 #include "editor/commands/CommandHistory.hpp"
 #include "editor/commands/CreateObjectCommand.hpp"
 #include "editor/commands/DeleteObjectCommand.hpp"
+#include "editor/commands/ReparentCommand.hpp"
 #include <filesystem>
 #include <fstream>
 #include <iostream>
 #include "extras/IconsFontAwesome6.h"
-
-// Helper to prevent infinite loops: checks if the target is a descendant of the potential ancestor
-bool IsDescendant(GameObject* target, GameObject* potentialAncestor) {
-    GameObject* current = target;
-    while (current != nullptr) {
-        if (current == potentialAncestor) return true;
-        current = current->GetParent();
-    }
-    return false;
-}
 
 // Recursive helper to collect a node and all its descendants into a flat list
 void CollectHierarchy(GameObject* node, std::vector<GameObject*>& list) {
@@ -67,8 +58,9 @@ void HierarchyPanel::Draw(Scene& activeScene, GameObject*& selectedObject) {
                 GameObject* droppedNode = *(GameObject**)payload->Data;
 
                 // A script may have destroyed the object while it was being dragged
-                if (activeScene.Contains(droppedNode)) {
-                    droppedNode->SetParent(nullptr); // Move to root
+                if (activeScene.Contains(droppedNode) && droppedNode->GetParent() != nullptr) {
+                    // Move to root
+                    CommandHistory::AddCommand(std::make_unique<ReparentCommand>(droppedNode, nullptr));
                 }
             }
             
@@ -80,6 +72,7 @@ void HierarchyPanel::Draw(Scene& activeScene, GameObject*& selectedObject) {
                 if (fsPath.extension() == ".prefab") {
                     GameObject* newObj = activeScene.Instantiate(droppedPath);
                     if (newObj) {
+                        CommandHistory::AddCommand(std::make_unique<CreateObjectCommand>(activeScene, newObj));
                         selectedObject = newObj; 
                     }
                 }
@@ -90,6 +83,12 @@ void HierarchyPanel::Draw(Scene& activeScene, GameObject*& selectedObject) {
 
     // Execute the deletion safely outside the loop
     if (objectToDelete) {
+        // The descendants are deleted too. During Play, they are destroyed immediately:
+        // the selection must be cleared before the other panels read it.
+        if (selectedObject && selectedObject->IsInHierarchyOf(objectToDelete)) {
+            selectedObject = nullptr;
+        }
+
         CommandHistory::AddCommand(std::make_unique<DeleteObjectCommand>(activeScene, objectToDelete));
     }
 
@@ -154,8 +153,8 @@ void HierarchyPanel::DrawNode(Scene& activeScene, GameObject* node, GameObject*&
             
             // Safety: A node cannot be parented to itself or to its own children,
             // and a script may have destroyed the dropped one while it was being dragged
-            if (activeScene.Contains(droppedNode) && droppedNode != node && !IsDescendant(node, droppedNode)) {
-                droppedNode->SetParent(node);
+            if (activeScene.Contains(droppedNode) && !node->IsInHierarchyOf(droppedNode)) {
+                CommandHistory::AddCommand(std::make_unique<ReparentCommand>(droppedNode, node));
             }
         }
 
@@ -225,7 +224,6 @@ void HierarchyPanel::DrawNode(Scene& activeScene, GameObject* node, GameObject*&
 
         if (ImGui::Selectable("Delete Game Object")) {
             objectToDelete = node;
-            if (selectedObject == node) selectedObject = nullptr;
         }
         ImGui::EndPopup();
     }

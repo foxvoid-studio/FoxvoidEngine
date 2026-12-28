@@ -65,6 +65,33 @@ void GameObject::SetParent(GameObject* newParent) {
     }
 }
 
+void GameObject::SetParentAt(GameObject* newParent, size_t childIndex) {
+    if (newParent == this) return;
+
+    SetParent(newParent);
+    if (parent == nullptr) return;
+
+    // SetParent added this object at the end of the list: move it to its position
+    std::vector<GameObject*>& siblings = parent->children;
+    std::erase(siblings, this);
+    siblings.insert(siblings.begin() + std::min(childIndex, siblings.size()), this);
+}
+
+size_t GameObject::GetChildIndex() const {
+    if (parent == nullptr) return 0;
+
+    const std::vector<GameObject*>& siblings = parent->children;
+    return static_cast<size_t>(std::find(siblings.begin(), siblings.end(), this) - siblings.begin());
+}
+
+bool GameObject::IsInHierarchyOf(const GameObject* root) const {
+    for (const GameObject* current = this; current != nullptr; current = current->parent) {
+        if (current == root) return true;
+    }
+
+    return false;
+}
+
 void GameObject::AddChild(GameObject* child) {
     // Safety check: ensure the child isn't null and isn't already in the list
     if (child != nullptr) {

@@ -9,6 +9,23 @@
 // Forward declaration is enough here, or direct include since they are deeply linked
 #include "GameObject.hpp"
 
+// A GameObject removed from its Scene with all its descendants, and what is needed to put them back.
+struct ExtractedHierarchy {
+    struct Entry {
+        std::unique_ptr<GameObject> object;
+        size_t sceneIndex; // Position in the scene before the extraction
+    };
+
+    // Sorted by position in the scene. Empty if nothing was extracted.
+    std::vector<Entry> entries;
+
+    GameObject* root = nullptr;
+
+    // Where the root was attached. The parent stays in the scene.
+    GameObject* parent = nullptr;
+    size_t childIndex = 0;
+};
+
 // Owns every GameObject. Updates, sorts, renders and serializes them, and instantiates prefabs.
 class Scene {
     public:
@@ -57,11 +74,13 @@ class Scene {
         // The pointer is only compared, so it may point to a destroyed object.
         bool Contains(const GameObject* target) const;
 
-        // Remove the object from the scene but returns its ownership without destroying it
-        std::unique_ptr<GameObject> ExtractGameObject(GameObject* target);
+        // Removes the object and all its descendants from the scene without destroying them.
+        // The result is empty if the object does not belong to the scene.
+        ExtractedHierarchy ExtractHierarchy(GameObject* target);
 
-        // Puts an existing object back into the scene
-        void InjectGameObject(std::unique_ptr<GameObject> object);
+        // Puts extracted objects back at their positions, under the same parent.
+        // This parent must be in the scene.
+        void InjectHierarchy(ExtractedHierarchy hierarchy);
 
         // Finds the primary Camera2d in the scene and returns its Raylib equivalent
         Camera2D GetMainCamera(float screenWidth, float screenHeight) const;

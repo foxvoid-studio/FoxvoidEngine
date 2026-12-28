@@ -63,6 +63,15 @@ class GameObject {
         // Assigns a new parent to this GameObject
         void SetParent(GameObject* newParent);
 
+        // Assigns a new parent, and takes the given position among its children
+        void SetParentAt(GameObject* newParent, size_t childIndex);
+
+        // Returns the position of this object among the children of its parent (0 without a parent)
+        size_t GetChildIndex() const;
+
+        // Checks if this object is the given one, or one of its descendants
+        bool IsInHierarchyOf(const GameObject* root) const;
+
         // Returns the current parent
         GameObject* GetParent() const { return parent; }
 

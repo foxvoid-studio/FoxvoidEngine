@@ -1,11 +1,10 @@
 #pragma once
 
-#include <memory>
 #include "ICommand.hpp"
 #include "scene/Scene.hpp"
 #include "scene/GameObject.hpp"
 
-// Deletes a GameObject, and keeps it in memory for undo.
+// Deletes a GameObject with its descendants, and keeps them in memory for undo.
 class DeleteObjectCommand : public ICommand {
     public:
         DeleteObjectCommand(Scene& scene, GameObject* object);
@@ -17,7 +16,7 @@ class DeleteObjectCommand : public ICommand {
         Scene& m_scene;
         GameObject* m_targetObject;
 
-        // This smart pointer will hold the object while it is "deleted"
-        // to prevent it from being permanently destroyed from memory
-        std::unique_ptr<GameObject> m_savedObject;
+        // Holds the objects while they are "deleted". Older commands point to them,
+        // so they must stay alive as long as these commands can be undone.
+        ExtractedHierarchy m_savedHierarchy;
 };

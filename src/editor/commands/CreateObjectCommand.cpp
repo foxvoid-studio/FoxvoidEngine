@@ -1,7 +1,8 @@
 #include "CreateObjectCommand.hpp"
+#include <utility>
 
 CreateObjectCommand::CreateObjectCommand(Scene& scene, GameObject* newObject)
-    : m_scene(scene), m_targetObject(newObject), m_savedObject(nullptr), m_isFirstExecution(true)
+    : m_scene(scene), m_targetObject(newObject), m_isFirstExecution(true)
 {
 }
 
@@ -12,14 +13,12 @@ void CreateObjectCommand::Execute() {
         m_isFirstExecution = false;
     }
     else {
-        // Redo: Inject the object back into the scene
-        if (m_savedObject) {
-            m_scene.InjectGameObject(std::move(m_savedObject));
-        }
+        // Redo: Put the objects back into the scene
+        m_scene.InjectHierarchy(std::move(m_savedHierarchy));
     }
 }
 
 void CreateObjectCommand::Undo() {
-    // Undo: Remove the object from the scene and hold it here
-    m_savedObject = m_scene.ExtractGameObject(m_targetObject);
+    // Undo: Remove the object and its descendants from the scene and hold them here
+    m_savedHierarchy = m_scene.ExtractHierarchy(m_targetObject);
 }

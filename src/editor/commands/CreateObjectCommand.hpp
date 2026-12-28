@@ -1,11 +1,10 @@
 #pragma once
 
-#include <memory>
 #include "ICommand.hpp"
 #include "scene/Scene.hpp"
 #include "scene/GameObject.hpp"
 
-// Creates a GameObject.
+// Creates a GameObject, with its descendants if it comes from a prefab.
 class CreateObjectCommand : public ICommand {
     public:
         CreateObjectCommand(Scene& scene, GameObject* newObject);
@@ -16,6 +15,9 @@ class CreateObjectCommand : public ICommand {
     private:
         Scene& m_scene;
         GameObject* m_targetObject;
-        std::unique_ptr<GameObject> m_savedObject;
+
+        // Holds the objects while the creation is undone
+        ExtractedHierarchy m_savedHierarchy;
+
         bool m_isFirstExecution;
 };

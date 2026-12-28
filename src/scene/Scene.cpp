@@ -596,31 +596,49 @@ bool Scene::Contains(const GameObject* target) const {
         || std::any_of(m_pendingObjects.begin(), m_pendingObjects.end(), isTarget);
 }
 
-// Remove the object from the scene but returns its ownership without destroying it
-std::unique_ptr<GameObject> Scene::ExtractGameObject(GameObject* target) {
-    // Find the object in our container
-    auto it = std::find_if(m_gameObjects.begin(), m_gameObjects.end(),
+// Removes the object and all its descendants from the scene without destroying them
+ExtractedHierarchy Scene::ExtractHierarchy(GameObject* target) {
+    // In Edit mode, an object created during this frame may still be in the waiting room
+    if (!m_isRunning) Flush();
+
+    ExtractedHierarchy hierarchy;
+
+    // The target is only compared here, so it may point to a destroyed object
+    bool isInScene = std::any_of(m_gameObjects.begin(), m_gameObjects.end(),
         [target](const std::unique_ptr<GameObject>& go) { return go.get() == target; });
+    if (!isInScene) return hierarchy;
 
-    if (it != m_gameObjects.end()) {
-        // Transfer ownership out of the vector
-        std::unique_ptr<GameObject> extractedObject = std::move(*it);
+    hierarchy.root = target;
+    hierarchy.parent = target->GetParent();
+    hierarchy.childIndex = target->GetChildIndex();
 
-        // Remove the empty pointer from the vector
-        m_gameObjects.erase(it);
-
-        return extractedObject;
+    // Take the ownership of the target and its descendants
+    for (size_t i = 0; i < m_gameObjects.size(); ++i) {
+        if (m_gameObjects[i]->IsInHierarchyOf(target)) {
+            hierarchy.entries.push_back({ std::move(m_gameObjects[i]), i });
+        }
     }
 
-    return nullptr;
+    // Remove the empty pointers from the vector
+    std::erase(m_gameObjects, nullptr);
+
+    // The remaining parent must not list the target anymore. Links inside the hierarchy are kept.
+    target->SetParent(nullptr);
+
+    return hierarchy;
 }
 
-// Puts an existing object back into the scene
-void Scene::InjectGameObject(std::unique_ptr<GameObject> object) {
-    if (object) {
-        // Put the object back into the scene
-        m_gameObjects.push_back(std::move(object));
+// Puts extracted objects back at their positions, under the same parent
+void Scene::InjectHierarchy(ExtractedHierarchy hierarchy) {
+    if (hierarchy.entries.empty()) return;
+
+    // In ascending order, each position is valid again once the previous objects are back
+    for (ExtractedHierarchy::Entry& entry : hierarchy.entries) {
+        size_t index = std::min(entry.sceneIndex, m_gameObjects.size());
+        m_gameObjects.insert(m_gameObjects.begin() + index, std::move(entry.object));
     }
+
+    hierarchy.root->SetParentAt(hierarchy.parent, hierarchy.childIndex);
 }
 
 // Finds the primary Camera2d in the scene and returns its Raylib equivalent

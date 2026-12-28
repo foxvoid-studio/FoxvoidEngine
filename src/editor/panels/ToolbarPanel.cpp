@@ -24,8 +24,7 @@ void ToolbarPanel::Draw(Scene& activeScene, GameObject*& selectedObject, nlohman
             m_savedScenePathBeforePlay = Engine::Get()->GetCurrentScenePath();
             
             // Scripts can destroy the objects that the commands point to. Stop restores the backup,
-            // so nothing done during Play needs an undo. Before the backup, because clearing
-            // the history destroys the deleted objects, which unlinks their children.
+            // so nothing done during Play needs an undo.
             CommandHistory::SetEnabled(false);
 
             // Backup the scene before any scripts modify it
