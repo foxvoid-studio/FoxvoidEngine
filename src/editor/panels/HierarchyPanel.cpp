@@ -17,26 +17,25 @@ void CollectHierarchy(GameObject* node, std::vector<GameObject*>& list) {
     }
 }
 
-void HierarchyPanel::Draw(Scene& activeScene, GameObject*& selectedObject) {
+void HierarchyPanel::Draw(Scene& activeScene, GameObject*& selectedObject, HierarchyRoots* roots) {
     ImGui::Begin("Hierarchy");
 
-    // Button to create a new root game object on the fly
+    // Button to create a new root game object on the fly, in the same scene as the selected object
     if (ImGui::Button("+ Add Game Object", ImVec2(-1, 0))) {
-        GameObject* newObj = activeScene.CreateGameObject("New Game Object");
-        CommandHistory::AddCommand(std::make_unique<CreateObjectCommand>(activeScene, newObj));
-        selectedObject = newObj;
+        const bool persistent = roots && !roots->isPersistentLocked
+            && activeScene.Contains(selectedObject) && selectedObject->IsPersistentInHierarchy();
+        AddCreatedObject(activeScene, activeScene.CreateGameObject("New Game Object"), nullptr, persistent, selectedObject);
     }
 
     ImGui::Separator();
 
-    // Deferred deletion pointer
-    GameObject* objectToDelete = nullptr;
+    DeferredActions actions;
 
-    // Iterate through ROOT objects only (objects with no parent)
-    for (const auto& go : activeScene.GetGameObjects()) {
-        if (go->GetParent() == nullptr) {
-            DrawNode(activeScene, go.get(), selectedObject, objectToDelete);
-        }
+    if (roots) {
+        DrawSceneNode(activeScene, *roots, false, selectedObject, actions);
+        DrawSceneNode(activeScene, *roots, true, selectedObject, actions);
+    } else {
+        DrawRootObjects(activeScene, false, selectedObject, actions);
     }
 
     // Empty space drop target and deselection
@@ -59,30 +58,25 @@ void HierarchyPanel::Draw(Scene& activeScene, GameObject*& selectedObject) {
 
                 // A script may have destroyed the object while it was being dragged
                 if (activeScene.Contains(droppedNode) && droppedNode->GetParent() != nullptr) {
-                    // Move to root
-                    CommandHistory::AddCommand(std::make_unique<ReparentCommand>(droppedNode, nullptr));
+                    // Move to the root of the same scene
+                    actions.objectToMove = droppedNode;
+                    actions.newParent = nullptr;
+                    actions.movesToPersistent = droppedNode->IsPersistentInHierarchy();
                 }
             }
             
-            // Instantiate a prefab from the Content Browser
-            if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("CONTENT_BROWSER_ITEM")) {
-                std::string droppedPath = (const char*)payload->Data;
-                std::filesystem::path fsPath(droppedPath);
-                
-                if (fsPath.extension() == ".prefab") {
-                    GameObject* newObj = activeScene.Instantiate(droppedPath);
-                    if (newObj) {
-                        CommandHistory::AddCommand(std::make_unique<CreateObjectCommand>(activeScene, newObj));
-                        selectedObject = newObj; 
-                    }
-                }
-            }
+            // Instantiate a prefab from the Content Browser, in the open scene
+            AcceptPrefabDrop(activeScene, nullptr, false, selectedObject);
             ImGui::EndDragDropTarget();
         }
     }
 
-    // Execute the deletion safely outside the loop
-    if (objectToDelete) {
+    // Execute the move and the deletion safely outside the loop
+    if (actions.objectToMove) {
+        CommandHistory::AddCommand(std::make_unique<ReparentCommand>(activeScene, actions.objectToMove, actions.newParent, actions.movesToPersistent));
+    }
+
+    if (GameObject* objectToDelete = actions.objectToDelete) {
         // The descendants are deleted too. During Play, they are destroyed immediately:
         // the selection must be cleared before the other panels read it.
         if (selectedObject && selectedObject->IsInHierarchyOf(objectToDelete)) {
@@ -95,7 +89,98 @@ void HierarchyPanel::Draw(Scene& activeScene, GameObject*& selectedObject) {
     ImGui::End();
 }
 
-void HierarchyPanel::DrawNode(Scene& activeScene, GameObject* node, GameObject*& selectedObject, GameObject*& objectToDelete) {
+void HierarchyPanel::DrawSceneNode(Scene& activeScene, HierarchyRoots& roots, bool persistent, GameObject*& selectedObject, DeferredActions& actions) {
+    ImGui::PushID(persistent ? "PersistentScene" : "OpenScene");
+
+    if (persistent) {
+        // Unlike the button of an object, this one changes nothing in the scene
+        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0, 0, 0, 0));
+        ImGui::PushStyleColor(ImGuiCol_Text, roots.showPersistent ? ImVec4(0.8f, 0.8f, 0.8f, 1.0f) : ImVec4(0.4f, 0.4f, 0.4f, 1.0f));
+        if (ImGui::Button(roots.showPersistent ? ICON_FA_EYE "###Visibility" : ICON_FA_EYE_SLASH "###Visibility")) {
+            roots.showPersistent = !roots.showPersistent;
+        }
+        ImGui::PopStyleColor(2);
+
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("Show or hide the persistent objects in the Scene view.\nThe game is not affected.");
+        ImGui::SameLine();
+    }
+
+    const bool isLocked = persistent && roots.isPersistentLocked;
+    const bool isModified = persistent ? roots.isPersistentModified : roots.isSceneModified;
+    const std::string name = persistent ? "Persistent" : roots.sceneName;
+
+    const ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_Framed | ImGuiTreeNodeFlags_DefaultOpen
+        | ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_SpanAvailWidth;
+    const bool isOpen = ImGui::TreeNodeEx("SceneNode", flags, "%s %s%s",
+        isLocked ? ICON_FA_TRIANGLE_EXCLAMATION : ICON_FA_CUBES, name.c_str(), isModified ? " *" : "");
+
+    if (isLocked) {
+        if (ImGui::IsItemHovered()) {
+            ImGui::SetTooltip("The file of the persistent scene cannot be read.\nRepair it, then double-click it in the Project panel.");
+        }
+    } else {
+        if (ImGui::BeginDragDropTarget()) {
+            if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("HIERARCHY_GAMEOBJECT")) {
+                GameObject* droppedNode = *(GameObject**)payload->Data;
+
+                // A script may have destroyed the object while it was being dragged
+                if (activeScene.Contains(droppedNode)
+                    && (droppedNode->GetParent() != nullptr || droppedNode->IsPersistentInHierarchy() != persistent)) {
+                    actions.objectToMove = droppedNode;
+                    actions.newParent = nullptr;
+                    actions.movesToPersistent = persistent;
+                }
+            }
+
+            AcceptPrefabDrop(activeScene, nullptr, persistent, selectedObject);
+            ImGui::EndDragDropTarget();
+        }
+
+        if (ImGui::BeginPopupContextItem()) {
+            if (ImGui::Selectable("Add Game Object")) {
+                AddCreatedObject(activeScene, activeScene.CreateGameObject("New Game Object"), nullptr, persistent, selectedObject);
+            }
+            ImGui::EndPopup();
+        }
+    }
+
+    if (isOpen) {
+        DrawRootObjects(activeScene, persistent, selectedObject, actions);
+        ImGui::TreePop();
+    }
+
+    ImGui::PopID();
+}
+
+void HierarchyPanel::DrawRootObjects(Scene& activeScene, bool persistent, GameObject*& selectedObject, DeferredActions& actions) {
+    for (const auto& go : activeScene.GetGameObjects()) {
+        if (go->GetParent() == nullptr && go->isPersistent == persistent) {
+            DrawNode(activeScene, go.get(), selectedObject, actions);
+        }
+    }
+}
+
+void HierarchyPanel::AddCreatedObject(Scene& activeScene, GameObject* newObject, GameObject* parent, bool persistent, GameObject*& selectedObject) {
+    if (!newObject) return;
+
+    if (parent) newObject->SetParent(parent);
+    newObject->SetPersistentInHierarchy(persistent);
+
+    CommandHistory::AddCommand(std::make_unique<CreateObjectCommand>(activeScene, newObject));
+    selectedObject = newObject;
+}
+
+void HierarchyPanel::AcceptPrefabDrop(Scene& activeScene, GameObject* parent, bool persistent, GameObject*& selectedObject) {
+    const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("CONTENT_BROWSER_ITEM");
+    if (!payload) return;
+
+    const std::string droppedPath = (const char*)payload->Data;
+    if (std::filesystem::path(droppedPath).extension() != ".prefab") return;
+
+    AddCreatedObject(activeScene, activeScene.Instantiate(droppedPath), parent, persistent, selectedObject);
+}
+
+void HierarchyPanel::DrawNode(Scene& activeScene, GameObject* node, GameObject*& selectedObject, DeferredActions& actions) {
     // Render the Eye Toggle Button
     // Push an ID so multiple buttons on the same level don't conflict
     ImGui::PushID(node);
@@ -154,34 +239,20 @@ void HierarchyPanel::DrawNode(Scene& activeScene, GameObject* node, GameObject*&
             // Safety: A node cannot be parented to itself or to its own children,
             // and a script may have destroyed the dropped one while it was being dragged
             if (activeScene.Contains(droppedNode) && !node->IsInHierarchyOf(droppedNode)) {
-                CommandHistory::AddCommand(std::make_unique<ReparentCommand>(droppedNode, node));
+                actions.objectToMove = droppedNode;
+                actions.newParent = node;
             }
         }
 
         // Handle dropping a prefab onto this node
-        if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("CONTENT_BROWSER_ITEM")) {
-            std::string droppedPath = (const char*)payload->Data;
-            std::filesystem::path fsPath(droppedPath);
-            
-            if (fsPath.extension() == ".prefab") {
-                GameObject* newObj = activeScene.Instantiate(droppedPath);
-                if (newObj) {
-                    newObj->SetParent(node);
-                    CommandHistory::AddCommand(std::make_unique<CreateObjectCommand>(activeScene, newObj));
-                    selectedObject = newObj;
-                }
-            }
-        }
+        AcceptPrefabDrop(activeScene, node, node->IsPersistentInHierarchy(), selectedObject);
         ImGui::EndDragDropTarget();
     }
 
     // Context Menu (Right Click)
     if (ImGui::BeginPopupContextItem()) {
         if (ImGui::Selectable("Create Empty Child")) {
-            GameObject* childObj = activeScene.CreateGameObject("New Child");
-            childObj->SetParent(node);
-            CommandHistory::AddCommand(std::make_unique<CreateObjectCommand>(activeScene, childObj));
-            selectedObject = childObj;
+            AddCreatedObject(activeScene, activeScene.CreateGameObject("New Child"), node, node->IsPersistentInHierarchy(), selectedObject);
         }
 
         ImGui::Separator();
@@ -223,7 +294,7 @@ void HierarchyPanel::DrawNode(Scene& activeScene, GameObject* node, GameObject*&
         }
 
         if (ImGui::Selectable("Delete Game Object")) {
-            objectToDelete = node;
+            actions.objectToDelete = node;
         }
         ImGui::EndPopup();
     }
@@ -235,7 +306,7 @@ void HierarchyPanel::DrawNode(Scene& activeScene, GameObject* node, GameObject*&
         std::vector<GameObject*> childrenCopy = node->GetChildren();
         
         for (auto* child : childrenCopy) {
-            DrawNode(activeScene, child, selectedObject, objectToDelete);
+            DrawNode(activeScene, child, selectedObject, actions);
         }
         
         ImGui::TreePop(); // Close the Tree Node

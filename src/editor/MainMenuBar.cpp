@@ -14,14 +14,6 @@
 #include "build/Build.hpp"
 #include "build/IBuilder.hpp"
 
-void MainMenuBar::SaveScene(const Scene& activeScene, std::string& currentScenePath, SceneDocument& sceneDocument) {
-    if (currentScenePath.empty()) {
-        m_openSavePopup = true;
-    } else {
-        sceneDocument.Save(activeScene, currentScenePath, currentScenePath);
-    }
-}
-
 void MainMenuBar::Draw(Scene& activeScene, std::string& currentScenePath, SceneDocument& sceneDocument, bool sceneShortcuts, bool& quitRequested, InputSettingsPanel& inputPanel, GameStatePanel& gameStatePanel, bool& showGlobalGrid) {
     // Global Shortcuts
     ImGuiIO& io = ImGui::GetIO();
@@ -32,7 +24,7 @@ void MainMenuBar::Draw(Scene& activeScene, std::string& currentScenePath, SceneD
 
     // Check for Ctrl + S (and make sure we aren't currently typing in a text input box!)
     if (canUseShortcuts && !isPlaying && ImGui::IsKeyPressed(ImGuiKey_S)) {
-        SaveScene(activeScene, currentScenePath, sceneDocument);
+        m_saveRequested = true;
     }
 
     // Check for Ctrl + Z (QWERTY) or Ctrl + W (AZERTY) for Undo
@@ -55,9 +47,9 @@ void MainMenuBar::Draw(Scene& activeScene, std::string& currentScenePath, SceneD
                 m_newSceneRequested = true;
             }
 
-            // Save scene
-            if (ImGui::MenuItem("Save Scene", "Ctrl+S")) {
-                SaveScene(activeScene, currentScenePath, sceneDocument);
+            // Save the open scene and the persistent scene, if they are modified
+            if (ImGui::MenuItem("Save Scenes", "Ctrl+S")) {
+                m_saveRequested = true;
             }
 
             // Save scene as
@@ -136,7 +128,7 @@ void MainMenuBar::Draw(Scene& activeScene, std::string& currentScenePath, SceneD
             ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.4f, 1.0f), ICON_FA_TRIANGLE_EXCLAMATION " Could not save the scene. See the console.");
         }
 
-        ImGui::BeginDisabled(m_sceneNameField.IsEmpty());
+        ImGui::BeginDisabled(!m_sceneNameField.IsValid());
         if (ImGui::Button(m_sceneNameField.FileExists() ? "Overwrite###Save" : "Save###Save", ImVec2(120, 0))) {
             m_saveFailed = !sceneDocument.Save(activeScene, currentScenePath, m_sceneNameField.GetPath());
             if (!m_saveFailed) ImGui::CloseCurrentPopup();

@@ -5,6 +5,7 @@
 #include <iostream>
 #include <algorithm>
 #include <unordered_map>
+#include <unordered_set>
 
 // Engine includes
 #include "ComponentRegistry.hpp"
@@ -41,12 +42,13 @@ namespace {
     };
 
     // Lists the active GameObjects with their Z-Index, in creation order
-    std::vector<SortEntry> CollectActiveObjects(const std::vector<std::unique_ptr<GameObject>>& gameObjects) {
+    std::vector<SortEntry> CollectActiveObjects(const std::vector<std::unique_ptr<GameObject>>& gameObjects, bool includePersistent) {
         std::vector<SortEntry> entries;
         entries.reserve(gameObjects.size());
 
         for (const auto& go : gameObjects) {
             if (!go->IsActiveInHierarchy()) continue;
+            if (!includePersistent && go->IsPersistentInHierarchy()) continue;
 
             auto transform = go->GetComponent<Transform2d>();
             entries.push_back({ transform ? transform->zIndex : 0, go.get() });
@@ -129,6 +131,36 @@ namespace {
             std::cerr << "[Scene] JSON parsing error in " << filepath << ":\n" << e.what() << std::endl;
             return false;
         }
+        return true;
+    }
+
+    // Writes a serialized scene to the disk. Returns false on failure.
+    bool WriteSceneFile(const nlohmann::json& j, const std::string& filepath) {
+        std::string content;
+        try {
+            // Before opening the file, which empties it.
+            // dump(4) adds an indentation of 4 spaces for readability
+            content = j.dump(4);
+        } catch (const nlohmann::json::exception& e) {
+            std::cerr << "[Scene] Failed to serialize the scene: " << e.what() << std::endl;
+            return false;
+        }
+
+        std::ofstream file(filepath);
+        if (!file.is_open()) {
+            std::cerr << "[Scene] Failed to open file for saving: " << filepath << std::endl;
+            return false;
+        }
+
+        // Closing writes the end of the content, so it can fail too (full disk)
+        file << content;
+        file.close();
+        if (!file) {
+            std::cerr << "[Scene] Failed to write file: " << filepath << std::endl;
+            return false;
+        }
+
+        std::cout << "[Scene] Successfully saved to: " << filepath << std::endl;
         return true;
     }
 }
@@ -243,17 +275,18 @@ void Scene::Flush() {
                 newGo->Start();
             }
             
-            // Integrate the object into the official scene
-            m_gameObjects.push_back(std::move(newGo));
+            // Integrate the object into the official scene, after the objects of the same kind
+            const size_t index = newGo->isPersistent ? GetPersistentEnd() : m_gameObjects.size();
+            m_gameObjects.insert(m_gameObjects.begin() + index, std::move(newGo));
         }
     }
 }
 
 // Triggers the render loop for all GameObjects in the scene based on Z-Index
-void Scene::Render() {
+void Scene::Render(bool showPersistent) {
     InterpolationScope interpolation(m_gameObjects, m_interpolationAlpha);
 
-    std::vector<SortEntry> renderList = CollectActiveObjects(m_gameObjects);
+    std::vector<SortEntry> renderList = CollectActiveObjects(m_gameObjects, showPersistent);
 
     // Sort the list by Z-Index (Ascending: lower Z is drawn first, higher Z is drawn on top)
     // std::stable_sort is crucial here: it preserves the creation order for objects that have the SAME Z-Index
@@ -267,9 +300,10 @@ void Scene::Render() {
     }
 }
 
-void Scene::RenderHUD() {
+void Scene::RenderHUD(bool showPersistent) {
     // The persistent HUD is drawn last, above the one of the current scene
     for (bool persistentPass : { false, true }) {
+        if (persistentPass && !showPersistent) continue;
         for (auto& go : m_gameObjects) {
             if (go->GetParent() == nullptr && go->isPersistent == persistentPass && go->IsActiveInHierarchy()) {
                 RenderHUDHierarchical(go.get());
@@ -291,51 +325,8 @@ void Scene::Clear() {
     m_pendingObjects.clear();
 }
 
-// Saves the serialized scene to a JSON file on the disk
-bool Scene::SaveToFile(const std::string& filepath) const {
-    std::string content;
-    try {
-        // Before opening the file, which empties it.
-        // dump(4) adds an indentation of 4 spaces for readability
-        content = Serialize().dump(4);
-    } catch (const nlohmann::json::exception& e) {
-        std::cerr << "[Scene] Failed to serialize the scene: " << e.what() << std::endl;
-        return false;
-    }
-
-    std::ofstream file(filepath);
-    if (!file.is_open()) {
-        std::cerr << "[Scene] Failed to open file for saving: " << filepath << std::endl;
-        return false;
-    }
-
-    // Closing writes the end of the content, so it can fail too (full disk)
-    file << content;
-    file.close();
-    if (!file) {
-        std::cerr << "[Scene] Failed to write file: " << filepath << std::endl;
-        return false;
-    }
-
-    std::cout << "[Scene] Successfully saved to: " << filepath << std::endl;
-    return true;
-}
-
-// Replaces every object, persistent ones included, with the content of a scene file
-bool Scene::LoadFromFile(const std::string& filepath) {
-    nlohmann::json j;
-    if (!ReadSceneFile(filepath, j)) return false;
-
-    Deserialize(j);
-    std::cout << "[Scene] Successfully loaded from: " << filepath << std::endl;
-    return true;
-}
-
-// Replaces every object except the persistent ones
-bool Scene::ChangeScene(const std::string& filepath) {
-    nlohmann::json j;
-    if (!ReadSceneFile(filepath, j)) return false;
-
+// Destroys every object except the persistent ones
+void Scene::ClearCurrentScene() {
     // Start() will start the new objects, once they all exist
     m_isRunning = false;
     ResetFixedTime();
@@ -357,7 +348,34 @@ bool Scene::ChangeScene(const std::string& filepath) {
 
     // Before the creation of the new scripts, which may subscribe in their constructor
     EventBus::ClearDetached();
+}
 
+// Saves the objects of the current scene, without the persistent ones
+bool Scene::SaveToFile(const std::string& filepath) const {
+    return WriteSceneFile(Serialize(), filepath);
+}
+
+// Saves the persistent objects only
+bool Scene::SavePersistentToFile(const std::string& filepath) const {
+    return WriteSceneFile(SerializePersistent(), filepath);
+}
+
+// Replaces every object, persistent ones included, with the content of a scene file
+bool Scene::LoadFromFile(const std::string& filepath) {
+    nlohmann::json j;
+    if (!ReadSceneFile(filepath, j)) return false;
+
+    Deserialize(j);
+    std::cout << "[Scene] Successfully loaded from: " << filepath << std::endl;
+    return true;
+}
+
+// Replaces every object except the persistent ones
+bool Scene::ChangeScene(const std::string& filepath) {
+    nlohmann::json j;
+    if (!ReadSceneFile(filepath, j)) return false;
+
+    ClearCurrentScene();
     CreateObjects(j);
     Flush();
 
@@ -370,31 +388,29 @@ bool Scene::AddPersistentObjects(const std::string& filepath) {
     nlohmann::json j;
     if (!ReadSceneFile(filepath, j)) return false;
 
-    for (GameObject* go : CreateObjects(j)) {
-        go->isPersistent = true;
-    }
-    Flush();
-
-    // Same order as after a scene change: the persistent objects start and update first
-    std::stable_partition(m_gameObjects.begin(), m_gameObjects.end(),
-        [](const std::unique_ptr<GameObject>& go) { return go->isPersistent; });
-
+    DeserializePersistent(j);
     std::cout << "[Scene] Loaded persistent objects from: " << filepath << std::endl;
     return true;
 }
 
-// Makes every object persistent
-void Scene::MarkAllPersistent() {
-    for (auto& go : m_gameObjects) {
-        go->isPersistent = true;
-    }
+// Serializes the objects of the current scene, without the persistent ones
+nlohmann::json Scene::Serialize() const {
+    return SerializeObjects(false);
 }
 
-nlohmann::json Scene::Serialize() const {
+// Serializes the persistent objects only
+nlohmann::json Scene::SerializePersistent() const {
+    return SerializeObjects(true);
+}
+
+// Serializes the objects that are persistent, or the ones that are not
+nlohmann::json Scene::SerializeObjects(bool persistent) const {
     nlohmann::json j;
     j["gameObjects"] = nlohmann::json::array();
     for (const auto& go : m_gameObjects) {
-        j["gameObjects"].push_back(go->Serialize());
+        if (go->IsPersistentInHierarchy() == persistent) {
+            j["gameObjects"].push_back(go->Serialize());
+        }
     }
     return j;
 }
@@ -404,6 +420,19 @@ void Scene::Deserialize(const nlohmann::json& j) {
     Clear();
     CreateObjects(j);
     Flush(); // Crucial: move them from pending to active!
+}
+
+// Adds serialized objects as persistent objects, before the existing ones
+void Scene::DeserializePersistent(const nlohmann::json& j) {
+#ifndef STANDALONE_MODE
+    // The commands remember positions in the scene, which are about to change
+    CommandHistory::Clear();
+#endif
+
+    for (GameObject* go : CreateObjects(j)) {
+        go->isPersistent = true;
+    }
+    Flush();
 }
 
 // Creates the objects of a serialized scene and links them to their parents
@@ -556,9 +585,9 @@ GameObject* Scene::Instantiate(const std::string& prefabPath) {
 }
 
 // Returns the top-most GameObject at the given world position, or nullptr if empty
-GameObject* Scene::PickObject(Vector2 worldPos) {
+GameObject* Scene::PickObject(Vector2 worldPos, bool includePersistent) {
     // Gather the active objects: we cannot click on invisible ones
-    std::vector<SortEntry> pickList = CollectActiveObjects(m_gameObjects);
+    std::vector<SortEntry> pickList = CollectActiveObjects(m_gameObjects, includePersistent);
 
     // Sort the list by Z-Index (Descending: Highest Z is checked first!)
     std::stable_sort(pickList.begin(), pickList.end(), [](const SortEntry& a, const SortEntry& b) {
@@ -662,6 +691,34 @@ void Scene::InjectHierarchy(ExtractedHierarchy hierarchy) {
     }
 
     hierarchy.root->SetParentAt(hierarchy.parent, hierarchy.childIndex);
+}
+
+// Puts extracted objects at the end of the persistent objects, or of the current scene
+void Scene::AppendHierarchy(ExtractedHierarchy hierarchy, GameObject* newParent, bool persistent) {
+    if (hierarchy.entries.empty()) return;
+
+    std::unordered_set<uint64_t> usedIds;
+    for (const auto& go : m_gameObjects) {
+        if (go->IsPersistentInHierarchy() == persistent) usedIds.insert(go->id);
+    }
+
+    size_t index = persistent ? GetPersistentEnd() : m_gameObjects.size();
+    for (ExtractedHierarchy::Entry& entry : hierarchy.entries) {
+        if (usedIds.contains(entry.object->id)) entry.object->RegenerateID();
+
+        entry.object->isPersistent = persistent;
+        m_gameObjects.insert(m_gameObjects.begin() + index, std::move(entry.object));
+        ++index;
+    }
+
+    hierarchy.root->SetParent(newParent);
+}
+
+// Position after the last persistent object
+size_t Scene::GetPersistentEnd() const {
+    auto it = std::find_if(m_gameObjects.begin(), m_gameObjects.end(),
+        [](const std::unique_ptr<GameObject>& go) { return !go->isPersistent; });
+    return static_cast<size_t>(it - m_gameObjects.begin());
 }
 
 // Finds the primary Camera2d in the scene and returns its Raylib equivalent

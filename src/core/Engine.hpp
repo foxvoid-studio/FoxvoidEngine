@@ -49,7 +49,7 @@ class Engine {
         void LoadScene(const std::string& scenePath);
 
         // Adds the persistent scene of the project to the active scene, if there is one.
-        // Called once when the game begins, before Scene::Start.
+        // Called once when an exported game begins, before Scene::Start. The editor keeps it open instead.
         void LoadPersistentScene();
 
         void SetPlaying(bool playing);
@@ -90,7 +90,6 @@ class Engine {
         std::string m_windowTitle;
 
         Scene m_activeScene;
-        nlohmann::json m_sceneBackup;
 
         // Render texture
         RenderTexture2D m_gameTexture; // What the Player sees

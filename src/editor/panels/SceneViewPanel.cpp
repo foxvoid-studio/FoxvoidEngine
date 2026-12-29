@@ -12,7 +12,7 @@
 #include "graphics/renderers/SpriteSheetRenderer.hpp"
 
 // Note the & on selectedTileID, selectedLayer, and currentTileTool
-void SceneViewPanel::Draw(RenderTexture2D& sceneTexture, EditorCamera& camera, Scene& activeScene, GameObject*& selectedObject, int& selectedTileID, int& selectedLayer, TileTool& currentTileTool, EditorViewMode& currentViewMode) {    
+void SceneViewPanel::Draw(RenderTexture2D& sceneTexture, EditorCamera& camera, Scene& activeScene, GameObject*& selectedObject, int& selectedTileID, int& selectedLayer, TileTool& currentTileTool, EditorViewMode& currentViewMode, bool showPersistent) {    
     // Remove inner margins (padding) so the render texture touches the window borders
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
     ImGui::Begin("Scene View");
@@ -485,7 +485,7 @@ void SceneViewPanel::Draw(RenderTexture2D& sceneTexture, EditorCamera& camera, S
             // Object picking logic
             // Only trigger if we are NOT painting a TileMap, and we just clicked once
             if (!handledAsPaint && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
-                GameObject* pickedObject = activeScene.PickObject(worldPos);
+                GameObject* pickedObject = activeScene.PickObject(worldPos, showPersistent);
                 selectedObject = pickedObject;
             }
         }

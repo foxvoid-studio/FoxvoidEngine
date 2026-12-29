@@ -59,7 +59,7 @@ void UnsavedChangesDialog::Draw() {
         ImGui::Spacing();
 
         const bool overwrites = needsSceneName && m_sceneNameField.FileExists();
-        ImGui::BeginDisabled(needsSceneName && m_sceneNameField.IsEmpty());
+        ImGui::BeginDisabled(needsSceneName && !m_sceneNameField.IsValid());
         if (ImGui::Button(overwrites ? "Overwrite###Save" : "Save###Save", ImVec2(140, 0))) {
             runAction = SaveAll();
         }

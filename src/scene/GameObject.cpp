@@ -92,6 +92,14 @@ bool GameObject::IsInHierarchyOf(const GameObject* root) const {
     return false;
 }
 
+void GameObject::SetPersistentInHierarchy(bool persistent) {
+    isPersistent = persistent;
+
+    for (GameObject* child : children) {
+        child->SetPersistentInHierarchy(persistent);
+    }
+}
+
 void GameObject::AddChild(GameObject* child) {
     // Safety check: ensure the child isn't null and isn't already in the list
     if (child != nullptr) {

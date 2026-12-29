@@ -70,7 +70,7 @@ Editor::~Editor() {
     UnloadRenderTexture(m_sceneTexture);
 }
 
-void Editor::Draw(Scene& activeScene, RenderTexture2D& gameTexture, bool& isRunning, std::string& currentScenePath, nlohmann::json& sceneBackup) {
+void Editor::Draw(Scene& activeScene, RenderTexture2D& gameTexture, bool& isRunning, std::string& currentScenePath) {
     // Hub interception
     // If no project is loaded, only draw the Hub. Stop the rest of the editor rendering.
     if (!m_isProjectLoaded) {
@@ -95,16 +95,16 @@ void Editor::Draw(Scene& activeScene, RenderTexture2D& gameTexture, bool& isRunn
         m_editorCamera->Begin();
             if (m_showGlobalGrid) m_editorCamera->DrawGrid(100, 50.0f);
 
-            activeScene.Render();    
-            PhysicsEngine::RenderDebug(activeScene);
+            activeScene.Render(m_showPersistentObjects);
+            PhysicsEngine::RenderDebug(activeScene, m_showPersistentObjects);
 
-            if (m_selectedObject) {
+            if (m_selectedObject && !IsHiddenInSceneView(m_selectedObject)) {
                 if (auto tilemap = m_selectedObject->GetComponent<TileMap>()) {
                     tilemap->RenderGrid();
                 }
             }
         m_editorCamera->End();
-        activeScene.RenderHUD();
+        activeScene.RenderHUD(m_showPersistentObjects);
     EndTextureMode();
 
     // Pass 2: Render the ImGui Interface
@@ -124,10 +124,14 @@ void Editor::Draw(Scene& activeScene, RenderTexture2D& gameTexture, bool& isRunn
         // Pass the new active tool state to the Palette Panel
         m_tilePalettePanel.Draw(m_selectedTileID, m_selectedLayer, m_currentTileTool, activeTileMap);
 
-        m_toolbarPanel.Draw(activeScene, m_selectedObject, sceneBackup, m_currentViewMode);
+        m_toolbarPanel.Draw(activeScene, m_selectedObject, m_currentViewMode);
         
         // Pass the new active tool state to the Scene View Panel
-        m_sceneViewPanel.Draw(m_sceneTexture, *m_editorCamera, activeScene, m_selectedObject, m_selectedTileID, m_selectedLayer, m_currentTileTool, m_currentViewMode);
+        // A hidden object keeps its selection, but it has no outline, gizmo or tile painting there
+        GameObject* const visibleSelection = IsHiddenInSceneView(m_selectedObject) ? nullptr : m_selectedObject;
+        GameObject* sceneViewSelection = visibleSelection;
+        m_sceneViewPanel.Draw(m_sceneTexture, *m_editorCamera, activeScene, sceneViewSelection, m_selectedTileID, m_selectedLayer, m_currentTileTool, m_currentViewMode, m_showPersistentObjects);
+        if (sceneViewSelection != visibleSelection) m_selectedObject = sceneViewSelection;
         
         m_gameViewPanel.Draw(gameTexture, m_currentViewMode);
         m_codeEditorPanel.Draw(m_currentViewMode);
@@ -140,10 +144,20 @@ void Editor::Draw(Scene& activeScene, RenderTexture2D& gameTexture, bool& isRunn
         }
 
         if (m_currentViewMode == EditorViewMode::Prefab && m_prefabPanel.IsOpen()) {
-            m_hierarchyPanel.Draw(m_prefabPanel.GetPrefabScene(), m_selectedObject);
+            m_hierarchyPanel.Draw(m_prefabPanel.GetPrefabScene(), m_selectedObject, nullptr);
         }
         else {
-            m_hierarchyPanel.Draw(activeScene, m_selectedObject);
+            // During Play, the objects are the ones of the game: there is nothing to save
+            const bool isPlaying = Engine::Get()->IsPlaying();
+
+            HierarchyRoots roots = {
+                .sceneName = currentScenePath.empty() ? "(new scene)" : std::filesystem::path(currentScenePath).filename().string(),
+                .isSceneModified = !isPlaying && m_isSceneModified,
+                .isPersistentModified = !isPlaying && m_isPersistentModified,
+                .isPersistentLocked = m_persistentDocument.IsLocked(),
+                .showPersistent = m_showPersistentObjects
+            };
+            m_hierarchyPanel.Draw(activeScene, m_selectedObject, &roots);
         }
         
         // UX LOGIC: If the user just clicked a new GameObject in the Hierarchy, 
@@ -158,8 +172,9 @@ void Editor::Draw(Scene& activeScene, RenderTexture2D& gameTexture, bool& isRunn
         m_performancePanel.Draw(activeScene);
 
         // After the panels: these can destroy the objects that they were displaying
-        HandleRequests(activeScene, isRunning, currentScenePath, sceneBackup);
+        HandleRequests(activeScene, isRunning, currentScenePath);
         m_unsavedChangesDialog.Draw();
+        UpdateModifiedMarks(activeScene);
 
     rlImGuiEnd();
 
@@ -167,10 +182,14 @@ void Editor::Draw(Scene& activeScene, RenderTexture2D& gameTexture, bool& isRunn
     m_selectedObjectId = IsSelectionAlive(activeScene) ? m_selectedObject->id : 0;
 }
 
-void Editor::HandleRequests(Scene& activeScene, bool& isRunning, std::string& currentScenePath, const nlohmann::json& sceneBackup) {
+void Editor::HandleRequests(Scene& activeScene, bool& isRunning, std::string& currentScenePath) {
+    if (m_mainMenuBar.TakeSaveRequest()) {
+        SaveModifiedScenes(activeScene, currentScenePath);
+    }
+
     if (m_mainMenuBar.TakeNewSceneRequest()) {
         std::vector<UnsavedDocument> documents;
-        AddUnsavedScene(documents, activeScene, currentScenePath, sceneBackup);
+        AddUnsavedBeforeClosingScene(documents, activeScene, currentScenePath);
 
         m_unsavedChangesDialog.Ask(std::move(documents), [this, &activeScene, &currentScenePath] {
             m_selectedObject = nullptr;
@@ -180,7 +199,7 @@ void Editor::HandleRequests(Scene& activeScene, bool& isRunning, std::string& cu
 
     const std::filesystem::path pathToOpen = m_projectPanel.TakeOpenRequest();
     if (!pathToOpen.empty()) {
-        HandleOpenRequest(pathToOpen, activeScene, currentScenePath, sceneBackup);
+        HandleOpenRequest(pathToOpen, activeScene, currentScenePath);
     }
 
     if (m_prefabPanel.TakeCloseRequest()) {
@@ -204,7 +223,8 @@ void Editor::HandleRequests(Scene& activeScene, bool& isRunning, std::string& cu
         }
 
         std::vector<UnsavedDocument> documents;
-        AddUnsavedScene(documents, activeScene, currentScenePath, sceneBackup);
+        AddUnsavedScene(documents, activeScene, currentScenePath);
+        AddUnsavedPersistentScene(documents, activeScene);
         AddUnsavedPrefab(documents);
         AddUnsavedScript(documents);
 
@@ -212,7 +232,7 @@ void Editor::HandleRequests(Scene& activeScene, bool& isRunning, std::string& cu
     }
 }
 
-void Editor::HandleOpenRequest(const std::filesystem::path& path, Scene& activeScene, std::string& currentScenePath, const nlohmann::json& sceneBackup) {
+void Editor::HandleOpenRequest(const std::filesystem::path& path, Scene& activeScene, std::string& currentScenePath) {
     std::vector<UnsavedDocument> documents;
 
     if (path.extension() == ".scene") {
@@ -221,7 +241,17 @@ void Editor::HandleOpenRequest(const std::filesystem::path& path, Scene& activeS
             return;
         }
 
-        AddUnsavedScene(documents, activeScene, currentScenePath, sceneBackup);
+        if (ProjectSettings::IsPersistentScene(path)) {
+            if (m_persistentDocument.IsLocked()) {
+                m_persistentDocument.Load(activeScene);
+                m_modifiedMarksOutdated = true;
+            } else {
+                std::cout << "[Editor] The persistent scene is already open: see the Persistent node of the Hierarchy panel." << std::endl;
+            }
+            return;
+        }
+
+        AddUnsavedBeforeClosingScene(documents, activeScene, currentScenePath);
         m_unsavedChangesDialog.Ask(std::move(documents), [this, path, &activeScene, &currentScenePath] {
             if (m_sceneDocument.Open(activeScene, currentScenePath, path.string())) m_selectedObject = nullptr;
         });
@@ -240,27 +270,101 @@ void Editor::HandleOpenRequest(const std::filesystem::path& path, Scene& activeS
     }
 }
 
-void Editor::AddUnsavedScene(std::vector<UnsavedDocument>& documents, Scene& activeScene, std::string& currentScenePath, const nlohmann::json& sceneBackup) {
-    // During Play, the edited scene is the backup that Stop will restore
-    const bool isPlaying = Engine::Get()->IsPlaying();
-    if (!m_sceneDocument.IsModified(isPlaying ? sceneBackup : activeScene.Serialize())) return;
+void Editor::AddUnsavedScene(std::vector<UnsavedDocument>& documents, Scene& activeScene, std::string& currentScenePath) {
+    if (!m_sceneDocument.IsModified(GetSceneState(activeScene))) return;
 
-    const std::string& path = isPlaying ? m_toolbarPanel.GetScenePathBeforePlay() : currentScenePath;
+    const std::string& path = Engine::Get()->IsPlaying() ? m_toolbarPanel.GetScenePathBeforePlay() : currentScenePath;
 
     UnsavedDocument document;
     document.needsSceneName = path.empty();
     document.label = "Scene: " + (path.empty() ? std::string("(new scene)") : std::filesystem::path(path).filename().string());
-    document.save = [this, &activeScene, &currentScenePath, &sceneBackup](const std::string& newScenePath) {
-        // Restores the edited scene and its path
-        if (Engine::Get()->IsPlaying()) {
-            m_toolbarPanel.Stop(activeScene, m_selectedObject, sceneBackup, m_currentViewMode);
-        }
+    document.save = [this, &activeScene, &currentScenePath](const std::string& newScenePath) {
+        // Also restores currentScenePath
+        StopGame(activeScene);
 
         // A copy: Save changes currentScenePath
         const std::string filepath = newScenePath.empty() ? currentScenePath : newScenePath;
         return m_sceneDocument.Save(activeScene, currentScenePath, filepath);
     };
     documents.push_back(std::move(document));
+}
+
+void Editor::AddUnsavedPersistentScene(std::vector<UnsavedDocument>& documents, Scene& activeScene) {
+    if (!m_persistentDocument.IsModified(GetPersistentState(activeScene))) return;
+
+    const std::string filename = m_persistentDocument.GetFilename();
+
+    UnsavedDocument document;
+    document.label = "Persistent scene: " + (filename.empty() ? std::string("(new file)") : filename);
+    document.save = [this, &activeScene](const std::string&) {
+        StopGame(activeScene);
+        return m_persistentDocument.Save(activeScene);
+    };
+    documents.push_back(std::move(document));
+}
+
+void Editor::AddUnsavedBeforeClosingScene(std::vector<UnsavedDocument>& documents, Scene& activeScene, std::string& currentScenePath) {
+    // The open scene goes first: its new name must not be the one that the persistent scene is about to take
+    AddUnsavedScene(documents, activeScene, currentScenePath);
+
+    if (m_persistentDocument.HasExchangedObjects(GetPersistentState(activeScene), GetSceneState(activeScene), m_sceneDocument.GetSavedState())) {
+        AddUnsavedPersistentScene(documents, activeScene);
+    }
+}
+
+void Editor::SaveModifiedScenes(Scene& activeScene, std::string& currentScenePath) {
+    if (m_persistentDocument.IsModified(activeScene.SerializePersistent())) {
+        m_persistentDocument.Save(activeScene);
+    }
+
+    if (m_sceneDocument.IsModified(activeScene.Serialize())) {
+        if (currentScenePath.empty()) {
+            m_mainMenuBar.OpenSaveAsPopup();
+        } else {
+            // A copy: Save changes currentScenePath
+            const std::string filepath = currentScenePath;
+            m_sceneDocument.Save(activeScene, currentScenePath, filepath);
+        }
+    }
+
+    // Remove the asterisks without waiting
+    m_modifiedMarksOutdated = true;
+    m_lastModifiedCheck = 0.0;
+}
+
+nlohmann::json Editor::GetSceneState(const Scene& activeScene) const {
+    return Engine::Get()->IsPlaying() ? m_toolbarPanel.GetSceneBackup() : activeScene.Serialize();
+}
+
+nlohmann::json Editor::GetPersistentState(const Scene& activeScene) const {
+    return Engine::Get()->IsPlaying() ? m_toolbarPanel.GetPersistentBackup() : activeScene.SerializePersistent();
+}
+
+void Editor::StopGame(Scene& activeScene) {
+    if (Engine::Get()->IsPlaying()) {
+        m_toolbarPanel.Stop(activeScene, m_selectedObject, m_currentViewMode);
+    }
+}
+
+void Editor::UpdateModifiedMarks(const Scene& activeScene) {
+    constexpr double MIN_CHECK_INTERVAL = 0.5; // In seconds
+
+    // An edit always ends with a released key or mouse button. ImGui also lists the buttons as keys.
+    for (int key = ImGuiKey_NamedKey_BEGIN; key < ImGuiKey_NamedKey_END && !m_modifiedMarksOutdated; ++key) {
+        m_modifiedMarksOutdated = ImGui::IsKeyReleased(static_cast<ImGuiKey>(key));
+    }
+
+    if (!m_modifiedMarksOutdated || Engine::Get()->IsPlaying()) return;
+    if (m_lastModifiedCheck > 0.0 && ImGui::GetTime() - m_lastModifiedCheck < MIN_CHECK_INTERVAL) return;
+
+    m_isSceneModified = m_sceneDocument.IsModified(activeScene.Serialize());
+    m_isPersistentModified = m_persistentDocument.IsModified(activeScene.SerializePersistent());
+    m_modifiedMarksOutdated = false;
+    m_lastModifiedCheck = ImGui::GetTime();
+}
+
+bool Editor::IsHiddenInSceneView(const GameObject* object) const {
+    return object && !m_showPersistentObjects && object->IsPersistentInHierarchy();
 }
 
 void Editor::AddUnsavedPrefab(std::vector<UnsavedDocument>& documents) {
@@ -330,6 +434,9 @@ void Editor::OnProjectLoaded() {
     GameStateManager::Load((settingsPath / "globals.json").string());
 
     std::cout << "[Editor] Project settings loaded." << std::endl;
+
+    // Last: its scripts and assets need everything above
+    m_persistentDocument.Load(Engine::Get()->GetActiveScene());
 }
 
 void Editor::ApplyModernTheme() {

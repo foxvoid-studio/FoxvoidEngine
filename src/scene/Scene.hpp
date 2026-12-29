@@ -48,16 +48,25 @@ class Scene {
         // Safely adds pending objects and removes destroyed ones
         void Flush();
 
-        // Triggers the render loop for all GameObjects in the scene based on Z-Index
-        void Render();
+        // Triggers the render loop for all GameObjects in the scene based on Z-Index.
+        // The editor can hide the persistent objects.
+        void Render(bool showPersistent = true);
 
-        void RenderHUD();
+        void RenderHUD(bool showPersistent = true);
 
         // Destroys every object, persistent ones included
         void Clear();
 
-        // Saves the serialized scene to a JSON file on the disk. Returns false on failure.
+        // Destroys every object except the persistent ones
+        void ClearCurrentScene();
+
+        // Both functions write a JSON file on the disk, and return false on failure
+
+        // Saves the objects of the current scene, without the persistent ones
         bool SaveToFile(const std::string& filepath) const;
+
+        // Saves the persistent objects only
+        bool SavePersistentToFile(const std::string& filepath) const;
 
         // The three functions below support both Editor and Standalone VFS modes.
         // They return false, and leave the scene untouched, if the file cannot be read.
@@ -72,19 +81,23 @@ class Scene {
         // Adds the objects of a scene file as persistent objects, before the existing ones
         bool AddPersistentObjects(const std::string& filepath);
 
-        // Makes every object persistent, when the current scene is the persistent scene itself
-        void MarkAllPersistent();
-
+        // Serializes the objects of the current scene, without the persistent ones
         nlohmann::json Serialize() const;
+
+        // Serializes the persistent objects only
+        nlohmann::json SerializePersistent() const;
 
         // Replaces every object, persistent ones included
         void Deserialize(const nlohmann::json& j);
+
+        // Adds serialized objects as persistent objects, before the existing ones
+        void DeserializePersistent(const nlohmann::json& j);
 
         // Instantiates a new GameObject (or a full hierarchy) from a JSON prefab file
         GameObject* Instantiate(const std::string& prefabPath);
 
         // Returns the top-most GameObject at the given world position, or nullptr if empty
-        GameObject* PickObject(Vector2 worldPos);
+        GameObject* PickObject(Vector2 worldPos, bool includePersistent = true);
 
         // Checks if the object belongs to this scene, pending objects included.
         // The pointer is only compared, so it may point to a destroyed object.
@@ -97,6 +110,10 @@ class Scene {
         // Puts extracted objects back at their positions, under the same parent.
         // This parent must be in the scene.
         void InjectHierarchy(ExtractedHierarchy hierarchy);
+
+        // Puts extracted objects at the end of the persistent objects, or of the current scene.
+        // An ID already used there is replaced: two scene files may contain the same IDs.
+        void AppendHierarchy(ExtractedHierarchy hierarchy, GameObject* newParent, bool persistent);
 
         // Finds the primary Camera2d in the scene and returns its Raylib equivalent
         Camera2D GetMainCamera(float screenWidth, float screenHeight) const;
@@ -132,7 +149,14 @@ class Scene {
         // Recursive function to draw the HUD hierarchy
         void RenderHUDHierarchical(GameObject* node);
 
-        // The scene owns the GameObjects
+        // Serializes the objects that are persistent, or the ones that are not
+        nlohmann::json SerializeObjects(bool persistent) const;
+
+        // Position after the last persistent object
+        size_t GetPersistentEnd() const;
+
+        // The scene owns the GameObjects. The persistent ones come first:
+        // they start and update before the others.
         std::vector<std::unique_ptr<GameObject>> m_gameObjects;
 
         // The waiting room for newly instantiated objects

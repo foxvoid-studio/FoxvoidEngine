@@ -38,17 +38,7 @@
 #include "extras/IconsFontAwesome6.h"
 #endif
 
-namespace fs = std::filesystem;
-
 Engine* Engine::s_instance = nullptr;
-
-namespace {
-    // Compares two paths, relative or absolute. Also works for files stored in data.pak.
-    bool IsSamePath(const fs::path& a, const fs::path& b) {
-        if (a.empty() || b.empty()) return false;
-        return fs::absolute(a).lexically_normal() == fs::absolute(b).lexically_normal();
-    }
-}
 
 Engine::Engine(int width, int height, const std::string& title)
     : m_windowWidth(width), 
@@ -273,7 +263,7 @@ void Engine::Render() {
         ClearBackground(DARKGRAY);
 
         if (m_editor) {
-            m_editor->Draw(m_activeScene, m_gameTexture, m_isRunning, m_currentScenePath, m_sceneBackup);
+            m_editor->Draw(m_activeScene, m_gameTexture, m_isRunning, m_currentScenePath);
         }
 
     EndDrawing();
@@ -317,7 +307,7 @@ void Engine::ChangeToPendingScene() {
     // A script started below may request another scene.
     const std::string scenePath = std::exchange(m_pendingScenePath, "");
 
-    if (IsSamePath(scenePath, ProjectSettings::GetPersistentScenePath())) {
+    if (ProjectSettings::IsPersistentScene(scenePath)) {
         std::cerr << "[Engine] The persistent scene is always loaded, it cannot be opened with load_scene: "
                   << scenePath << std::endl;
     } else if (m_activeScene.ChangeScene(scenePath)) {
@@ -335,12 +325,6 @@ void Engine::ChangeToPendingScene() {
 void Engine::LoadPersistentScene() {
     const std::string persistentPath = ProjectSettings::GetPersistentScenePath();
     if (persistentPath.empty()) return;
-
-    // Play was pressed while editing the persistent scene: its objects are already here
-    if (IsSamePath(persistentPath, m_currentScenePath)) {
-        m_activeScene.MarkAllPersistent();
-        return;
-    }
 
     if (!m_activeScene.AddPersistentObjects(persistentPath)) {
         std::cerr << "[Engine] Could not load the persistent scene set in project.json: " << persistentPath << std::endl;

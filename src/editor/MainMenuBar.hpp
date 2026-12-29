@@ -22,14 +22,18 @@ class MainMenuBar {
         // The editor may have to ask about unsaved changes first.
         bool TakeNewSceneRequest() { return std::exchange(m_newSceneRequested, false); }
 
+        // Returns true once after the user asked to save. The editor saves the open scene and the persistent scene.
+        bool TakeSaveRequest() { return std::exchange(m_saveRequested, false); }
+
+        // Asks for a name, then saves the open scene
+        void OpenSaveAsPopup() { m_openSavePopup = true; }
+
         // Shows the question in the export window. It is always open while an export runs.
         void AskQuitConfirmation() { m_confirmQuit = true; }
 
     private:
-        // Saves to the current file, or opens the Save as popup if there is none
-        void SaveScene(const Scene& activeScene, std::string& currentScenePath, SceneDocument& sceneDocument);
-
         bool m_newSceneRequested = false;
+        bool m_saveRequested = false;
 
         bool m_openSavePopup = false;
         SceneNameField m_sceneNameField;

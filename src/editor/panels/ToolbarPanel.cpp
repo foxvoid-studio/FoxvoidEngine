@@ -6,7 +6,7 @@
 #include "network/HttpClient.hpp"
 #include "core/events/EventBus.hpp"
 
-void ToolbarPanel::Draw(Scene& activeScene, GameObject*& selectedObject, nlohmann::json& sceneBackup, EditorViewMode& currentViewMode) {
+void ToolbarPanel::Draw(Scene& activeScene, GameObject*& selectedObject, EditorViewMode& currentViewMode) {
     ImGui::Begin("Toolbar");
 
     // Change button color and text based on the current state
@@ -28,14 +28,12 @@ void ToolbarPanel::Draw(Scene& activeScene, GameObject*& selectedObject, nlohman
             // so nothing done during Play needs an undo.
             CommandHistory::SetEnabled(false);
 
-            // Backup the scene before any scripts modify it
-            sceneBackup = activeScene.Serialize();
+            // Backup both scenes before any scripts modify them
+            m_sceneBackup = activeScene.Serialize();
+            m_persistentBackup = activeScene.SerializePersistent();
 
             // Reload the fresh global variables from disk before starting
             GameStateManager::Load();
-
-            // After the backup: Stop removes the persistent objects
-            Engine::Get()->LoadPersistentScene();
 
             // Start the game logic
             activeScene.Start();
@@ -45,7 +43,7 @@ void ToolbarPanel::Draw(Scene& activeScene, GameObject*& selectedObject, nlohman
         // Red Stop Button
         ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.8f, 0.2f, 0.2f, 1.0f));
         if (ImGui::Button("STOP")) {
-            Stop(activeScene, selectedObject, sceneBackup, currentViewMode);
+            Stop(activeScene, selectedObject, currentViewMode);
         }
         ImGui::PopStyleColor();
     }
@@ -53,7 +51,7 @@ void ToolbarPanel::Draw(Scene& activeScene, GameObject*& selectedObject, nlohman
     ImGui::End();
 }
 
-void ToolbarPanel::Stop(Scene& activeScene, GameObject*& selectedObject, const nlohmann::json& sceneBackup, EditorViewMode& currentViewMode) {
+void ToolbarPanel::Stop(Scene& activeScene, GameObject*& selectedObject, EditorViewMode& currentViewMode) {
     Engine::Get()->SetPlaying(false);
     currentViewMode = EditorViewMode::Scene;
 
@@ -67,8 +65,9 @@ void ToolbarPanel::Stop(Scene& activeScene, GameObject*& selectedObject, const n
     // The scripts of the session unsubscribe when they are destroyed, just below
     EventBus::ClearDetached();
 
-    // Restore the scene to its initial state
-    activeScene.Deserialize(sceneBackup);
+    // Restore both scenes to their initial state
+    activeScene.Deserialize(m_sceneBackup);
+    activeScene.DeserializePersistent(m_persistentBackup);
 
     // The objects are safe from the scripts again
     CommandHistory::SetEnabled(true);

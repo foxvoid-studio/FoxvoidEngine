@@ -113,6 +113,9 @@ void Camera2d::OnInspector() {
                 bool foundAny = false;
 
                 for (const auto& go : scene.GetGameObjects()) {
+                    // The bounds are the ones of the level, not of a manager or a HUD
+                    if (go->IsPersistentInHierarchy()) continue;
+
                     auto transform = go->GetComponent<Transform2d>();
                     if (!transform) continue;
 

@@ -39,7 +39,7 @@ class [[gnu::visibility("default")]] Editor {
         ~Editor();
 
         // The main function that orchestrates all editor rendering
-        void Draw(Scene& activeScene, RenderTexture2D& gameTexture, bool& isRunning, std::string& currentScenePath, nlohmann::json& sceneBackup);
+        void Draw(Scene& activeScene, RenderTexture2D& gameTexture, bool& isRunning, std::string& currentScenePath);
 
         // Called when the user closes the window. The next Draw stops the engine,
         // or first asks what to do with a running export and unsaved changes.
@@ -58,17 +58,49 @@ class [[gnu::visibility("default")]] Editor {
         // The edited scene. During Play, the active scene is the running game instead.
         SceneDocument m_sceneDocument;
 
+        // The persistent objects, always loaded in the active scene
+        PersistentSceneDocument m_persistentDocument;
+
+        // Set by the button of the Persistent node. Only affects the Scene view.
+        bool m_showPersistentObjects = true;
+
+        // Checks if the object is not displayed in the Scene view because of the button above
+        bool IsHiddenInSceneView(const GameObject* object) const;
+
+        // Asterisks of the Hierarchy panel. Comparing the scenes is expensive,
+        // so it is only done after a user input, and not at every frame.
+        bool m_isSceneModified = false;
+        bool m_isPersistentModified = false;
+        bool m_modifiedMarksOutdated = true;
+        double m_lastModifiedCheck = 0.0;
+        void UpdateModifiedMarks(const Scene& activeScene);
+
         UnsavedChangesDialog m_unsavedChangesDialog;
 
-        // Runs what the panels and the window asked for during the frame: new scene, open, close, quit.
+        // Runs what the panels and the window asked for during the frame: save, new scene, open, close, quit.
         // Each of them first goes through the dialog if it would lose unsaved changes.
-        void HandleRequests(Scene& activeScene, bool& isRunning, std::string& currentScenePath, const nlohmann::json& sceneBackup);
-        void HandleOpenRequest(const std::filesystem::path& path, Scene& activeScene, std::string& currentScenePath, const nlohmann::json& sceneBackup);
+        void HandleRequests(Scene& activeScene, bool& isRunning, std::string& currentScenePath);
+        void HandleOpenRequest(const std::filesystem::path& path, Scene& activeScene, std::string& currentScenePath);
+
+        // Saves the open scene and the persistent scene, if they are modified
+        void SaveModifiedScenes(Scene& activeScene, std::string& currentScenePath);
+
+        // The edited scenes, serialized. During Play, these are the backups that Stop will restore.
+        nlohmann::json GetSceneState(const Scene& activeScene) const;
+        nlohmann::json GetPersistentState(const Scene& activeScene) const;
+
+        // Restores the edited scenes if the game is running
+        void StopGame(Scene& activeScene);
 
         // Each function adds the document to the list if it has unsaved changes
-        void AddUnsavedScene(std::vector<UnsavedDocument>& documents, Scene& activeScene, std::string& currentScenePath, const nlohmann::json& sceneBackup);
+        void AddUnsavedScene(std::vector<UnsavedDocument>& documents, Scene& activeScene, std::string& currentScenePath);
+        void AddUnsavedPersistentScene(std::vector<UnsavedDocument>& documents, Scene& activeScene);
         void AddUnsavedPrefab(std::vector<UnsavedDocument>& documents);
         void AddUnsavedScript(std::vector<UnsavedDocument>& documents);
+
+        // Same thing for an action that only closes the open scene. The persistent scene stays open,
+        // so it is only added if an object moved from one scene to the other.
+        void AddUnsavedBeforeClosingScene(std::vector<UnsavedDocument>& documents, Scene& activeScene, std::string& currentScenePath);
 
         // Editor State
         GameObject* m_selectedObject = nullptr;

@@ -244,6 +244,18 @@ std::string ProjectSettings::GetPersistentScenePath() {
     return "";
 }
 
+void ProjectSettings::SetPersistentScenePath(const std::string& path) {
+    s_config["build"]["persistent_scene"] = path;
+}
+
+bool ProjectSettings::IsPersistentScene(const fs::path& path) {
+    const fs::path persistentPath = GetPersistentScenePath();
+    if (path.empty() || persistentPath.empty()) return false;
+
+    // Not fs::equivalent, which cannot read the files stored in data.pak
+    return fs::absolute(path).lexically_normal() == fs::absolute(persistentPath).lexically_normal();
+}
+
 fs::path ProjectSettings::GetEngineRoot() { 
     return s_engineRoot; 
 }

@@ -64,6 +64,9 @@ class GameObject {
             if (isPersistent) return true;
             return parent != nullptr && parent->IsPersistentInHierarchy();
         }
+        
+        // Moves this object and all its descendants to the persistent scene, or out of it
+        void SetPersistentInHierarchy(bool persistent);
 
         // Generates a completely new ID (Useful when instantiating Prefabs!)
         void RegenerateID();

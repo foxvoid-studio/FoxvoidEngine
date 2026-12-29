@@ -4,7 +4,9 @@ Welcome to the Foxvoid Engine Python API reference. All components and systems e
 
 ## Keeping objects between scenes
 
-`SceneManager.load_scene` destroys the objects of the current scene. To keep a music player, a score manager or a pause menu, put them in the **persistent scene**: a normal scene file, set in `project.json`.
+`SceneManager.load_scene` destroys the objects of the current scene. To keep a music player, a score manager or a pause menu, put them in the **persistent scene**. In the editor, it is the **Persistent** node of the Hierarchy panel, always open next to the current scene. Right-click it to add an object, or drag an object onto it.
+
+The first time you save it, the editor creates `assets/scenes/persistent.scene` and adds it to `project.json`:
 
 ```json
 "build": {
@@ -13,7 +15,7 @@ Welcome to the Foxvoid Engine Python API reference. All components and systems e
 }
 ```
 
-Its objects are loaded once, when the game begins, and live until it ends. In the editor, they are added when you press Play, whatever the open scene. Their `start()` is called once, before the one of the other objects.
+Its objects are loaded once, when the game begins, and live until it ends. In the editor, Play uses them whatever the open scene, and Stop restores them. The eye button of the node hides them in the Scene view only. Their `start()` is called once, before the one of the other objects.
 
 - An object also survives if it is attached to a persistent object: `new_object.set_parent(self.game_object)`.
 - Do not load the persistent scene with `load_scene`: it is refused.

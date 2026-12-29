@@ -285,11 +285,12 @@ bool PhysicsEngine::ResolveTileCollision(GameObject* obj, const Rectangle& tileR
     return false;
 }
 
-void PhysicsEngine::RenderDebug(Scene& scene) {
+void PhysicsEngine::RenderDebug(Scene& scene, bool showPersistent) {
     const auto& gameObjects = scene.GetGameObjects();
 
     for (const auto& go : gameObjects) {
         if (!IsSimulated(*go)) continue;
+        if (!showPersistent && go->IsPersistentInHierarchy()) continue;
 
         ColliderData data;
         if (GetObjectColliderData(go.get(), data)) {

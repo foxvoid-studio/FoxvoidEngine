@@ -20,7 +20,7 @@ class PhysicsEngine {
         static RaycastHit Raycast(Scene& scene, Vector2 origin, Vector2 direction, float maxDistance);
 
         // Draws the collision boxes for debugging purposes
-        static void RenderDebug(Scene& scene);
+        static void RenderDebug(Scene& scene, bool showPersistent = true);
 
     private:
         // Inactive objects and objects waiting for destruction do not take part in the physics

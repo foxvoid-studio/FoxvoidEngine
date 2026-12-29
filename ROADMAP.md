@@ -437,7 +437,7 @@ Ajouté au 2.21, à la demande de l'utilisateur, qui trouve `PersistentComponent
   - garder le composant, avec une identité stable, toute la descendance conservée et un `start()` appelé une seule fois.
 - **Fini quand :** la solution retenue garde un score et une musique en changeant de scène, puis en revenant à la première, sans doublon, sans abonnement perdu et sans `start()` inattendu. Les stubs et `docs/scripting_api.md` sont à jour. Si `PersistentComponent` est retiré, il n'en reste aucune trace.
 - **Fait le 2026-12-29.** Tous les défauts étaient confirmés. `PersistentComponent` est remplacé par une scène persistante, `build.persistent_scene` dans `project.json`. Notes :
-  - C'est une scène ordinaire, chargée une seule fois au début du jeu ou au Play, avant les autres objets. Le chemin s'écrit à la main dans `project.json` jusqu'au 2.23.
+  - C'est une scène ordinaire, chargée une seule fois au début du jeu ou au Play, avant les autres objets. Le chemin s'écrivait à la main dans `project.json` jusqu'au 2.23.
   - Un objet survit s'il vient de cette scène ou s'il est attaché à un objet qui en vient (`GameObject::IsPersistentInHierarchy`). Le marqueur `isPersistent` n'est pas enregistré.
   - `Scene::Clear`, `LoadFromFile` et `Deserialize` remplacent toujours tout. Seul `Scene::ChangeScene` garde les objets persistants.
   - `GameObject::Start` ne s'exécute qu'une fois. Un objet créé dans un `start()` au chargement était démarré deux fois.
@@ -449,7 +449,7 @@ Ajouté au 2.21, à la demande de l'utilisateur, qui trouve `PersistentComponent
   - **Limite connue :** une scène qui contient encore un `PersistentComponent` affiche un avertissement, et l'objet ne survit plus. Il faut le déplacer dans la scène persistante.
   - Vérification, sur une copie du dépôt (Linux, Debug, clang, ASan sans détection de fuites) : trois cibles compilées, smoke test (disque et `data.pak`), contrôle des stubs, éditeur avec `--frames 30`, schéma d'architecture, et test jetable dans l'éditeur (Play/Stop, prefab ouvert en jeu, scène introuvable, Play sur la scène persistante, musique qui continue). N'ont pas été testés : l'ordre d'affichage du HUD et les builds Windows, Web et Android.
 
-### [ ] 2.23 — Scène persistante toujours ouverte dans l'éditeur
+### [x] 2.23 — Scène persistante toujours ouverte dans l'éditeur
 Ajouté au 2.22, qui crée la scène persistante côté moteur (`build.persistent_scene` dans `project.json`). Comportement validé avec l'utilisateur le 2026-12-29.
 - Le panneau Hierarchy affiche deux nœuds racines : la scène ouverte et « Persistent », avec un astérisque si l'une ou l'autre est modifiée. En édition de prefab, seul le prefab s'affiche.
 - Ajout par clic droit sur un nœud. Le bouton du haut ajoute dans la scène de l'objet sélectionné, sinon dans la scène ouverte.
@@ -459,6 +459,22 @@ Ajouté au 2.22, qui crée la scène persistante côté moteur (`build.persisten
 - Un bouton sur le nœud masque les objets persistants dans la vue Scene seulement (rendu et clic), sans toucher à `isActive`, qui est enregistré.
 - Piste : garder ces objets dans la scène active avec le marqueur `isPersistent`, et réutiliser `Scene::ChangeScene`. Le chargement au Play dans `ToolbarPanel` disparaît alors.
 - **Fini quand :** on peut remplir la scène persistante, la modifier et l'enregistrer sans quitter la scène ouverte, et Play/Stop laisse les deux intactes.
+- **Fait le 2026-12-29.** La piste est retenue : les objets persistants restent dans la scène active. Notes :
+  - `PersistentSceneDocument` charge et enregistre ces objets dans l'éditeur. `Engine::LoadPersistentScene` ne sert plus qu'au jeu exporté.
+  - `Scene::Serialize` et `SaveToFile` ne contiennent plus que la scène ouverte. Les objets persistants passent par `SerializePersistent` et `SavePersistentToFile`.
+  - Deux fichiers de scène peuvent contenir les mêmes ID : un objet déplacé reçoit un nouvel ID en cas de collision, et l'undo remet l'ancien.
+  - Si `assets/scenes/persistent.scene` existe sans être déclaré dans `project.json`, le premier enregistrement crée `persistent_2.scene`.
+  - Ctrl+S n'écrit que ce qui est modifié. Une nouvelle scène vide s'enregistre avec « Save Scene as... ».
+  - « New Scene » et l'ouverture d'une scène ne proposent d'enregistrer la scène persistante que si un objet est passé d'une scène à l'autre.
+  - Un fichier persistant illisible verrouille le nœud, pour ne pas l'écraser. Une fois le fichier réparé, un double-clic dans le panneau Project le recharge.
+  - « Auto-Calculate from Scene » de `Camera2d` ignore les objets persistants.
+  - **Limites connues :**
+    - « New Scene » et l'ouverture d'une scène vident tout l'historique d'undo, objets persistants compris.
+    - N'enregistrer qu'une des deux scènes après un déplacement peut perdre ou dupliquer l'objet dans les fichiers.
+    - Si l'ID de l'objet déplacé a changé, « New Scene » ne propose pas d'enregistrer la scène persistante.
+    - Renommer le fichier persistant dans le panneau Project ne met pas `project.json` à jour.
+    - Si le fichier est absent à l'ouverture du projet puis remis, il faut rouvrir le projet.
+  - Vérification, sur une copie du dépôt (Linux, Debug, clang, ASan sans détection de fuites) : trois cibles compilées, smoke test (disque et `data.pak`), contrôle des stubs, éditeur avec `--frames 30`, schéma d'architecture, et test jetable (déplacements avec undo/redo, Play/Stop, enregistrement, vrai panneau avec souris et clavier simulés). N'ont pas été testés : le dépôt d'un prefab à la souris, les clics dans `UnsavedChangesDialog`, le rendu des objets masqués, le coût de l'astérisque sur une grosse scène (voir 2.17), et les builds Windows, Web et Android.
 
 ### [x] 2.13 — Classe chargée par `ScriptComponent`
 Ajouté au 2.5.
@@ -547,6 +563,7 @@ Ajouté au 2.7, à la demande de l'utilisateur. **À faire en dernier dans le ch
   - 2.20 : dans la hiérarchie, supprimer un parent puis un enfant, glisser un objet sous un autre puis vers le vide, déposer un prefab dans le vide, avec Ctrl+Z et Ctrl+Y à chaque fois ;
   - 2.21 : modifier une scène, un prefab et un script, puis fermer la fenêtre (« Cancel », puis « Save ») ; même question en ouvrant un autre fichier par double-clic dans le panneau Project, et pendant un export ; Échap ne ferme pas l'éditeur ; « Save As » sur un nom existant ; Ctrl+S et Ctrl+Z dans l'éditeur de code ;
   - 2.22 : musique, score et HUD dans la scène persistante, aller-retour entre deux niveaux (la musique ne reprend pas au début, le HUD reste au-dessus), puis Play en ouvrant directement le second niveau ;
+  - 2.23 : remplir la scène persistante depuis la hiérarchie (clic droit, objet glissé d'un nœud à l'autre, prefab déposé sur le nœud), avec Ctrl+Z et Ctrl+Y ; Ctrl+S et les astérisques, aussi sur une grosse scène (fluidité) ; masquer les objets persistants dans la vue Scene ; déplacer un objet puis « New Scene » (la question liste les deux scènes) ; fermer un prefab modifié ;
   - exports Web, Windows et Android d'un des jeux, avec des scripts Python qui s'exécutent (2.8).
 - **À décider :** où vivent les tutoriels (site MkDocs ou hors du dépôt). S'ils entraînent trop de travail pour un ticket, faire un ticket par jeu.
 - **Fini quand :** l'utilisateur a suivi les tutoriels, tous les points de la liste sont vérifiés, et chaque bug trouvé est corrigé ou a son ticket.
