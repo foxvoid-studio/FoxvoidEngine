@@ -20,14 +20,7 @@
 
       /* The Raylib canvas */
       #canvas {
-        /* 1. Try to stretch to the full width of the screen */
-        width: 100%;
-        
-        /* 2. But NEVER exceed the screen's maximum height */
-        max-height: 100%;
-        
-        /* 3. Lock the DOM element to the strict 16:9 aspect ratio */
-        aspect-ratio: 16 / 9;
+        /* The size is set by fitCanvas(), below */
         
         outline: none; /* Removes the default blue selection outline */
         box-shadow: 0px 0px 20px rgba(0, 0, 0, 0.8); /* Nice drop shadow */
@@ -60,6 +53,17 @@
       // Force keyboard/mouse focus as soon as the canvas is hovered or clicked
       canvasElement.addEventListener("mouseenter", function() { window.focus(); canvasElement.focus(); });
       canvasElement.addEventListener("click", function() { window.focus(); canvasElement.focus(); });
+
+      // Largest size that fits in the page and keeps the aspect ratio of the game.
+      // Raylib sets the width and height attributes of the canvas when the game starts.
+      function fitCanvas() {
+        var scale = Math.min(window.innerWidth / canvasElement.width, window.innerHeight / canvasElement.height);
+        canvasElement.style.width = Math.floor(canvasElement.width * scale) + 'px';
+        canvasElement.style.height = Math.floor(canvasElement.height * scale) + 'px';
+      }
+      window.addEventListener('resize', fitCanvas);
+      new MutationObserver(fitCanvas).observe(canvasElement, { attributes: true, attributeFilter: ['width', 'height'] });
+      fitCanvas();
 
       // --- EMSCRIPTEN CONFIGURATION ---
       var Module = {

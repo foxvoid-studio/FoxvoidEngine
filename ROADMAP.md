@@ -551,7 +551,7 @@ Ajouté au 2.8, dont la montée de pybind11 cassait l'export Windows sans que la
   - Sous Wine, Python ne démarre pas si la sortie est redirigée vers un fichier : garder le pipe (`| tee`).
   - Vérification : commandes du job exécutées dans un conteneur Ubuntu 24.04 (GCC 13), `[SmokeTest] OK`. Un script en échec donne le code 1. Compilé aussi avec GCC 15 (Fedora). Le job n'a pas encore tourné sur GitHub : le premier push le confirmera.
 
-### [~] 2.17 — Tutoriel Tap Hopper, exports et organisation des tests manuels
+### [x] 2.17 — Tutoriel Tap Hopper, exports et organisation des tests manuels
 Ajouté au 2.7, à la demande de l'utilisateur. **Les tickets 2.17, 2.24 et 2.25 se font en dernier dans le chantier 2.**
 - L'utilisateur ne fait pas de test manuel pendant les autres tickets du chantier 2. Claude rédige à la fin des tutoriels de petits jeux 2D, que l'utilisateur suit pour tout tester.
 - **Décidé le 2026-12-29 :**
@@ -566,7 +566,22 @@ Ajouté au 2.7, à la demande de l'utilisateur. **Les tickets 2.17, 2.24 et 2.25
   - 2.21 : modifier une scène, puis fermer la fenêtre pendant un export ;
   - 2.14 : schéma d'architecture dans Firefox, thème clair et clics ;
   - exports Web, Windows et Android, avec des scripts Python qui s'exécutent (2.8).
+- **Fait le 2026-12-29 :** tous les points de la fiche sont validés, sur Linux, Windows, le Web et Android.
+- **Bugs trouvés :** l'export Web échouait si le chemin du projet contenait un espace, et la page Web étirait l'image des jeux qui ne sont pas en 16:9 (corrigés ici) ; hot reload (2.27).
 - **Fini quand :** la fiche `tests/manual/tap-hopper.md` est remplie, et chaque bug trouvé est corrigé ou a son ticket.
+
+### [ ] 2.27 — Hot reload des scripts Python
+Ajouté au 2.17, **à faire avant le 2.24** : les tutoriels suivants modifient beaucoup de scripts. Pendant Tap Hopper, l'utilisateur a dû relancer l'éditeur à chaque modification de script.
+- **Confirmé par un test :**
+  - une méthode modifiée pendant le Play est rechargée si une instance du script est vivante ;
+  - un script modifié sans instance vivante (`Obstacle.py`, utilisé seulement par un prefab) garde son ancien code. `ScriptComponent::LoadScript` importe le module resté dans `sys.modules`, puis note la nouvelle date du fichier : la modification n'est plus jamais détectée ;
+  - une valeur changée dans `__init__` ne remplace pas celle de l'instance, ni celle enregistrée dans la scène ou le prefab. C'est voulu, mais ce n'est pas documenté.
+- **Lu dans le code, à confirmer :**
+  - hors Play, seul l'objet sélectionné est surveillé (`OnInspector`). Les autres sont rechargés au premier `Update`, donc après un `start()` exécuté avec l'ancien code ;
+  - un script qui échoue au chargement n'a pas d'instance, donc il n'est pas rechargé une fois corrigé.
+- **À faire en premier :** reproduire dans l'éditeur le cas de l'utilisateur (« jamais fonctionné »). Les causes ci-dessus ne l'expliquent peut-être pas entièrement.
+- **Piste :** noter la date de chargement par module, et non par composant, et recharger les modules modifiés avant `LoadScript` et avant le Play.
+- **Fini quand :** un script modifié hors Play ou pendant le Play est pris en compte sans relancer l'éditeur, y compris pour un prefab, dans `start()` et après une erreur de syntaxe corrigée ; la règle sur les valeurs de `__init__` est documentée.
 
 ### [ ] 2.24 — Tutoriel Platformer
 Découpé du 2.17, qui fixe l'organisation. Deux niveaux, caméra qui suit, musique et HUD persistants. Images et sons générés par un script Python fourni dans le tutoriel. Points à couvrir, en Debug sauf les mesures de fluidité (RelWithDebInfo) :
@@ -819,4 +834,4 @@ Idées notées pour ne pas les perdre. **Rien ici ne bloque la v1**, et aucun de
 | 2.8 | 2.7 | | 3.14 | 4.18 et règle transverse |
 | 2.9 | 0.3 | | 3.15 | 4.3 (début) et 4.19 |
 
-Nouveaux tickets : 3.1 à 3.4 (raylib 6), 2.8 (pybind11 3.x, ajouté au 0.2), 2.12 et 2.13 (ajoutés au 2.5), 2.14 (ajouté au 2.12), 2.15 (ajouté au 2.6), 2.16 et 2.17 (ajoutés au 2.7), 2.18 (build Windows en CI, ajouté au 2.8), 2.19 (ajouté au 2.11), 2.20 (ajouté au 2.19), 2.21 (ajouté au 2.15), 2.22 (ajouté au 2.21), 2.23 (ajouté au 2.22), 2.24 et 2.25 (découpés du 2.17), 2.26 (ajouté au 2.17), 0.4 (build Web en CI, découpé du 0.3 ; fait, avec l'empaqueteur `FoxvoidPacker`).
+Nouveaux tickets : 3.1 à 3.4 (raylib 6), 2.8 (pybind11 3.x, ajouté au 0.2), 2.12 et 2.13 (ajoutés au 2.5), 2.14 (ajouté au 2.12), 2.15 (ajouté au 2.6), 2.16 et 2.17 (ajoutés au 2.7), 2.18 (build Windows en CI, ajouté au 2.8), 2.19 (ajouté au 2.11), 2.20 (ajouté au 2.19), 2.21 (ajouté au 2.15), 2.22 (ajouté au 2.21), 2.23 (ajouté au 2.22), 2.24 et 2.25 (découpés du 2.17), 2.26 et 2.27 (ajoutés au 2.17), 0.4 (build Web en CI, découpé du 0.3 ; fait, avec l'empaqueteur `FoxvoidPacker`).

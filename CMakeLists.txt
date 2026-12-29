@@ -408,13 +408,13 @@ if (EMSCRIPTEN)
         "SHELL:-s WARN_ON_UNDEFINED_SYMBOLS=0"
         "LINKER:--allow-undefined"
 
-        "SHELL:--shell-file ${CMAKE_SOURCE_DIR}/web/web_shell.html"
+        "SHELL:--shell-file \"${CMAKE_SOURCE_DIR}/web/web_shell.html\""
         
         # Inject the Python Standard Library into the VFS at the path /lib/python3.11
-        "SHELL:--preload-file ${python_wasm_deps_SOURCE_DIR}/lib/python3.11@/lib/python3.11"
+        "SHELL:--preload-file \"${python_wasm_deps_SOURCE_DIR}/lib/python3.11@/lib/python3.11\""
         
         # Inject our Game Assets (data.pak) into the VFS right next to the executable
-        "SHELL:--preload-file ${FOXVOID_WEB_PAK}@/data.pak"
+        "SHELL:--preload-file \"${FOXVOID_WEB_PAK}@/data.pak\""
     )
 endif()
 
