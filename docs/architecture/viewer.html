@@ -1337,6 +1337,7 @@
             CARD_MAX_MEMBERS: 8,
             NS_GAP_X: 34,
             OUTER_NS_GAP_X: 68,
+            GROUP_GAP_Y: 68,
             NS_PAD_X: 20,
             NS_PAD_TOP: 34,
             NS_PAD_BOTTOM: 20,
@@ -1993,8 +1994,6 @@
 
             const maxRank = Math.max(...rankMap.values(), 0);
             const numRanks = maxRank + 1;
-            const classesByRank = Array.from({ length: numRanks }, () => []);
-            for (const [id, r] of rankMap) classesByRank[r].push(id);
 
             // 2. Compute card & note dimensions
             const { cardSizes, noteSizes } = measureCardsBatch(visibleClasses, visibleNotes);
@@ -2003,16 +2002,10 @@
             const topLevelNamespaces = [];
             const allNamespaces = [];
             const nsByPath = new Map();
-            const unnamespacedByRank = new Map();
 
             for (const [id, cls] of subMap) {
                 const rank = rankMap.get(id);
                 const segs = splitNamespacePath(cls.namespace);
-                if (segs.length === 0) {
-                    if (!unnamespacedByRank.has(rank)) unnamespacedByRank.set(rank, []);
-                    unnamespacedByRank.get(rank).push(id);
-                    continue;
-                }
 
                 let curParent = null;
                 let curPath = "";
@@ -2146,34 +2139,49 @@
                 return blocks;
             }
 
-            // Prepare row blocks inside every namespace
-            const rankHeight = new Array(numRanks).fill(0);
-            for (const ns of allNamespaces) {
-                for (const [r, ids] of ns.classesByRank) {
-                    const blocks = buildRowBlocks(ids);
-                    ns.rowBlocksByRank.set(r, blocks);
-                    for (const b of blocks) {
-                        rankHeight[r] = Math.max(rankHeight[r], b.height);
-                    }
+            // Root folders linked by inheritance share the same rows, so they form one group.
+            // The other folders are independent, and each one can go on any shelf.
+            function buildFolderGroups() {
+                const rootOf = new Map();
+                for (const root of topLevelNamespaces) {
+                    for (const id of root.allClassIds) rootOf.set(id, root);
                 }
+
+                const groupOf = new Map(topLevelNamespaces.map((root) => [root, { roots: [root] }]));
+                for (const edge of validEdges) {
+                    const target = groupOf.get(rootOf.get(edge.parent));
+                    const merged = groupOf.get(rootOf.get(edge.child));
+                    if (target === merged) continue;
+                    target.roots.push(...merged.roots);
+                    for (const root of merged.roots) groupOf.set(root, target);
+                }
+
+                return Array.from(new Set(topLevelNamespaces.map((root) => groupOf.get(root))), (group) => {
+                    // Merging changed the order of the folders: restore it
+                    const roots = topLevelNamespaces.filter((root) => groupOf.get(root) === group);
+                    const classIds = roots.flatMap((root) => root.allClassIds);
+                    const idSet = new Set(classIds);
+                    return {
+                        roots,
+                        folders: allNamespaces.filter((ns) => idSet.has(ns.allClassIds[0])),
+                        classIds,
+                        notes: visibleNotes.filter((note) => idSet.has(note.targets.find((t) => subMap.has(t)))),
+                        left: 0,
+                        right: 0,
+                        top: 0,
+                        bottom: 0
+                    };
+                });
             }
 
-            // Also support stacking large groups of unnamespaced leaves (e.g. many orphans)
-            const unnamespacedBlocksByRank = new Map();
-            for (const [r, ids] of unnamespacedByRank) {
-                const blocks =
-                    filterState.stackLeaves && ids.length >= 4
-                        ? buildRowBlocks(ids)
-                        : ids.map((id) => ({
-                              kind: "single",
-                              ids: [id],
-                              width: cardSizes.get(id).w,
-                              height: cardSizes.get(id).h
-                          }));
-                unnamespacedBlocksByRank.set(r, blocks);
-                for (const b of blocks) {
-                    rankHeight[r] = Math.max(rankHeight[r], b.height);
-                }
+            const cardX = new Map();
+            const cardY = new Map();
+            const stackedLeafMeta = new Map(); // id -> { spineX, colTopY }
+            const busLaneInfo = new Map();     // parent id -> { bandStart, bandEnd, busY }
+            const notePos = new Map();
+
+            function getCenterX(id) {
+                return cardX.get(id) + cardSizes.get(id).w / 2;
             }
 
             // Compute namespace vertical padding stacks
@@ -2188,42 +2196,8 @@
                 ns.topStack = LAYOUT.NS_PAD_TOP + maxChildTop;
                 ns.bottomStack = LAYOUT.NS_PAD_BOTTOM + maxChildBottom;
             }
-            topLevelNamespaces.forEach(computeNsStacks);
 
-            // Compute Y coordinate for each rank and bus lane bands between ranks
-            const rankOpenPad = new Array(numRanks).fill(0);
-            const rankClosePad = new Array(numRanks).fill(0);
-            for (const ns of allNamespaces) {
-                rankOpenPad[ns.minRank] = Math.max(rankOpenPad[ns.minRank], ns.topStack + LAYOUT.NS_PILL_CLEARANCE);
-                rankClosePad[ns.maxRank] = Math.max(rankClosePad[ns.maxRank], ns.bottomStack + 4);
-            }
-
-            const busLaneInfo = new Map();
-            const rankY = new Array(numRanks).fill(0);
-
-            for (let r = 0; r < numRanks - 1; r++) {
-                const parentsOnRank = classesByRank[r].filter(
-                    (id) => (childrenByParent.get(id) || []).length > 0
-                );
-                const topSafe = Math.max(LAYOUT.ARROW_HEIGHT + 14, rankClosePad[r] + 10);
-                // Cap bus band growth on very dense ranks to keep vertical spacing clean
-                const laneCountCapped = Math.min(parentsOnRank.length, 10);
-                const busBand = Math.max(30, laneCountCapped * LAYOUT.BUS_LANE_STEP + 16);
-                const bottomSafe = Math.max(14, rankOpenPad[r + 1]);
-
-                rankY[r + 1] = rankY[r] + rankHeight[r] + topSafe + busBand + bottomSafe;
-
-                parentsOnRank.forEach((parentId, laneIndex) => {
-                    busLaneInfo.set(parentId, {
-                        rank: r,
-                        laneIndex,
-                        bandStart: rankY[r] + rankHeight[r] + topSafe,
-                        bandEnd: rankY[r + 1] - bottomSafe
-                    });
-                });
-            }
-
-            // 5. Measure namespace widths bottom-up
+            // Measure namespace widths bottom-up
             function measureNsWidth(ns) {
                 let childrenSum = 0;
                 for (const child of ns.children) {
@@ -2231,31 +2205,6 @@
                     childrenSum += child.width;
                 }
                 if (ns.children.length > 1) childrenSum += (ns.children.length - 1) * LAYOUT.NS_GAP_X;
-
-                const ranksInNs = new Set(ns.rowBlocksByRank.keys());
-                for (const child of ns.children) {
-                    for (let r = child.minRank; r <= child.maxRank; r++) ranksInNs.add(r);
-                }
-
-                let maxRowW = 0;
-                for (const r of ranksInNs) {
-                    const blocks = ns.rowBlocksByRank.get(r) || [];
-                    const activeChildren = ns.children.filter((c) => r >= c.minRank && r <= c.maxRank);
-                    let rowW = 0;
-                    let parts = 0;
-                    for (const b of blocks) {
-                        rowW += b.width;
-                        parts++;
-                    }
-                    for (const c of activeChildren) {
-                        rowW += c.width;
-                        parts++;
-                    }
-                    if (parts > 1) {
-                        rowW += (parts - 1) * (activeChildren.length > 0 ? LAYOUT.NS_GAP_X : LAYOUT.CARD_GAP_X);
-                    }
-                    maxRowW = Math.max(maxRowW, rowW);
-                }
 
                 // Direct classes get their own column, to the right of every child namespace
                 let directW = 0;
@@ -2266,16 +2215,11 @@
                 }
                 ns.directColumnW = ns.children.length > 0 && directW > 0 ? directW + LAYOUT.NS_GAP_X : 0;
 
-                ns.innerWidth = Math.max(maxRowW, childrenSum + ns.directColumnW);
+                ns.innerWidth = ns.children.length > 0 ? childrenSum + ns.directColumnW : directW;
                 ns.width = ns.innerWidth + 2 * LAYOUT.NS_PAD_X;
             }
-            topLevelNamespaces.forEach(measureNsWidth);
 
-            // 6. Place cards inside namespaces (and record stack spine X positions)
-            const cardX = new Map();
-            const cardY = new Map();
-            const stackedLeafMeta = new Map(); // id -> { spineX, colTopY }
-
+            // Place the cards of a block (and record stack spine X positions)
             function placeBlock(block, leftX, topY) {
                 if (block.kind === "single") {
                     const id = block.ids[0];
@@ -2295,35 +2239,21 @@
                 }
             }
 
-            function placeNsSubtree(ns, startX) {
-                ns.left = startX;
-                ns.right = startX + ns.width;
-                const innerLeft = ns.left + LAYOUT.NS_PAD_X;
-                const innerRight = ns.right - LAYOUT.NS_PAD_X;
+            function placeNsSubtree(ns, startX, rankY) {
+                const innerLeft = startX + LAYOUT.NS_PAD_X;
 
-                if (ns.children.length > 0) {
-                    const childrenSum =
-                        ns.children.reduce((acc, c) => acc + c.width, 0) +
-                        (ns.children.length - 1) * LAYOUT.NS_GAP_X +
-                        ns.directColumnW;
-                    let cursorX = innerLeft + (ns.innerWidth - childrenSum) / 2;
-                    for (const child of ns.children) {
-                        placeNsSubtree(child, cursorX);
-                        cursorX += child.width + LAYOUT.NS_GAP_X;
-                    }
+                let directX = innerLeft;
+                for (const child of ns.children) {
+                    placeNsSubtree(child, directX, rankY);
+                    directX += child.width + LAYOUT.NS_GAP_X;
                 }
 
                 for (const [r, blocks] of ns.rowBlocksByRank) {
-                    const totalBlocksW =
-                        blocks.reduce((acc, b) => acc + b.width, 0) +
-                        Math.max(0, blocks.length - 1) * LAYOUT.CARD_GAP_X;
-
-                    let cursorX;
+                    let cursorX = directX;
                     if (ns.children.length === 0) {
-                        cursorX = innerLeft + (innerRight - innerLeft - totalBlocksW) / 2;
-                    } else {
-                        const rightmostChild = Math.max(...ns.children.map((c) => c.right));
-                        cursorX = rightmostChild + LAYOUT.NS_GAP_X;
+                        const rowW =
+                            blocks.reduce((acc, b) => acc + b.width, 0) + (blocks.length - 1) * LAYOUT.CARD_GAP_X;
+                        cursorX = innerLeft + (ns.innerWidth - rowW) / 2;
                     }
 
                     for (const b of blocks) {
@@ -2333,163 +2263,7 @@
                 }
             }
 
-            let nsCursorX = 0;
-            for (const topNs of topLevelNamespaces) {
-                placeNsSubtree(topNs, nsCursorX);
-                nsCursorX += topNs.width + LAYOUT.OUTER_NS_GAP_X;
-            }
-
-            // 7. Place unnamespaced blocks via barycenter centering (bottom-up then top-down)
-            function getCenterX(id) {
-                return cardX.get(id) + cardSizes.get(id).w / 2;
-            }
-
-            function avgCenterX(ids) {
-                const placed = ids.filter((id) => cardX.has(id));
-                if (placed.length === 0) return null;
-                return placed.reduce((acc, id) => acc + getCenterX(id), 0) / placed.length;
-            }
-
-            function shiftBlockX(block, dx) {
-                for (const id of block.ids) {
-                    cardX.set(id, cardX.get(id) + dx);
-                    if (stackedLeafMeta.has(id)) {
-                        stackedLeafMeta.get(id).spineX += dx;
-                    }
-                }
-            }
-
-            // Bottom-up pass centers unnamespaced parents over their children
-            for (let r = numRanks - 1; r >= 0; r--) {
-                for (const b of unnamespacedBlocksByRank.get(r) || []) {
-                    if (b.kind !== "single") continue;
-                    const id = b.ids[0];
-                    const targetCenter = avgCenterX(childrenByParent.get(id) || []);
-                    if (targetCenter !== null) {
-                        placeBlock(b, targetCenter - b.width / 2, rankY[r]);
-                    }
-                }
-            }
-
-            // Top-down pass places remaining unnamespaced blocks under their parents or sequentially
-            for (let r = 0; r < numRanks; r++) {
-                for (const b of unnamespacedBlocksByRank.get(r) || []) {
-                    if (cardX.has(b.ids[0])) continue;
-                    const parentList = b.ids.flatMap((id) => parentsByChild.get(id) || []);
-                    const targetCenter = avgCenterX(parentList);
-                    if (targetCenter !== null) {
-                        placeBlock(b, targetCenter - b.width / 2, rankY[r]);
-                    } else {
-                        placeBlock(b, nsCursorX, rankY[r]);
-                        nsCursorX += b.width + LAYOUT.CARD_GAP_X;
-                    }
-                }
-            }
-
-            function shiftNsRigid(ns, dx) {
-                ns.left += dx;
-                ns.right += dx;
-                for (const [, ids] of ns.classesByRank) {
-                    for (const id of ids) {
-                        cardX.set(id, cardX.get(id) + dx);
-                        if (stackedLeafMeta.has(id)) stackedLeafMeta.get(id).spineX += dx;
-                    }
-                }
-                for (const child of ns.children) shiftNsRigid(child, dx);
-            }
-
-            // Resolve horizontal overlaps per rank
-            for (let pass = 0; pass < 8; pass++) {
-                let moved = false;
-
-                for (let r = 0; r < numRanks; r++) {
-                    const items = [];
-
-                    for (const b of unnamespacedBlocksByRank.get(r) || []) {
-                        const left = cardX.get(b.ids[0]);
-                        items.push({
-                            kind: "block",
-                            block: b,
-                            left,
-                            right: left + b.width,
-                            gapAfter: LAYOUT.CARD_GAP_X
-                        });
-                    }
-
-                    for (const topNs of topLevelNamespaces) {
-                        if (r >= topNs.minRank && r <= topNs.maxRank) {
-                            items.push({
-                                kind: "ns",
-                                ns: topNs,
-                                left: topNs.left,
-                                right: topNs.right,
-                                gapAfter: LAYOUT.NS_GAP_X + 14
-                            });
-                        }
-                    }
-
-                    items.sort((a, b) => a.left - b.left);
-
-                    for (let i = 1; i < items.length; i++) {
-                        const prev = items[i - 1];
-                        const curr = items[i];
-                        const minLeft = prev.right + prev.gapAfter;
-                        if (curr.left < minLeft - 0.5) {
-                            const dx = minLeft - curr.left;
-                            if (curr.kind === "block") shiftBlockX(curr.block, dx);
-                            else shiftNsRigid(curr.ns, dx);
-                            curr.left += dx;
-                            curr.right += dx;
-                            moved = true;
-                        }
-                    }
-                }
-
-                if (!moved) break;
-            }
-
-            // Re-center single unnamespaced parents over their final children when safe
-            for (let r = numRanks - 1; r >= 0; r--) {
-                const singles = (unnamespacedBlocksByRank.get(r) || []).filter((b) => b.kind === "single");
-                singles.sort((a, b) => cardX.get(a.ids[0]) - cardX.get(b.ids[0]));
-
-                for (let i = 0; i < singles.length; i++) {
-                    const id = singles[i].ids[0];
-                    const targetCenter = avgCenterX(childrenByParent.get(id) || []);
-                    if (targetCenter === null) continue;
-
-                    const w = singles[i].width;
-                    const desiredLeft = targetCenter - w / 2;
-                    const minLeft =
-                        i > 0 ? cardX.get(singles[i - 1].ids[0]) + singles[i - 1].width + LAYOUT.CARD_GAP_X : -Infinity;
-                    const maxRight =
-                        i < singles.length - 1 ? cardX.get(singles[i + 1].ids[0]) - LAYOUT.CARD_GAP_X : Infinity;
-
-                    if (desiredLeft >= minLeft && desiredLeft + w <= maxRight) {
-                        cardX.set(id, desiredLeft);
-                    }
-                }
-            }
-
-            // Order bus lanes left-to-right per rank
-            for (let r = 0; r < numRanks - 1; r++) {
-                const parentsOnRank = classesByRank[r]
-                    .filter((id) => busLaneInfo.has(id))
-                    .sort((a, b) => getCenterX(a) - getCenterX(b));
-
-                parentsOnRank.forEach((parentId, idx) => {
-                    const info = busLaneInfo.get(parentId);
-                    const span = Math.max(0, info.bandEnd - info.bandStart);
-                    const slotCount = Math.min(parentsOnRank.length, 10);
-                    const slotIdx = idx % slotCount;
-                    info.busY =
-                        slotCount === 1
-                            ? info.bandStart + span / 2
-                            : info.bandStart + (span * slotIdx) / (slotCount - 1);
-                });
-            }
-
-            // 8. Finalize exact namespace bounding boxes
+            // Compute exact namespace bounding boxes
             function updateNsBounds(ns) {
                 let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
 
@@ -2517,74 +2291,191 @@
                 ns.top = minY - LAYOUT.NS_PAD_TOP;
                 ns.bottom = maxY + LAYOUT.NS_PAD_BOTTOM;
             }
-            topLevelNamespaces.forEach(updateNsBounds);
 
-            // 9. Place shared notes cleanly below their target cards/namespaces
-            const notePos = new Map();
-            const placedNoteRects = [];
-            const globalMaxBottom = Math.max(
-                ...Array.from(subMap.keys()).map((id) => cardY.get(id) + cardSizes.get(id).h),
-                ...topLevelNamespaces.map((ns) => ns.bottom),
-                0
-            );
+            // Place the notes of a group below their targets, clear of folders and inheritance lines
+            function placeGroupNotes(group) {
+                const obstacles = group.folders.map(({ left, right, top, bottom }) => ({ left, right, top, bottom }));
+                for (const id of group.classIds) {
+                    const info = busLaneInfo.get(id);
+                    if (!info) continue;
+                    const xs = [id, ...childrenByParent.get(id)].map((other) =>
+                        stackedLeafMeta.has(other) ? stackedLeafMeta.get(other).spineX : getCenterX(other)
+                    );
+                    obstacles.push({
+                        left: Math.min(...xs),
+                        right: Math.max(...xs),
+                        top: info.busY,
+                        bottom: info.busY
+                    });
+                }
 
-            function overlapsNoteObstacle(left, top, right, bottom) {
-                for (const id of subMap.keys()) {
-                    const x = cardX.get(id);
-                    const y = cardY.get(id);
-                    const { w, h } = cardSizes.get(id);
-                    if (left < x + w + 16 && right > x - 16 && top < y + h + 16 && bottom > y - 16) return true;
+                for (const note of group.notes) {
+                    const targets = note.targets.filter((t) => group.classIds.includes(t));
+                    const { w, h } = noteSizes.get(note.id);
+                    const left = targets.reduce((acc, id) => acc + getCenterX(id), 0) / targets.length - w / 2;
+                    let top = Math.max(...targets.map((id) => cardY.get(id) + cardSizes.get(id).h)) + LAYOUT.NOTE_GAP_Y;
+
+                    // Move down until nothing is in the way
+                    let blocker;
+                    do {
+                        blocker = obstacles.find(
+                            (o) =>
+                                left < o.right + 16 &&
+                                left + w > o.left - 16 &&
+                                top < o.bottom + 16 &&
+                                top + h > o.top - 16
+                        );
+                        if (blocker) top = blocker.bottom + LAYOUT.NOTE_GAP_Y;
+                    } while (blocker);
+
+                    notePos.set(note.id, { x: left, y: top });
+                    obstacles.push({ left, right: left + w, top, bottom: top + h });
                 }
-                for (const ns of allNamespaces) {
-                    if (left < ns.right + 16 && right > ns.left - 16 && top < ns.bottom + 16 && bottom > ns.top - 16) {
-                        return true;
-                    }
-                }
-                for (const nr of placedNoteRects) {
-                    if (
-                        left < nr.right + LAYOUT.NOTE_GAP_X &&
-                        right > nr.left - LAYOUT.NOTE_GAP_X &&
-                        top < nr.bottom + 16 &&
-                        bottom > nr.top - 16
-                    ) {
-                        return true;
-                    }
-                }
-                return false;
             }
 
-            for (const note of visibleNotes) {
-                const targets = (note.targets || []).filter((t) => subMap.has(t));
-                const { w, h } = noteSizes.get(note.id);
+            // 5. Lay out each group on its own, with its own row heights
+            function layoutGroup(group) {
+                const numGroupRanks = Math.max(...group.roots.map((root) => root.maxRank)) + 1;
+                const rankHeight = new Array(numGroupRanks).fill(0);
+                const rankOpenPad = new Array(numGroupRanks).fill(0);
+                const rankClosePad = new Array(numGroupRanks).fill(0);
+                const rankY = new Array(numGroupRanks).fill(0);
 
-                let centerX = 0;
-                let preferredTop = globalMaxBottom + LAYOUT.NOTE_GAP_Y;
-
-                if (targets.length > 0) {
-                    centerX = targets.reduce((acc, id) => acc + getCenterX(id), 0) / targets.length;
-                    let clearBottom = Math.max(...targets.map((id) => cardY.get(id) + cardSizes.get(id).h));
-                    for (const ns of allNamespaces) {
-                        if (targets.some((t) => ns.allClassIds.includes(t))) {
-                            clearBottom = Math.max(clearBottom, ns.bottom);
-                        }
+                group.roots.forEach(computeNsStacks);
+                for (const ns of group.folders) {
+                    for (const [r, ids] of ns.classesByRank) {
+                        const blocks = buildRowBlocks(ids);
+                        ns.rowBlocksByRank.set(r, blocks);
+                        rankHeight[r] = Math.max(rankHeight[r], ...blocks.map((b) => b.height));
                     }
-                    preferredTop = clearBottom + LAYOUT.NOTE_GAP_Y;
+                    rankOpenPad[ns.minRank] = Math.max(rankOpenPad[ns.minRank], ns.topStack + LAYOUT.NS_PILL_CLEARANCE);
+                    rankClosePad[ns.maxRank] = Math.max(rankClosePad[ns.maxRank], ns.bottomStack + 4);
+                }
+                group.roots.forEach(measureNsWidth);
+
+                // Compute Y coordinate for each rank and bus lane bands between ranks
+                const parentsByRank = [];
+                for (let r = 0; r < numGroupRanks - 1; r++) {
+                    const parentsOnRank = group.classIds.filter(
+                        (id) => rankMap.get(id) === r && childrenByParent.get(id).length > 0
+                    );
+                    const topSafe = Math.max(LAYOUT.ARROW_HEIGHT + 14, rankClosePad[r] + 10);
+                    // Cap bus band growth on very dense ranks to keep vertical spacing clean
+                    const laneCountCapped = Math.min(parentsOnRank.length, 10);
+                    const busBand = Math.max(30, laneCountCapped * LAYOUT.BUS_LANE_STEP + 16);
+                    const bottomSafe = Math.max(14, rankOpenPad[r + 1]);
+
+                    rankY[r + 1] = rankY[r] + rankHeight[r] + topSafe + busBand + bottomSafe;
+
+                    for (const parentId of parentsOnRank) {
+                        busLaneInfo.set(parentId, {
+                            bandStart: rankY[r] + rankHeight[r] + topSafe,
+                            bandEnd: rankY[r + 1] - bottomSafe,
+                            busY: 0
+                        });
+                    }
+                    parentsByRank.push(parentsOnRank);
                 }
 
-                let left = centerX - w / 2;
-                let top = preferredTop;
-                if (overlapsNoteObstacle(left, top, left + w, top + h)) {
-                    top = globalMaxBottom + LAYOUT.NOTE_GAP_Y;
-                    while (overlapsNoteObstacle(left, top, left + w, top + h)) {
-                        left += w + LAYOUT.NOTE_GAP_X;
-                    }
+                let cursorX = 0;
+                for (const root of group.roots) {
+                    placeNsSubtree(root, cursorX, rankY);
+                    cursorX += root.width + LAYOUT.OUTER_NS_GAP_X;
+                }
+                group.roots.forEach(updateNsBounds);
+
+                // Order bus lanes left-to-right per rank
+                for (const parentsOnRank of parentsByRank) {
+                    parentsOnRank.sort((a, b) => getCenterX(a) - getCenterX(b));
+                    parentsOnRank.forEach((parentId, idx) => {
+                        const info = busLaneInfo.get(parentId);
+                        const span = Math.max(0, info.bandEnd - info.bandStart);
+                        const slotCount = Math.min(parentsOnRank.length, 10);
+                        const slotIdx = idx % slotCount;
+                        info.busY =
+                            slotCount === 1
+                                ? info.bandStart + span / 2
+                                : info.bandStart + (span * slotIdx) / (slotCount - 1);
+                    });
                 }
 
-                notePos.set(note.id, { x: left, y: top });
-                placedNoteRects.push({ left, top, right: left + w, bottom: top + h });
+                placeGroupNotes(group);
+
+                const noteRects = group.notes.map((note) => {
+                    const { x, y } = notePos.get(note.id);
+                    const { w, h } = noteSizes.get(note.id);
+                    return { left: x, right: x + w, top: y, bottom: y + h };
+                });
+                const rects = [...group.roots, ...noteRects];
+                group.left = Math.min(...rects.map((rect) => rect.left));
+                group.right = Math.max(...rects.map((rect) => rect.right));
+                group.top = Math.min(...rects.map((rect) => rect.top));
+                group.bottom = Math.max(...rects.map((rect) => rect.bottom));
             }
 
-            // 10. Normalize world coordinates to clean positive padding
+            // 6. Put the groups on shelves, in folder order, with the width that gives the best zoom
+            function packGroups(maxWidth) {
+                const spots = [];
+                let x = 0, y = 0, shelfH = 0, width = 0;
+                for (const group of groups) {
+                    const w = group.right - group.left;
+                    if (x > 0 && x + w > maxWidth) {
+                        x = 0;
+                        y += shelfH + LAYOUT.GROUP_GAP_Y;
+                        shelfH = 0;
+                    }
+                    spots.push({ group, x, y });
+                    width = Math.max(width, x + w);
+                    shelfH = Math.max(shelfH, group.bottom - group.top);
+                    x += w + LAYOUT.OUTER_NS_GAP_X;
+                }
+                return { spots, scale: computeFitScale(width, y + shelfH) };
+            }
+
+            function moveGroup(group, dx, dy) {
+                for (const id of group.classIds) {
+                    cardX.set(id, cardX.get(id) + dx);
+                    cardY.set(id, cardY.get(id) + dy);
+                    const stack = stackedLeafMeta.get(id);
+                    if (stack) {
+                        stack.spineX += dx;
+                        stack.colTopY += dy;
+                    }
+                    const info = busLaneInfo.get(id);
+                    if (info) info.busY += dy;
+                }
+                for (const ns of group.folders) {
+                    ns.left += dx;
+                    ns.right += dx;
+                    ns.top += dy;
+                    ns.bottom += dy;
+                }
+                for (const note of group.notes) {
+                    const pos = notePos.get(note.id);
+                    pos.x += dx;
+                    pos.y += dy;
+                }
+            }
+
+            const groups = buildFolderGroups();
+            groups.forEach(layoutGroup);
+
+            // A shelf always holds consecutive groups, so these are the only useful widths
+            let bestPacking = null;
+            for (let first = 0; first < groups.length; first++) {
+                let width = 0;
+                for (let last = first; last < groups.length; last++) {
+                    width += groups[last].right - groups[last].left;
+                    const packing = packGroups(width);
+                    if (!bestPacking || packing.scale > bestPacking.scale) bestPacking = packing;
+                    width += LAYOUT.OUTER_NS_GAP_X;
+                }
+            }
+            for (const { group, x, y } of bestPacking.spots) {
+                moveGroup(group, x - group.left, y - group.top);
+            }
+
+            // 7. Normalize world coordinates to clean positive padding
             let minStageX = Infinity, maxStageX = -Infinity, minStageY = Infinity, maxStageY = -Infinity;
 
             for (const id of subMap.keys()) {
@@ -2671,7 +2562,7 @@
                 shiftedBusY.set(parentId, info.busY + shiftY);
             }
 
-            // 11. Precompute edge paths & AABBs once for ultra-fast Canvas culling
+            // 8. Precompute edge paths & AABBs once for ultra-fast Canvas culling
             const { edges, arrowheads } = buildEdgeGeometry(
                 cardBoxes,
                 cardList,
@@ -3325,11 +3216,13 @@
                 // Render readable title when zoom is still moderate
                 if (viewState.scale >= 0.16) {
                     ctx.fillStyle = palette.textPrimary;
-                    ctx.font = '700 18px ui-monospace, SFMono-Regular, "JetBrains Mono", Consolas, monospace';
+                    ctx.font = '700 28px ui-monospace, SFMono-Regular, "JetBrains Mono", Consolas, monospace';
                     ctx.textBaseline = "middle";
-                    const maxChars = 22;
-                    const label = cls.id.length > maxChars ? cls.id.slice(0, maxChars - 1) + "…" : cls.id;
-                    ctx.fillText(label, box.x + 14, box.y + box.h * 0.45);
+                    // Shrink long names to fit the card
+                    const nameFit = Math.min(1, (box.w - 28) / ctx.measureText(cls.id).width);
+                    ctx.translate(box.x + 14, box.y + box.h * 0.45);
+                    ctx.scale(nameFit, nameFit);
+                    ctx.fillText(cls.id, 0, 0);
                 }
 
                 ctx.restore();
@@ -3466,28 +3359,30 @@
 
             // 5. Namespace pill labels (Layer 3 — always crisp above edges)
             if (viewState.scale >= 0.16) {
-                ctx.font = '600 11px ui-monospace, SFMono-Regular, "JetBrains Mono", Consolas, monospace';
                 ctx.textBaseline = "middle";
                 for (const ns of activeLayout.namespaces) {
                     if (ns.right < visMinX || ns.left > visMaxX || ns.bottom < visMinY || ns.top > visMaxY) {
                         continue;
                     }
                     const theme = palette.ns[ns.theme] || palette.ns.blue;
+                    // Root folders get a bigger label in the far view
+                    const zoom = ns.depth === 0 && viewState.scale < LAYOUT.LOD_DOM_MIN_SCALE ? 2 : 1;
+                    ctx.font = `600 ${11 * zoom}px ui-monospace, SFMono-Regular, "JetBrains Mono", Consolas, monospace`;
                     const textW = ctx.measureText(ns.name).width;
-                    const pillW = textW + 20;
-                    const pillH = 22;
+                    const pillW = textW + 20 * zoom;
+                    const pillH = 22 * zoom;
                     const pillX = ns.left + 16;
                     const pillY = ns.top - pillH / 2;
 
-                    drawRoundedRectPath(ctx, pillX, pillY, pillW, pillH, 11);
+                    drawRoundedRectPath(ctx, pillX, pillY, pillW, pillH, pillH / 2);
                     ctx.fillStyle = palette.bgCanvas;
                     ctx.fill();
                     ctx.strokeStyle = theme.border;
-                    ctx.lineWidth = 1;
+                    ctx.lineWidth = zoom;
                     ctx.stroke();
 
                     ctx.fillStyle = theme.accent;
-                    ctx.fillText(ns.name, pillX + 10, ns.top + 0.5);
+                    ctx.fillText(ns.name, pillX + 10 * zoom, ns.top + 0.5);
                 }
             }
 
@@ -4130,21 +4025,35 @@
             viewState.animId = requestAnimationFrame(step);
         }
 
+        // Free area of the viewport, between the toolbar and the bottom badges
+        function getFitArea() {
+            const top = 66;
+            const bottom = 42;
+            return {
+                top,
+                w: Math.max(100, viewportEl.clientWidth - 32),
+                h: Math.max(100, viewportEl.clientHeight - top - bottom)
+            };
+        }
+
+        // Zoom that shows a whole diagram, given its size without the stage padding
+        function computeFitScale(contentW, contentH) {
+            const area = getFitArea();
+            return Math.min(
+                area.w / (contentW + LAYOUT.STAGE_PAD_X * 2),
+                area.h / (contentH + LAYOUT.STAGE_PAD_TOP + LAYOUT.STAGE_PAD_BOTTOM)
+            );
+        }
+
         function fitToScreen() {
             cancelCameraAnimation();
             if (activeLayout.stageW === 0 || activeLayout.stageH === 0) return;
 
-            const vw = viewportEl.clientWidth;
-            const vh = viewportEl.clientHeight;
-            const topReserve = 66;
-            const bottomReserve = 42;
-            const availW = Math.max(100, vw - 32);
-            const availH = Math.max(100, vh - topReserve - bottomReserve);
-
-            const scale = Math.min(1, Math.min(availW / activeLayout.stageW, availH / activeLayout.stageH));
+            const area = getFitArea();
+            const scale = Math.min(1, area.w / activeLayout.stageW, area.h / activeLayout.stageH);
             viewState.scale = Math.max(0.06, scale);
-            viewState.x = (vw - activeLayout.stageW * viewState.scale) / 2;
-            viewState.y = topReserve + (availH - activeLayout.stageH * viewState.scale) / 2;
+            viewState.x = (viewportEl.clientWidth - activeLayout.stageW * viewState.scale) / 2;
+            viewState.y = area.top + (area.h - activeLayout.stageH * viewState.scale) / 2;
             updateZoomReadout();
             scheduleRender();
         }

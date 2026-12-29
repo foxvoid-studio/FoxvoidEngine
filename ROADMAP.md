@@ -389,11 +389,17 @@ Ajouté au 2.5. **À faire juste après le 2.5, avant le 2.6** : le schéma publ
   - Ajouté au ticket : `viewer.html` est remplacé par une nouvelle version (recherche, filtres, inspecteur). Son placement faisait chevaucher des dossiers voisins, c'est corrigé.
   - Vérification : rendu dans Edge sans chevauchement en modes Compact et Detailed. Le build MkDocs et les workflows n'ont pas été lancés.
 
-### [ ] 2.14 — Schéma d'architecture lisible à l'ouverture
+### [x] 2.14 — Schéma d'architecture lisible à l'ouverture
 Ajouté au 2.12. Pas urgent.
 - Le schéma complet fait environ 11 500 px de large et s'ouvre à environ 11 % de zoom. Allonger les colonnes ne suffit pas (12,5 % au mieux dans un essai).
 - Piste : placer sur une deuxième rangée les dossiers sans lien d'héritage avec les autres (`core`, `input`, `network`, `editor`).
 - **Fini quand :** le schéma s'ouvre à un zoom nettement plus élevé, sans chevauchement de cartes ni de dossiers.
+- **Fait le 2026-12-29.** Seul `viewer.html` a changé. Notes :
+  - Le schéma s'ouvre à 29,7 % de zoom au lieu de 13,5 % en 1920×1080 (19,4 % au lieu de 8,8 % en 1366×768). Le mode Detailed passe de 13,1 % à 18,9 %.
+  - Les dossiers racine liés par héritage forment un groupe, calculé sur les classes visibles : aucune liste de dossiers à tenir à jour. Les groupes sont rangés sur plusieurs rangées, dans l'ordre des dossiers, avec la largeur qui donne le meilleur zoom. Redimensionner la fenêtre ne recalcule pas les rangées.
+  - En vue éloignée, les noms des classes et des dossiers racine sont agrandis. Ceux des sous-dossiers restent trop petits pour être lus.
+  - Ajoutés au ticket : la note « One frame » ne cache plus la ligne d'héritage de `Component` ; le code qui plaçait des classes sans dossier est supprimé, car le générateur donne toujours un dossier.
+  - Vérification, sur une copie du dépôt : Chromium headless, trois tailles de fenêtre et six affichages (modes et filtres), sans chevauchement de cartes, de notes ni de dossiers. N'ont pas été testés : Firefox, le thème clair, les clics et le build MkDocs.
 
 ### [x] 2.15 — Fermer l'éditeur pendant un export
 Ajouté au 2.6. Hypothèse issue de la lecture du code, **à confirmer** en premier.
