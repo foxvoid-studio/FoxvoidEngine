@@ -6,6 +6,7 @@
 #include <cctype>
 #include <cstring>
 #include "commands/CommandHistory.hpp"
+#include "core/Engine.hpp"
 #include "core/utils/ProjectSettings.hpp"
 #include <portable-file-dialogs.h>
 #include <extras/IconsFontAwesome6.h>
@@ -13,57 +14,58 @@
 #include "build/Build.hpp"
 #include "build/IBuilder.hpp"
 
-void MainMenuBar::Draw(Scene& activeScene, std::string& currentScenePath, bool& isRunning, GameObject*& selectedObject, InputSettingsPanel& inputPanel, GameStatePanel& gameStatePanel, bool& showGlobalGrid) {
+void MainMenuBar::SaveScene(const Scene& activeScene, std::string& currentScenePath, SceneDocument& sceneDocument) {
+    if (currentScenePath.empty()) {
+        m_openSavePopup = true;
+    } else {
+        sceneDocument.Save(activeScene, currentScenePath, currentScenePath);
+    }
+}
+
+void MainMenuBar::Draw(Scene& activeScene, std::string& currentScenePath, SceneDocument& sceneDocument, bool sceneShortcuts, bool& quitRequested, InputSettingsPanel& inputPanel, GameStatePanel& gameStatePanel, bool& showGlobalGrid) {
     // Global Shortcuts
     ImGuiIO& io = ImGui::GetIO();
+    const bool canUseShortcuts = sceneShortcuts && io.KeyCtrl && !io.WantTextInput;
+
+    // During Play, the scene is the running game: it must not replace the edited scene in the file
+    const bool isPlaying = Engine::Get()->IsPlaying();
 
     // Check for Ctrl + S (and make sure we aren't currently typing in a text input box!)
-    if (io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_S) && !io.WantTextInput) {
-        if (currentScenePath.empty()) {
-            m_openSavePopup = true; // Open the Save As window
-        } else {
-            activeScene.SaveToFile(currentScenePath);
-            std::cout << "[Editor] Scene saved via shortcut to " << currentScenePath << std::endl;
-        }
+    if (canUseShortcuts && !isPlaying && ImGui::IsKeyPressed(ImGuiKey_S)) {
+        SaveScene(activeScene, currentScenePath, sceneDocument);
     }
 
     // Check for Ctrl + Z (QWERTY) or Ctrl + W (AZERTY) for Undo
-    if (io.KeyCtrl && (ImGui::IsKeyPressed(ImGuiKey_Z) || ImGui::IsKeyPressed(ImGuiKey_W)) && !io.WantTextInput) {
+    if (canUseShortcuts && (ImGui::IsKeyPressed(ImGuiKey_Z) || ImGui::IsKeyPressed(ImGuiKey_W))) {
         CommandHistory::Undo();
     }
 
     // Check for Ctrl + Y (Redo)
-    if (io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_Y) && !io.WantTextInput) {
+    if (canUseShortcuts && ImGui::IsKeyPressed(ImGuiKey_Y)) {
         CommandHistory::Redo();
     }
     
     // Draw the top menu bar
     if (ImGui::BeginMainMenuBar()) {
         if (ImGui::BeginMenu("File")) {
+            ImGui::BeginDisabled(isPlaying);
+
             // New scene
             if (ImGui::MenuItem("New Scene")) {
-                activeScene.Clear();
-                currentScenePath = ""; // Reset the path
-                selectedObject = nullptr; // Deselect anything
+                m_newSceneRequested = true;
             }
 
             // Save scene
             if (ImGui::MenuItem("Save Scene", "Ctrl+S")) {
-                if (currentScenePath.empty()) {
-                    // If it's a new scene, open the "Save As" popup
-                    m_openSavePopup = true;
-                }
-                else {
-                    // Otherwise, just overwrite the current file
-                    activeScene.SaveToFile(currentScenePath);
-                    std::cout << "[Editor] Scene saved to " << currentScenePath << std::endl;
-                }
+                SaveScene(activeScene, currentScenePath, sceneDocument);
             }
 
             // Save scene as
             if (ImGui::MenuItem("Save Scene as...")) {
                 m_openSavePopup = true;
             }
+
+            ImGui::EndDisabled();
 
             ImGui::EndMenu();
         }
@@ -123,23 +125,23 @@ void MainMenuBar::Draw(Scene& activeScene, std::string& currentScenePath, bool& 
     if (m_openSavePopup) {
         ImGui::OpenPopup("Save Scene As...");
         m_openSavePopup = false; // Reset flag immediately so it doesn't try to open every frame
+        m_saveFailed = false;
     }
 
     // Draw the Save As modal window
     if (ImGui::BeginPopupModal("Save Scene As...", NULL, ImGuiWindowFlags_AlwaysAutoResize)) {
-        static char nameBuffer[128] = "NewScene";
-        ImGui::InputText("Scene Name", nameBuffer, IM_ARRAYSIZE(nameBuffer));
+        m_sceneNameField.Draw();
 
-        if (ImGui::Button("Save", ImVec2(120, 0))) {
-            std::filesystem::create_directories("assets/scenes");
-            
-            // Construct the path and force the .scene extension
-            currentScenePath = std::string("assets/scenes/") + nameBuffer + ".scene";
-            activeScene.SaveToFile(currentScenePath);
-            
-            std::cout << "[Editor] Scene saved as " << currentScenePath << std::endl;
-            ImGui::CloseCurrentPopup();
+        if (m_saveFailed) {
+            ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.4f, 1.0f), ICON_FA_TRIANGLE_EXCLAMATION " Could not save the scene. See the console.");
         }
+
+        ImGui::BeginDisabled(m_sceneNameField.IsEmpty());
+        if (ImGui::Button(m_sceneNameField.FileExists() ? "Overwrite###Save" : "Save###Save", ImVec2(120, 0))) {
+            m_saveFailed = !sceneDocument.Save(activeScene, currentScenePath, m_sceneNameField.GetPath());
+            if (!m_saveFailed) ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndDisabled();
 
         ImGui::SameLine();
         
@@ -345,9 +347,11 @@ void MainMenuBar::Draw(Scene& activeScene, std::string& currentScenePath, bool& 
             ImGui::TextColored(ImVec4(1.0f, 0.8f, 0.2f, 1.0f), ICON_FA_TRIANGLE_EXCLAMATION " Quitting will interrupt the export.");
 
             if (ImGui::Button("Interrupt and quit")) {
-                // The editor waits for the export thread when it is destroyed
+                // The editor waits for the export thread when it is destroyed.
+                // It may still ask about unsaved changes before quitting.
                 Build::Cancel();
-                isRunning = false;
+                m_confirmQuit = false;
+                quitRequested = true;
             }
             ImGui::SameLine();
             if (ImGui::Button("Continue export")) {

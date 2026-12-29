@@ -7,15 +7,10 @@
 #include <filesystem>
 #include <iostream>
 #include <unordered_map>
+#include <utility>
 #include <pybind11/pybind11.h>
 #include <raylib.h>
-#include "scene/Scene.hpp"
 #include "scene/GameObject.hpp"
-
-#include "editor/EditorViewMode.hpp"
-
-class CodeEditorPanel;
-class PrefabEditorPanel;
 
 namespace fs = std::filesystem;
 
@@ -31,11 +26,15 @@ class ProjectPanel {
         ProjectPanel() = default;
         ~ProjectPanel();
     
-        void Draw(Scene& activeScene, GameObject*& selectedObject, pybind11::object& selectedAsset, std::string& selectedAssetPath, const fs::path& assetsPath, std::string& currentScenePath, CodeEditorPanel& codeEditorPanel, EditorViewMode& currentViewMode, PrefabEditorPanel& prefabEditorPanel);
+        void Draw(GameObject*& selectedObject, pybind11::object& selectedAsset, std::string& selectedAssetPath, const fs::path& assetsPath);
+
+        // Returns the scene, prefab or script that the user double-clicked, once. Empty if there is none.
+        // The panel does not open it: the editor may have to ask about unsaved changes first.
+        fs::path TakeOpenRequest() { return std::exchange(m_openRequest, fs::path()); }
 
     private:
         // Recursive function to read and display the folder tree
-        void DrawDirectoryNode(Scene& activeScene, GameObject*& selectedObject, pybind11::object& selectedAsset, std::string& selectedAssetPath, const fs::path& path, std::string& currentScenePath, CodeEditorPanel& codeEditorPanel, EditorViewMode& currentViewMode, PrefabEditorPanel& prefabEditorPanel);
+        void DrawDirectoryNode(GameObject*& selectedObject, pybind11::object& selectedAsset, std::string& selectedAssetPath, const fs::path& path);
 
         // Helpers for the visual asset thumbnails
         Texture2D GetOrLoadThumbnail(const std::string& path);
@@ -44,6 +43,9 @@ class ProjectPanel {
         void HandleDragAndDropMove(const fs::path& targetDirectory);
 
         fs::path m_currentDirectory = "";
+
+        // File waiting for TakeOpenRequest()
+        fs::path m_openRequest;
 
         // Flags to trigger the modals safely
         bool m_requestScriptModal = false;

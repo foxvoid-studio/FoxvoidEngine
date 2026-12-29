@@ -3,6 +3,7 @@
 #include "graphics/renderers/TileMap.hpp"
 #include "physics/PhysicsEngine.hpp"
 #include <iostream>
+#include <utility>
 #include "core/utils/ProjectSettings.hpp"
 #include "core/assets/AssetRegistry.hpp"
 #include "scripting/ScriptEngine.hpp"
@@ -40,6 +41,9 @@ namespace {
 }
 
 Editor::Editor(int windowWidth, int windowHeight) {
+    // By default, raylib closes the window when Escape is pressed
+    SetExitKey(KEY_NULL);
+
     // Initialize Console Redirects
     m_coutRedirect = std::make_unique<ConsoleSink>(std::cout, LogLevel::Info, m_console);
     m_cerrRedirect = std::make_unique<ConsoleSink>(std::cerr, LogLevel::Error, m_console);
@@ -75,6 +79,9 @@ void Editor::Draw(Scene& activeScene, RenderTexture2D& gameTexture, bool& isRunn
                 OnProjectLoaded();
             }
         rlImGuiEnd();
+
+        // Nothing is open yet
+        if (m_quitRequested) isRunning = false;
         return;
     }
     
@@ -105,7 +112,7 @@ void Editor::Draw(Scene& activeScene, RenderTexture2D& gameTexture, bool& isRunn
         ImGuizmo::BeginFrame();
         ImGui::DockSpaceOverViewport(0, ImGui::GetMainViewport()); 
 
-        m_mainMenuBar.Draw(activeScene, currentScenePath, isRunning, m_selectedObject, m_inputSettingsPanel, m_gameStatePanel, m_showGlobalGrid);
+        m_mainMenuBar.Draw(activeScene, currentScenePath, m_sceneDocument, !m_codeEditorPanel.IsFocused(), m_quitRequested, m_inputSettingsPanel, m_gameStatePanel, m_showGlobalGrid);
 
         // An undo or a redo may have removed the selected object from the scene
         ValidateSelection(activeScene);
@@ -129,7 +136,7 @@ void Editor::Draw(Scene& activeScene, RenderTexture2D& gameTexture, bool& isRunn
         GameObject* prevSelectedObject = m_selectedObject;
 
         if (m_prefabPanel.IsOpen()) {
-            m_prefabPanel.Draw(m_selectedObject, m_currentViewMode);
+            m_prefabPanel.Draw(m_currentViewMode);
         }
 
         if (m_currentViewMode == EditorViewMode::Prefab && m_prefabPanel.IsOpen()) {
@@ -147,8 +154,12 @@ void Editor::Draw(Scene& activeScene, RenderTexture2D& gameTexture, bool& isRunn
 
         m_console.Draw("Console");
         m_inspectorPanel.Draw(m_selectedObject, m_selectedAsset, m_selectedAssetPath);
-        m_projectPanel.Draw(activeScene, m_selectedObject, m_selectedAsset, m_selectedAssetPath, m_assetsPath, currentScenePath, m_codeEditorPanel, m_currentViewMode, m_prefabPanel);
+        m_projectPanel.Draw(m_selectedObject, m_selectedAsset, m_selectedAssetPath, m_assetsPath);
         m_performancePanel.Draw(activeScene);
+
+        // After the panels: these can destroy the objects that they were displaying
+        HandleRequests(activeScene, isRunning, currentScenePath, sceneBackup);
+        m_unsavedChangesDialog.Draw();
 
     rlImGuiEnd();
 
@@ -156,12 +167,118 @@ void Editor::Draw(Scene& activeScene, RenderTexture2D& gameTexture, bool& isRunn
     m_selectedObjectId = IsSelectionAlive(activeScene) ? m_selectedObject->id : 0;
 }
 
-bool Editor::RequestQuit() {
-    // Nothing to confirm if the user has already cancelled the export
-    if (!Build::IsBuilding() || Build::IsCancelRequested()) return true;
+void Editor::HandleRequests(Scene& activeScene, bool& isRunning, std::string& currentScenePath, const nlohmann::json& sceneBackup) {
+    if (m_mainMenuBar.TakeNewSceneRequest()) {
+        std::vector<UnsavedDocument> documents;
+        AddUnsavedScene(documents, activeScene, currentScenePath, sceneBackup);
 
-    m_mainMenuBar.AskQuitConfirmation();
-    return false;
+        m_unsavedChangesDialog.Ask(std::move(documents), [this, &activeScene, &currentScenePath] {
+            m_selectedObject = nullptr;
+            m_sceneDocument.New(activeScene, currentScenePath);
+        });
+    }
+
+    const std::filesystem::path pathToOpen = m_projectPanel.TakeOpenRequest();
+    if (!pathToOpen.empty()) {
+        HandleOpenRequest(pathToOpen, activeScene, currentScenePath, sceneBackup);
+    }
+
+    if (m_prefabPanel.TakeCloseRequest()) {
+        std::vector<UnsavedDocument> documents;
+        AddUnsavedPrefab(documents);
+
+        m_unsavedChangesDialog.Ask(std::move(documents), [this] {
+            m_selectedObject = nullptr;
+            m_prefabPanel.ClosePrefab();
+        });
+    }
+
+    // Last: quitting replaces any other question
+    if (m_quitRequested) {
+        m_quitRequested = false;
+
+        // Nothing to confirm if the user has already cancelled the export
+        if (Build::IsBuilding() && !Build::IsCancelRequested()) {
+            m_mainMenuBar.AskQuitConfirmation();
+            return;
+        }
+
+        std::vector<UnsavedDocument> documents;
+        AddUnsavedScene(documents, activeScene, currentScenePath, sceneBackup);
+        AddUnsavedPrefab(documents);
+        AddUnsavedScript(documents);
+
+        m_unsavedChangesDialog.Ask(std::move(documents), [&isRunning] { isRunning = false; });
+    }
+}
+
+void Editor::HandleOpenRequest(const std::filesystem::path& path, Scene& activeScene, std::string& currentScenePath, const nlohmann::json& sceneBackup) {
+    std::vector<UnsavedDocument> documents;
+
+    if (path.extension() == ".scene") {
+        if (Engine::Get()->IsPlaying()) {
+            std::cerr << "[Editor] Stop the game before opening a scene." << std::endl;
+            return;
+        }
+
+        AddUnsavedScene(documents, activeScene, currentScenePath, sceneBackup);
+        m_unsavedChangesDialog.Ask(std::move(documents), [this, path, &activeScene, &currentScenePath] {
+            if (m_sceneDocument.Open(activeScene, currentScenePath, path.string())) m_selectedObject = nullptr;
+        });
+    }
+    else if (path.extension() == ".prefab") {
+        AddUnsavedPrefab(documents);
+        m_unsavedChangesDialog.Ask(std::move(documents), [this, path] {
+            if (m_prefabPanel.OpenPrefab(path.string())) m_currentViewMode = EditorViewMode::Prefab;
+        });
+    }
+    else if (path.extension() == ".py") {
+        AddUnsavedScript(documents);
+        m_unsavedChangesDialog.Ask(std::move(documents), [this, path] {
+            m_codeEditorPanel.OpenFile(path, m_currentViewMode);
+        });
+    }
+}
+
+void Editor::AddUnsavedScene(std::vector<UnsavedDocument>& documents, Scene& activeScene, std::string& currentScenePath, const nlohmann::json& sceneBackup) {
+    // During Play, the edited scene is the backup that Stop will restore
+    const bool isPlaying = Engine::Get()->IsPlaying();
+    if (!m_sceneDocument.IsModified(isPlaying ? sceneBackup : activeScene.Serialize())) return;
+
+    const std::string& path = isPlaying ? m_toolbarPanel.GetScenePathBeforePlay() : currentScenePath;
+
+    UnsavedDocument document;
+    document.needsSceneName = path.empty();
+    document.label = "Scene: " + (path.empty() ? std::string("(new scene)") : std::filesystem::path(path).filename().string());
+    document.save = [this, &activeScene, &currentScenePath, &sceneBackup](const std::string& newScenePath) {
+        // Restores the edited scene and its path
+        if (Engine::Get()->IsPlaying()) {
+            m_toolbarPanel.Stop(activeScene, m_selectedObject, sceneBackup, m_currentViewMode);
+        }
+
+        // A copy: Save changes currentScenePath
+        const std::string filepath = newScenePath.empty() ? currentScenePath : newScenePath;
+        return m_sceneDocument.Save(activeScene, currentScenePath, filepath);
+    };
+    documents.push_back(std::move(document));
+}
+
+void Editor::AddUnsavedPrefab(std::vector<UnsavedDocument>& documents) {
+    if (!m_prefabPanel.IsModified()) return;
+
+    UnsavedDocument document;
+    document.label = "Prefab: " + std::filesystem::path(m_prefabPanel.GetFilepath()).filename().string();
+    document.save = [this](const std::string&) { return m_prefabPanel.SavePrefab(); };
+    documents.push_back(std::move(document));
+}
+
+void Editor::AddUnsavedScript(std::vector<UnsavedDocument>& documents) {
+    if (!m_codeEditorPanel.IsModified()) return;
+
+    UnsavedDocument document;
+    document.label = "Script: " + m_codeEditorPanel.GetFilePath().filename().string();
+    document.save = [this](const std::string&) { return m_codeEditorPanel.SaveFile(); };
+    documents.push_back(std::move(document));
 }
 
 bool Editor::IsSelectionAlive(const Scene& activeScene) {

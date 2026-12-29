@@ -163,9 +163,9 @@ void Engine::Run() {
     while (m_isRunning) {
         if (WindowShouldClose()) {
 #ifndef STANDALONE_MODE
-            // The editor may refuse, to ask for a confirmation first.
+            // The editor stops the loop itself, after asking for a confirmation if needed.
             // Raylib resets the close request on the next frame.
-            if (!m_editor || m_editor->RequestQuit()) break;
+            m_editor->RequestQuit();
 #else
             break;
 #endif
@@ -318,6 +318,9 @@ void Engine::LoadScene(const std::string& scenePath) {
 
 void Engine::SetPlaying(bool playing) {
     m_isPlaying = playing;
+
+    // A scene change requested by a script must not replace the edited scene after Stop
+    if (!playing) m_pendingScenePath.clear();
 }
 
 bool Engine::IsPlaying() const { 

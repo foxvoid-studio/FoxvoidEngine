@@ -408,13 +408,34 @@ Ajouté au 2.6. Hypothèse issue de la lecture du code, **à confirmer** en prem
   - Un échec de l'empaquetage (Gradle par exemple) est maintenant un échec de l'export. Avant, l'éditeur affichait « SUCCESS! ».
   - Vérification, sur une copie du dépôt (Linux, Debug) : fermetures et annulations à toutes les étapes jusqu'à la compilation, aussi sous ASan sans détection de fuites ; aucun processus restant ; export repris après une annulation, puis jeu exporté lancé ; question testée avec des clics simulés ; orientation vérifiée dans le manifeste avec des outils Android factices. N'ont pas été testés : le clic sur « Cancel », les vrais exports Android, Web et Windows, l'arrêt du daemon Gradle et l'éditeur sous Windows.
 
-### [ ] 2.21 — Fermer l'éditeur sans perdre la scène
+### [x] 2.21 — Fermer l'éditeur sans perdre la scène
 Ajouté au 2.15.
 - Fermer l'éditeur perd les modifications non enregistrées, sans avertir. Échap suffit : c'est la touche de sortie par défaut de raylib, et rien ne la change (`SetExitKey`).
 - L'éditeur ne sait pas si la scène a été modifiée. « New Scene » la vide aussi sans avertir ; vérifier l'ouverture d'une autre scène, les prefabs et l'éditeur de code.
 - Piste : retirer Échap comme touche de sortie dans l'éditeur (pas dans les jeux exportés), puis demander confirmation dans `Editor::RequestQuit`, créé au 2.15.
 - **À décider :** comment détecter une modification (historique d'undo, qui ne couvre pas tout, ou comparaison avec le fichier enregistré).
 - **Fini quand :** Échap ne ferme plus l'éditeur, et fermer la fenêtre avec une scène modifiée propose d'enregistrer, de quitter sans enregistrer ou d'annuler.
+- **Fait le 2026-12-29.** Notes :
+  - La détection compare la scène sérialisée à son état au dernier chargement ou enregistrement (`SceneDocument`), seulement au moment de poser la question. L'historique d'undo ne voit ni « Add Component » ni le bouton œil.
+  - `UnsavedChangesDialog` propose « Save », « Don't Save » ou « Cancel ». Il couvre la scène, le prefab et le script, à la fermeture de l'éditeur et avant « New Scene », l'ouverture d'un autre document et la fermeture d'un prefab. Si un enregistrement échoue, rien n'est perdu et la question reste affichée.
+  - Les panneaux n'ouvrent et ne ferment plus eux-mêmes ces documents : ils déposent une demande, traitée par `Editor::HandleRequests` en fin de frame. **Toute nouvelle action de l'éditeur qui remplace un document doit passer par là.**
+  - Pendant le Play, la question porte sur la scène éditée, et « Save » arrête d'abord le jeu. Enregistrer, « New Scene » et l'ouverture d'une scène sont désactivés : Ctrl+S écrivait l'état du jeu en cours dans le fichier.
+  - Ajoutés au ticket : « Save As » avertit si la scène existe déjà ; ouvrir une scène illisible ne change plus le chemin courant ; un `load_scene` demandé juste avant Stop ne remplace plus la scène éditée ; « New Scene » et l'éditeur de prefabs ne gardent plus les objets persistants du document précédent.
+  - Ajouté au ticket : dans l'éditeur de code, Ctrl+S enregistrait la scène au lieu du script, et Ctrl+Z annulait aussi dans la scène. L'astérisque du titre reste maintenant affiché tant que le script est modifié.
+  - **Limites connues :** en éditant un prefab, Ctrl+S enregistre toujours la scène. Rien n'indique en permanence que la scène est modifiée. Renommer ou supprimer la scène ouverte dans le panneau Project ne met pas à jour son chemin (lu dans le code, non testé).
+  - Vérification, sur une copie du dépôt (Linux, Debug) : test jetable de 16 scénarios sous ASan sans détection de fuites, avec souris et clavier simulés ; Échap testé avec une vraie touche dans l'éditeur (reste ouvert) et dans le jeu (se ferme). Trois cibles compilées, smoke test (disque), contrôle des stubs, éditeur avec `--frames 30`, schéma d'architecture. N'ont pas été testés : le double-clic dans le panneau Project, un vrai export interrompu avec une scène modifiée, `data.pak` et les builds Windows, Web et Android.
+
+### [ ] 2.22 — Persistance entre les scènes
+Ajouté au 2.21, à la demande de l'utilisateur, qui trouve `PersistentComponent` dangereux et complexe à utiliser. Les points ci-dessous viennent de la lecture du code, **à confirmer** en premier.
+- Au changement de scène, un objet qui a un `PersistentComponent` est conservé. Si la nouvelle scène contient un objet du même nom, celui-ci n'est pas créé : l'identité repose sur le nom seul, donc deux objets sans rapport peuvent se remplacer.
+- La persistance ne suit pas la hiérarchie : les enfants d'un objet persistant sont détruits s'ils n'ont pas eux-mêmes le composant, et un enfant persistant perd son parent.
+- `Scene::Clear` vide aussi `EventBus`, donc un objet persistant perd ses abonnements. `Engine::Update` rappelle ensuite `Scene::Start`, qui relance `start()` sur les objets persistants à chaque scène.
+- `keepPersistent` vaut `true` par défaut dans `Clear`, `LoadFromFile` et `Deserialize`. L'éditeur l'oubliait à deux endroits (corrigé au 2.21).
+- **À décider :** remplacer le composant ou l'améliorer. Pistes :
+  - conserver des données plutôt que des objets (`GameState` existe déjà), chaque scène recréant ses objets ;
+  - des objets globaux chargés au démarrage du jeu, hors des scènes (scène ou prefabs déclarés dans `project.json`) ;
+  - garder le composant, avec une identité stable, toute la descendance conservée et un `start()` appelé une seule fois.
+- **Fini quand :** la solution retenue garde un score et une musique en changeant de scène, puis en revenant à la première, sans doublon, sans abonnement perdu et sans `start()` inattendu. Les stubs et `docs/scripting_api.md` sont à jour. Si `PersistentComponent` est retiré, il n'en reste aucune trace.
 
 ### [x] 2.13 — Classe chargée par `ScriptComponent`
 Ajouté au 2.5.
@@ -501,6 +522,7 @@ Ajouté au 2.7, à la demande de l'utilisateur. **À faire en dernier dans le ch
   - 2.16 : TileMap à deux tilesets, retirer l'image du premier hors de l'éditeur (en gardant son `.meta`), rouvrir la scène (erreur dans la console, « (missing) » dans l'inspecteur et la palette), enregistrer, remettre l'image, puis rouvrir la scène ;
   - 2.19 : pendant le Play, sélectionner et modifier un objet qu'un script détruit (il est désélectionné, Undo et Redo sont grisés), puis Stop et vérifier que l'undo remarche ; ouvrir un prefab, sélectionner un de ses objets et le modifier ;
   - 2.20 : dans la hiérarchie, supprimer un parent puis un enfant, glisser un objet sous un autre puis vers le vide, déposer un prefab dans le vide, avec Ctrl+Z et Ctrl+Y à chaque fois ;
+  - 2.21 : modifier une scène, un prefab et un script, puis fermer la fenêtre (« Cancel », puis « Save ») ; même question en ouvrant un autre fichier par double-clic dans le panneau Project, et pendant un export ; Échap ne ferme pas l'éditeur ; « Save As » sur un nom existant ; Ctrl+S et Ctrl+Z dans l'éditeur de code ;
   - exports Web, Windows et Android d'un des jeux, avec des scripts Python qui s'exécutent (2.8).
 - **À décider :** où vivent les tutoriels (site MkDocs ou hors du dépôt). S'ils entraînent trop de travail pour un ticket, faire un ticket par jeu.
 - **Fini quand :** l'utilisateur a suivi les tutoriels, tous les points de la liste sont vérifiés, et chaque bug trouvé est corrigé ou a son ticket.
@@ -728,4 +750,4 @@ Idées notées pour ne pas les perdre. **Rien ici ne bloque la v1**, et aucun de
 | 2.8 | 2.7 | | 3.14 | 4.18 et règle transverse |
 | 2.9 | 0.3 | | 3.15 | 4.3 (début) et 4.19 |
 
-Nouveaux tickets : 3.1 à 3.4 (raylib 6), 2.8 (pybind11 3.x, ajouté au 0.2), 2.12 et 2.13 (ajoutés au 2.5), 2.14 (ajouté au 2.12), 2.15 (ajouté au 2.6), 2.16 et 2.17 (ajoutés au 2.7), 2.18 (build Windows en CI, ajouté au 2.8), 2.19 (ajouté au 2.11), 2.20 (ajouté au 2.19), 2.21 (ajouté au 2.15), 0.4 (build Web en CI, découpé du 0.3 ; fait, avec l'empaqueteur `FoxvoidPacker`).
+Nouveaux tickets : 3.1 à 3.4 (raylib 6), 2.8 (pybind11 3.x, ajouté au 0.2), 2.12 et 2.13 (ajoutés au 2.5), 2.14 (ajouté au 2.12), 2.15 (ajouté au 2.6), 2.16 et 2.17 (ajoutés au 2.7), 2.18 (build Windows en CI, ajouté au 2.8), 2.19 (ajouté au 2.11), 2.20 (ajouté au 2.19), 2.21 (ajouté au 2.15), 2.22 (ajouté au 2.21), 0.4 (build Web en CI, découpé du 0.3 ; fait, avec l'empaqueteur `FoxvoidPacker`).

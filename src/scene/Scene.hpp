@@ -54,11 +54,12 @@ class Scene {
 
         void Clear(bool keepPersistent = true);
 
-        // Saves the serialized scene to a JSON file on the disk
-        void SaveToFile(const std::string& filepath) const;
+        // Saves the serialized scene to a JSON file on the disk. Returns false on failure.
+        bool SaveToFile(const std::string& filepath) const;
 
-        // Loads a scene from a JSON file, supporting both Editor and Standalone VFS modes
-        void LoadFromFile(const std::string& filepath, bool keepPersistent = true);
+        // Loads a scene from a JSON file, supporting both Editor and Standalone VFS modes.
+        // Returns false, and leaves the scene untouched, if the file cannot be read.
+        bool LoadFromFile(const std::string& filepath, bool keepPersistent = true);
 
         nlohmann::json Serialize() const;
 

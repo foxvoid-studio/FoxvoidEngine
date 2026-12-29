@@ -102,6 +102,10 @@ void CodeEditorPanel::OpenFile(const std::filesystem::path& path, EditorViewMode
         // Inject the file content into the text editor
         m_editor.SetText(buffer.str());
         m_currentFilePath = path;
+
+        // Not the content of the file: the widget drops the carriage returns
+        m_savedText = m_editor.GetText();
+        m_isModified = false;
         file.close();
         
         std::cout << "[CodeEditor] Opened: " << path.filename().string() << std::endl;
@@ -111,16 +115,23 @@ void CodeEditorPanel::OpenFile(const std::filesystem::path& path, EditorViewMode
     }
 }
 
-void CodeEditorPanel::SaveFile() {
-    if (m_currentFilePath.empty()) return;
+bool CodeEditorPanel::SaveFile() {
+    if (m_currentFilePath.empty()) return false;
+
+    const std::string text = m_editor.GetText();
 
     std::ofstream file(m_currentFilePath);
-    if (file.is_open()) {
-        // Retrieve the modified text and save it
-        file << m_editor.GetText();
-        file.close();
-        std::cout << "[CodeEditor] Saved: " << m_currentFilePath.filename().string() << std::endl;
+    file << text;
+    file.close();
+    if (!file) {
+        std::cerr << "[CodeEditor] Failed to save: " << m_currentFilePath.string() << std::endl;
+        return false;
     }
+
+    m_savedText = text;
+    m_isModified = false;
+    std::cout << "[CodeEditor] Saved: " << m_currentFilePath.filename().string() << std::endl;
+    return true;
 }
 
 void CodeEditorPanel::Draw(EditorViewMode& currentViewMode) {
@@ -128,7 +139,7 @@ void CodeEditorPanel::Draw(EditorViewMode& currentViewMode) {
     std::string windowTitle = "Code Editor";
     if (!m_currentFilePath.empty()) {
         windowTitle += " - " + m_currentFilePath.filename().string();
-        if (m_editor.IsTextChanged()) {
+        if (m_isModified) {
             windowTitle += " *";
         }
     }
@@ -137,8 +148,11 @@ void CodeEditorPanel::Draw(EditorViewMode& currentViewMode) {
 
     ImGui::Begin(windowTitle.c_str());
 
+    // The text itself is in a child window
+    m_isFocused = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
+
     // Toolbar for the Code Editor
-    if (ImGui::Button("Save") || (ImGui::IsWindowFocused() && ImGui::GetIO().KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_S))) {
+    if (ImGui::Button("Save") || (m_isFocused && ImGui::GetIO().KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_S))) {
         SaveFile();
     }
     
@@ -149,6 +163,9 @@ void CodeEditorPanel::Draw(EditorViewMode& currentViewMode) {
     } else {
         // Render the advanced text editor widget taking the remaining space
         m_editor.Render("PythonEditor");
+
+        // IsTextChanged() only covers the last Render()
+        if (m_editor.IsTextChanged()) m_isModified = m_editor.GetText() != m_savedText;
     }
 
     ImGui::End();

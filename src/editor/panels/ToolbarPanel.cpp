@@ -41,29 +41,33 @@ void ToolbarPanel::Draw(Scene& activeScene, GameObject*& selectedObject, nlohman
         // Red Stop Button
         ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.8f, 0.2f, 0.2f, 1.0f));
         if (ImGui::Button("STOP")) {
-            Engine::Get()->SetPlaying(false);
-            currentViewMode = EditorViewMode::Scene;
-
-            std::cout << "[Editor] Entered EDIT mode." << std::endl;
-            
-            selectedObject = nullptr;
-
-            // A late response must not call a script of the session that just ended
-            HttpClient::CancelAll();
-
-            // Restore the scene to its initial state
-            activeScene.Deserialize(sceneBackup, false);
-
-            // The objects are safe from the scripts again
-            CommandHistory::SetEnabled(true);
-
-            Engine::Get()->SetCurrentScenePath(m_savedScenePathBeforePlay);
-
-            // Restore the global variables so the Editor UI reflects the defaults
-            GameStateManager::Load();
+            Stop(activeScene, selectedObject, sceneBackup, currentViewMode);
         }
         ImGui::PopStyleColor();
     }
     
     ImGui::End();
+}
+
+void ToolbarPanel::Stop(Scene& activeScene, GameObject*& selectedObject, const nlohmann::json& sceneBackup, EditorViewMode& currentViewMode) {
+    Engine::Get()->SetPlaying(false);
+    currentViewMode = EditorViewMode::Scene;
+
+    std::cout << "[Editor] Entered EDIT mode." << std::endl;
+
+    selectedObject = nullptr;
+
+    // A late response must not call a script of the session that just ended
+    HttpClient::CancelAll();
+
+    // Restore the scene to its initial state
+    activeScene.Deserialize(sceneBackup, false);
+
+    // The objects are safe from the scripts again
+    CommandHistory::SetEnabled(true);
+
+    Engine::Get()->SetCurrentScenePath(m_savedScenePathBeforePlay);
+
+    // Restore the global variables so the Editor UI reflects the defaults
+    GameStateManager::Load();
 }

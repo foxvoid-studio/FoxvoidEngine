@@ -12,9 +12,6 @@
 #endif
 #include "core/assets/AssetRegistry.hpp"
 
-#include "editor/panels/CodeEditorPanel.hpp"
-#include "editor/panels/PrefabEditorPanel.hpp"
-
 bool IsScriptableObjectFile(const fs::path& filepath) {
     std::ifstream file(filepath);
     if (file.is_open()) {
@@ -211,7 +208,7 @@ Texture2D ProjectPanel::GetOrLoadThumbnail(const std::string& path) {
     return empty;
 }
 
-void ProjectPanel::Draw(Scene& activeScene, GameObject*& selectedObject, pybind11::object& selectedAsset, std::string& selectedAssetPath, const fs::path& assetsPath, std::string& currentScenePath, CodeEditorPanel& codeEditorPanel, EditorViewMode& currentViewMode, PrefabEditorPanel& prefabEditorPanel) {
+void ProjectPanel::Draw(GameObject*& selectedObject, pybind11::object& selectedAsset, std::string& selectedAssetPath, const fs::path& assetsPath) {
     ImGui::Begin("Project");
 
     if (m_currentDirectory.empty()) {
@@ -284,7 +281,7 @@ void ProjectPanel::Draw(Scene& activeScene, GameObject*& selectedObject, pybind1
     ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(4, 4));
 
     // Only draw the Tree View now
-    DrawDirectoryNode(activeScene, selectedObject, selectedAsset, selectedAssetPath, assetsPath, currentScenePath, codeEditorPanel, currentViewMode, prefabEditorPanel);
+    DrawDirectoryNode(selectedObject, selectedAsset, selectedAssetPath, assetsPath);
 
     ImGui::PopStyleVar();
 
@@ -504,7 +501,7 @@ void ProjectPanel::Draw(Scene& activeScene, GameObject*& selectedObject, pybind1
     }
 }
 
-void ProjectPanel::DrawDirectoryNode(Scene& activeScene, GameObject*& selectedObject, pybind11::object& selectedAsset, std::string& selectedAssetPath, const fs::path& path, std::string& currentScenePath, CodeEditorPanel& codeEditorPanel, EditorViewMode& currentViewMode, PrefabEditorPanel& prefabEditorPanel) {
+void ProjectPanel::DrawDirectoryNode(GameObject*& selectedObject, pybind11::object& selectedAsset, std::string& selectedAssetPath, const fs::path& path) {
     if (!fs::exists(path)) return;
 
     for (const auto& entry : fs::directory_iterator(path)) {
@@ -568,7 +565,7 @@ void ProjectPanel::DrawDirectoryNode(Scene& activeScene, GameObject*& selectedOb
             ImGui::PopID();
 
             if (isOpen) {
-                DrawDirectoryNode(activeScene, selectedObject, selectedAsset, selectedAssetPath, entry.path(), currentScenePath, codeEditorPanel, currentViewMode, prefabEditorPanel); 
+                DrawDirectoryNode(selectedObject, selectedAsset, selectedAssetPath, entry.path());
                 ImGui::TreePop();
             }
         } else {
@@ -675,16 +672,9 @@ void ProjectPanel::DrawDirectoryNode(Scene& activeScene, GameObject*& selectedOb
 
             if (ImGui::IsItemHovered()) {
                 if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) {
-                    if (extension == ".prefab") {
-                        prefabEditorPanel.OpenPrefab(entry.path().string());
-                        currentViewMode = EditorViewMode::Prefab; // Switch the view mode
+                    if (extension == ".scene" || extension == ".prefab" || extension == ".py") {
+                        m_openRequest = entry.path();
                     }
-                    else if (extension == ".scene") {
-                        std::cout << "[Editor] Loading scene via Project Browser: " << filename << std::endl;
-                        selectedObject = nullptr; 
-                        currentScenePath = entry.path().string();
-                        activeScene.LoadFromFile(currentScenePath, false);
-                    } 
                     else if (extension == ".asset") {
                         std::cout << "[Editor] Inspecting asset: " << filename << std::endl;
                         selectedObject = nullptr;
@@ -699,9 +689,6 @@ void ProjectPanel::DrawDirectoryNode(Scene& activeScene, GameObject*& selectedOb
                         m_previewTexture = LoadTexture(entry.path().string().c_str());
                         m_previewPath = filename;
                         m_showImagePreview = true;
-                    }
-                    else if (extension == ".py") {
-                        codeEditorPanel.OpenFile(entry.path(), currentViewMode);
                     }
                 }
             }

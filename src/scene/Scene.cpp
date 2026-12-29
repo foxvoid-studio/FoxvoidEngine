@@ -282,22 +282,37 @@ void Scene::Clear(bool keepPersistent) {
 }
 
 // Saves the serialized scene to a JSON file on the disk
-void Scene::SaveToFile(const std::string& filepath) const {
-    nlohmann::json j = Serialize();
+bool Scene::SaveToFile(const std::string& filepath) const {
+    std::string content;
+    try {
+        // Before opening the file, which empties it.
+        // dump(4) adds an indentation of 4 spaces for readability
+        content = Serialize().dump(4);
+    } catch (const nlohmann::json::exception& e) {
+        std::cerr << "[Scene] Failed to serialize the scene: " << e.what() << std::endl;
+        return false;
+    }
 
     std::ofstream file(filepath);
-    if (file.is_open()) {
-        // dump(4) adds an indentation of 4 spaces for readability
-        file << j.dump(4);
-        file.close();
-        std::cout << "[Scene] Successfully saved to: " << filepath << std::endl;
-    } else {
+    if (!file.is_open()) {
         std::cerr << "[Scene] Failed to open file for saving: " << filepath << std::endl;
+        return false;
     }
+
+    // Closing writes the end of the content, so it can fail too (full disk)
+    file << content;
+    file.close();
+    if (!file) {
+        std::cerr << "[Scene] Failed to write file: " << filepath << std::endl;
+        return false;
+    }
+
+    std::cout << "[Scene] Successfully saved to: " << filepath << std::endl;
+    return true;
 }
 
 // Loads a scene from a JSON file, supporting both Editor and Standalone VFS modes
-void Scene::LoadFromFile(const std::string& filepath, bool keepPersistent) {
+bool Scene::LoadFromFile(const std::string& filepath, bool keepPersistent) {
     nlohmann::json j;
     bool loadSuccess = false;
 
@@ -339,6 +354,7 @@ void Scene::LoadFromFile(const std::string& filepath, bool keepPersistent) {
         Deserialize(j, keepPersistent);
         std::cout << "[Scene] Successfully loaded from: " << filepath << std::endl;
     }
+    return loadSuccess;
 }
 
 nlohmann::json Scene::Serialize() const {

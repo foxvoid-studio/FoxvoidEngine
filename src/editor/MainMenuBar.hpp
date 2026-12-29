@@ -2,7 +2,9 @@
 
 #include <string>
 #include <filesystem>
+#include <utility>
 #include "scene/Scene.hpp"
+#include "editor/SceneDocument.hpp"
 #include "editor/panels/InputSettingsPanel.hpp"
 #include "editor/panels/GameStatePanel.hpp"
 
@@ -12,14 +14,28 @@ class MainMenuBar {
         MainMenuBar() = default;
         ~MainMenuBar() = default;
 
-        // Draws the menu bar and handles the Save as popup
-        void Draw(Scene& activeScene, std::string& currentScenePath, bool& isRunning, GameObject*& selectedObject, InputSettingsPanel& inputPanel, GameStatePanel& gameStatePanel, bool& showGlobalGrid);
+        // Draws the menu bar and handles the Save as popup.
+        // sceneShortcuts is false when the shortcuts belong to another panel.
+        void Draw(Scene& activeScene, std::string& currentScenePath, SceneDocument& sceneDocument, bool sceneShortcuts, bool& quitRequested, InputSettingsPanel& inputPanel, GameStatePanel& gameStatePanel, bool& showGlobalGrid);
+
+        // Returns true once after the user chose New Scene.
+        // The editor may have to ask about unsaved changes first.
+        bool TakeNewSceneRequest() { return std::exchange(m_newSceneRequested, false); }
 
         // Shows the question in the export window. It is always open while an export runs.
         void AskQuitConfirmation() { m_confirmQuit = true; }
 
     private:
+        // Saves to the current file, or opens the Save as popup if there is none
+        void SaveScene(const Scene& activeScene, std::string& currentScenePath, SceneDocument& sceneDocument);
+
+        bool m_newSceneRequested = false;
+
         bool m_openSavePopup = false;
+        SceneNameField m_sceneNameField;
+
+        // The last attempt of the Save as popup failed
+        bool m_saveFailed = false;
 
         // Flag to control the physics settings modal
         bool m_openPhysicsPopup = false;

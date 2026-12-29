@@ -2,7 +2,6 @@
 #include <imgui.h>
 #include <rlImGui.h>
 #include <iostream>
-#include <fstream>
 #include "extras/IconsFontAwesome6.h"
 
 PrefabEditorPanel::PrefabEditorPanel() : m_isOpen(false), m_camera(1920.0f, 1080.0f) {
@@ -13,57 +12,45 @@ PrefabEditorPanel::PrefabEditorPanel() : m_isOpen(false), m_camera(1920.0f, 1080
 
 PrefabEditorPanel::~PrefabEditorPanel() {
     UnloadRenderTexture(m_renderTexture);
-    m_prefabScene.Clear();
+    m_prefabScene.Clear(false);
 }
 
-void PrefabEditorPanel::OpenPrefab(const std::string& filepath) {
-    m_currentFilepath = filepath;
-    m_isOpen = true;
-
-    // Clear previous data
-    m_prefabScene.Clear();
-
+bool PrefabEditorPanel::OpenPrefab(const std::string& filepath) {
     // Since your .prefab files share the exact same JSON structure as .scene files 
     // (they both have a "gameObjects" array), we can just use the Scene loader!
-    m_prefabScene.LoadFromFile(filepath);
+    // Persistent objects of the previous prefab must not survive.
+    if (!m_prefabScene.LoadFromFile(filepath, false)) return false;
+
+    m_currentFilepath = filepath;
+    m_isOpen = true;
+    m_savedState = m_prefabScene.Serialize();
 
     m_camera = EditorCamera(1920.0f, 1080.0f);
 
     ImGui::SetWindowFocus("Prefab Editor");
     
     std::cout << "[PrefabEditor] Opened: " << filepath << std::endl;
+    return true;
 }
 
-void PrefabEditorPanel::SavePrefab() {
-    if (m_currentFilepath.empty()) return;
+bool PrefabEditorPanel::SavePrefab() {
+    if (m_currentFilepath.empty() || !m_prefabScene.SaveToFile(m_currentFilepath)) return false;
 
-    nlohmann::json prefabJson;
-    prefabJson["gameObjects"] = nlohmann::json::array();
-
-    // Serialize every object in the isolated scene back to JSON
-    for (const auto& go : m_prefabScene.GetGameObjects()) {
-        prefabJson["gameObjects"].push_back(go->Serialize());
-    }
-
-    std::ofstream file(m_currentFilepath);
-    if (file.is_open()) {
-        file << prefabJson.dump(4);
-        file.close();
-        std::cout << "[PrefabEditor] Saved successfully!" << std::endl;
-    } else {
-        std::cerr << "[PrefabEditor] Failed to save to " << m_currentFilepath << std::endl;
-    }
+    m_savedState = m_prefabScene.Serialize();
+    return true;
 }
 
 void PrefabEditorPanel::ClosePrefab() {
-    m_prefabScene.Clear();
+    m_prefabScene.Clear(false);
     m_currentFilepath = "";
     m_isOpen = false;
 }
 
-void PrefabEditorPanel::Draw(GameObject*& selectedObject, EditorViewMode& currentViewMode) {
+void PrefabEditorPanel::Draw(EditorViewMode& currentViewMode) {
     if (!m_isOpen) return;
 
+    // Process additions/deletions in the isolated scene safely, even if the window is hidden
+    m_prefabScene.Flush();
     // 1. RENDER PASS (Virtual Environment)
     // We render the prefab into its dedicated texture BEFORE drawing the ImGui window
     BeginTextureMode(m_renderTexture);
@@ -77,7 +64,10 @@ void PrefabEditorPanel::Draw(GameObject*& selectedObject, EditorViewMode& curren
     // 2. UI PASS
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
 
-    if (ImGui::Begin("Prefab Editor", &m_isOpen, ImGuiWindowFlags_MenuBar)) {
+    // Set to false by the X button of the window
+    bool keepOpen = true;
+
+    if (ImGui::Begin("Prefab Editor", &keepOpen, ImGuiWindowFlags_MenuBar)) {
         
         if (ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows)) {
             currentViewMode = EditorViewMode::Prefab;
@@ -89,8 +79,7 @@ void PrefabEditorPanel::Draw(GameObject*& selectedObject, EditorViewMode& curren
                 SavePrefab();
             }
             if (ImGui::MenuItem(ICON_FA_XMARK " Close")) {
-                ClosePrefab();
-                selectedObject = nullptr; // Clear selection to avoid dangling pointers
+                keepOpen = false;
             }
             
             // Display filename
@@ -109,17 +98,10 @@ void PrefabEditorPanel::Draw(GameObject*& selectedObject, EditorViewMode& curren
         // Draw the render texture inverted on Y (OpenGL requirement)
         Rectangle sourceRec = { 0.0f, 0.0f, (float)m_renderTexture.texture.width, -(float)m_renderTexture.texture.height };
         rlImGuiImageRect(&m_renderTexture.texture, (int)windowSize.x, (int)windowSize.y, sourceRec);
-
-        // Process additions/deletions in the isolated scene safely
-        m_prefabScene.Flush();
     }
 
     ImGui::End();
     ImGui::PopStyleVar();
 
-    // Handle the X button on the window being clicked
-    if (!m_isOpen) {
-        ClosePrefab();
-        selectedObject = nullptr;
-    }
+    if (!keepOpen) m_closeRequested = true;
 }

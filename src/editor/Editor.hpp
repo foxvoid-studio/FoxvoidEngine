@@ -4,6 +4,7 @@
 #include <string>
 #include <filesystem>
 #include <memory>
+#include <vector>
 #include <raylib.h>
 #include <pybind11/pybind11.h>
 
@@ -15,6 +16,8 @@
 // Editor Panels
 #include "editor/EditorConsole.hpp"
 #include "editor/MainMenuBar.hpp"
+#include "editor/SceneDocument.hpp"
+#include "editor/UnsavedChangesDialog.hpp"
 #include "editor/panels/HierarchyPanel.hpp"
 #include "editor/panels/InspectorPanel.hpp"
 #include "editor/panels/ProjectPanel.hpp"
@@ -38,9 +41,9 @@ class [[gnu::visibility("default")]] Editor {
         // The main function that orchestrates all editor rendering
         void Draw(Scene& activeScene, RenderTexture2D& gameTexture, bool& isRunning, std::string& currentScenePath, nlohmann::json& sceneBackup);
 
-        // Called when the user closes the window. Returns false if an export is running:
-        // the editor then stays open and asks for a confirmation.
-        bool RequestQuit();
+        // Called when the user closes the window. The next Draw stops the engine,
+        // or first asks what to do with a running export and unsaved changes.
+        void RequestQuit() { m_quitRequested = true; }
 
     private:
         void ApplyModernTheme();
@@ -49,6 +52,23 @@ class [[gnu::visibility("default")]] Editor {
         ProjectHubPanel m_projectHub;
 
         void OnProjectLoaded();
+
+        bool m_quitRequested = false;
+
+        // The edited scene. During Play, the active scene is the running game instead.
+        SceneDocument m_sceneDocument;
+
+        UnsavedChangesDialog m_unsavedChangesDialog;
+
+        // Runs what the panels and the window asked for during the frame: new scene, open, close, quit.
+        // Each of them first goes through the dialog if it would lose unsaved changes.
+        void HandleRequests(Scene& activeScene, bool& isRunning, std::string& currentScenePath, const nlohmann::json& sceneBackup);
+        void HandleOpenRequest(const std::filesystem::path& path, Scene& activeScene, std::string& currentScenePath, const nlohmann::json& sceneBackup);
+
+        // Each function adds the document to the list if it has unsaved changes
+        void AddUnsavedScene(std::vector<UnsavedDocument>& documents, Scene& activeScene, std::string& currentScenePath, const nlohmann::json& sceneBackup);
+        void AddUnsavedPrefab(std::vector<UnsavedDocument>& documents);
+        void AddUnsavedScript(std::vector<UnsavedDocument>& documents);
 
         // Editor State
         GameObject* m_selectedObject = nullptr;
