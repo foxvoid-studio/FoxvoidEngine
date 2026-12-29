@@ -8,6 +8,7 @@
         "height": 360
     },
     "build": {
-        "start_scene": "assets/scenes/smoke.scene"
+        "start_scene": "assets/scenes/smoke.scene",
+        "persistent_scene": "assets/scenes/persistent.scene"
     }
 }

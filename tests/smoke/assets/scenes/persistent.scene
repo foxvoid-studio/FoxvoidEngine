@@ -1,0 +1,34 @@
+{
+    "gameObjects": [
+        {
+            "id": 1,
+            "parentId": 0,
+            "isActive": true,
+            "name": "Manager",
+            "tag": "Untagged",
+            "components": [
+                {
+                    "type": "ScriptComponent",
+                    "scriptUUID": 8215550731234007007,
+                    "className": "PersistentManager",
+                    "properties": {}
+                }
+            ]
+        },
+        {
+            "id": 2,
+            "parentId": 1,
+            "isActive": true,
+            "name": "ManagerChild",
+            "tag": "Untagged",
+            "components": [
+                {
+                    "type": "ScriptComponent",
+                    "scriptUUID": 8215550731234007007,
+                    "className": "StartCounter",
+                    "properties": {}
+                }
+            ]
+        }
+    ]
+}

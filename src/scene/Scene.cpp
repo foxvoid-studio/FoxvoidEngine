@@ -7,7 +7,6 @@
 #include <unordered_map>
 
 // Engine includes
-#include "PersistentComponent.hpp"
 #include "ComponentRegistry.hpp"
 #include "math/Transform2d.hpp"
 #include "physics/PhysicsEngine.hpp"
@@ -106,6 +105,32 @@ namespace {
 
             std::vector<Entry> m_entries;
     };
+
+
+    // Reads a scene file from data.pak or from the disk. Returns false on failure.
+    bool ReadSceneFile(const std::string& filepath, nlohmann::json& result) {
+        try {
+            if (AssetRegistry::IsPacked()) {
+                std::vector<unsigned char> fileData = AssetRegistry::GetFileData(filepath);
+                if (fileData.empty()) {
+                    std::cerr << "[Scene] Failed to load file from VFS: " << filepath << std::endl;
+                    return false;
+                }
+                result = nlohmann::json::parse(fileData.begin(), fileData.end());
+            } else {
+                std::ifstream file(filepath);
+                if (!file.is_open()) {
+                    std::cerr << "[Scene] Failed to open file for loading: " << filepath << std::endl;
+                    return false;
+                }
+                file >> result;
+            }
+        } catch (const nlohmann::json::parse_error& e) {
+            std::cerr << "[Scene] JSON parsing error in " << filepath << ":\n" << e.what() << std::endl;
+            return false;
+        }
+        return true;
+    }
 }
 
 // Factory method to create a new GameObject inside this scene
@@ -127,10 +152,9 @@ void Scene::Start() {
     for (auto& go : m_gameObjects) {
         go->Start();
     }
-    
-    for (auto& go : m_pendingObjects) {
-        go->Start();
-    }
+
+    // Starts the objects created by the scripts above
+    Flush();
 }
 
 // Runs one frame of game logic
@@ -244,14 +268,18 @@ void Scene::Render() {
 }
 
 void Scene::RenderHUD() {
-    for (auto& go : m_gameObjects) {
-        if (go->GetParent() == nullptr && go->IsActiveInHierarchy()) {
-            RenderHUDHierarchical(go.get());
+    // The persistent HUD is drawn last, above the one of the current scene
+    for (bool persistentPass : { false, true }) {
+        for (auto& go : m_gameObjects) {
+            if (go->GetParent() == nullptr && go->isPersistent == persistentPass && go->IsActiveInHierarchy()) {
+                RenderHUDHierarchical(go.get());
+            }
         }
     }
 }
 
-void Scene::Clear(bool keepPersistent) {
+// Destroys every object, persistent ones included
+void Scene::Clear() {
     m_isRunning = false;
     ResetFixedTime();
 
@@ -259,25 +287,7 @@ void Scene::Clear(bool keepPersistent) {
     CommandHistory::Clear();
 #endif
 
-    // Clear all active events to prevent ghost callbacks
-    EventBus::Clear();
-
-    if (!keepPersistent) {
-        // Editor stop mode: Destroy absolutely everything to restore the backup
-        m_gameObjects.clear();
-    }
-    else {
-        // Gameplay Mode: Keep objects that have the PersistentComponent
-        // Use std::erase_if (C++20) to remove only non-persistent objects
-        std::erase_if(m_gameObjects, [](const std::unique_ptr<GameObject>& go) {
-            // If the object has a PersistentComponent, we return false (do NOT erase)
-            if (go->GetComponent<PersistentComponent>()) {
-                return false;
-            }
-            return true; // Otherwise, erase it
-        });
-    }
-
+    m_gameObjects.clear();
     m_pendingObjects.clear();
 }
 
@@ -311,50 +321,73 @@ bool Scene::SaveToFile(const std::string& filepath) const {
     return true;
 }
 
-// Loads a scene from a JSON file, supporting both Editor and Standalone VFS modes
-bool Scene::LoadFromFile(const std::string& filepath, bool keepPersistent) {
+// Replaces every object, persistent ones included, with the content of a scene file
+bool Scene::LoadFromFile(const std::string& filepath) {
     nlohmann::json j;
-    bool loadSuccess = false;
+    if (!ReadSceneFile(filepath, j)) return false;
 
-    // Check if we are running in packed (VFS) mode
-    if (AssetRegistry::IsPacked()) {
-        // Read raw bytes from the data.pak file
-        std::vector<unsigned char> fileData = AssetRegistry::GetFileData(filepath);
-        
-        if (!fileData.empty()) {
-            try {
-                // nlohmann::json can parse directly from memory iterators!
-                j = nlohmann::json::parse(fileData.begin(), fileData.end());
-                loadSuccess = true;
-            } catch (const nlohmann::json::parse_error& e) {
-                std::cerr << "[Scene] JSON parsing error in VFS " << filepath << ":\n" << e.what() << std::endl;
-            }
-        } else {
-            std::cerr << "[Scene] Failed to load file from VFS: " << filepath << std::endl;
-        }
-    } 
-    else {
-        // Standard Editor Mode: Load directly from disk
-        std::ifstream file(filepath);
-        if (file.is_open()) {
-            try {
-                file >> j;
-                loadSuccess = true;
-            } catch (const nlohmann::json::parse_error& e) {
-                std::cerr << "[Scene] JSON parsing error in " << filepath << ":\n" << e.what() << std::endl;
-            }
-            file.close();
-        } else {
-            std::cerr << "[Scene] Failed to open file for loading: " << filepath << std::endl;
-        }
-    }
+    Deserialize(j);
+    std::cout << "[Scene] Successfully loaded from: " << filepath << std::endl;
+    return true;
+}
 
-    // Only proceed with instantiation if the JSON was successfully parsed
-    if (loadSuccess) {
-        Deserialize(j, keepPersistent);
-        std::cout << "[Scene] Successfully loaded from: " << filepath << std::endl;
+// Replaces every object except the persistent ones
+bool Scene::ChangeScene(const std::string& filepath) {
+    nlohmann::json j;
+    if (!ReadSceneFile(filepath, j)) return false;
+
+    // Start() will start the new objects, once they all exist
+    m_isRunning = false;
+    ResetFixedTime();
+
+#ifndef STANDALONE_MODE
+    CommandHistory::Clear();
+#endif
+
+    // Sort the objects first and destroy them after: a script destructor may search the scene
+    std::vector<std::unique_ptr<GameObject>> removed;
+    for (auto* objects : { &m_gameObjects, &m_pendingObjects }) {
+        std::vector<std::unique_ptr<GameObject>> kept;
+        for (auto& go : *objects) {
+            (go->IsPersistentInHierarchy() ? kept : removed).push_back(std::move(go));
+        }
+        objects->swap(kept);
     }
-    return loadSuccess;
+    removed.clear();
+
+    // Before the creation of the new scripts, which may subscribe in their constructor
+    EventBus::ClearDetached();
+
+    CreateObjects(j);
+    Flush();
+
+    std::cout << "[Scene] Changed to: " << filepath << std::endl;
+    return true;
+}
+
+// Adds the objects of a scene file as persistent objects, before the existing ones
+bool Scene::AddPersistentObjects(const std::string& filepath) {
+    nlohmann::json j;
+    if (!ReadSceneFile(filepath, j)) return false;
+
+    for (GameObject* go : CreateObjects(j)) {
+        go->isPersistent = true;
+    }
+    Flush();
+
+    // Same order as after a scene change: the persistent objects start and update first
+    std::stable_partition(m_gameObjects.begin(), m_gameObjects.end(),
+        [](const std::unique_ptr<GameObject>& go) { return go->isPersistent; });
+
+    std::cout << "[Scene] Loaded persistent objects from: " << filepath << std::endl;
+    return true;
+}
+
+// Makes every object persistent
+void Scene::MarkAllPersistent() {
+    for (auto& go : m_gameObjects) {
+        go->isPersistent = true;
+    }
 }
 
 nlohmann::json Scene::Serialize() const {
@@ -366,69 +399,43 @@ nlohmann::json Scene::Serialize() const {
     return j;
 }
 
-void Scene::Deserialize(const nlohmann::json& j, bool keepPersistent) {
-    Clear(keepPersistent); // Ensure the scene is totally empty before loading
+// Replaces every object, persistent ones included
+void Scene::Deserialize(const nlohmann::json& j) {
+    Clear();
+    CreateObjects(j);
+    Flush(); // Crucial: move them from pending to active!
+}
 
-    if (!j.contains("gameObjects")) return;
+// Creates the objects of a serialized scene and links them to their parents
+std::vector<GameObject*> Scene::CreateObjects(const nlohmann::json& j) {
+    std::vector<GameObject*> created;
+    if (!j.contains("gameObjects")) return created;
+
+    std::unordered_map<uint64_t, GameObject*> objectsById;
 
     for (const auto& goJson : j["gameObjects"]) {
-        std::string name = goJson.value("name", "Entity");
-        
-        // Prevent duplicate Persistent Objects
-        // Check if an object with the exact same name survived the Clear() process
-        bool isDuplicate = false;
-        for (const auto& existingGo : m_gameObjects) {
-            if (existingGo->name == name && existingGo->GetComponent<PersistentComponent>()) {
-                isDuplicate = true;
-                std::cout << "[Scene] Prevented spawning duplicate persistent object: " << name << std::endl;
-                break;
-            }
-        }
-
-        // If it already exists, skip loading this JSON object entirely
-        if (isDuplicate) {
-            continue;
-        }
-
-        GameObject* go = CreateGameObject(name);
-
+        GameObject* go = CreateGameObject(goJson.value("name", "Entity"));
         go->Deserialize(goJson);
+
+        created.push_back(go);
+        objectsById.emplace(go->id, go);
     }
 
-    // Now that all objects exist in memory, we can safely link children to parents
-    for (auto& go : m_pendingObjects) {
-        if (go->pendingParentId != 0) { // If it's supposed to have a parent
-            
-            // Search for the parent in the pending list
-            GameObject* foundParent = nullptr;
-            for (auto& potentialParent : m_pendingObjects) {
-                if (potentialParent->id == go->pendingParentId) {
-                    foundParent = potentialParent.get();
-                    break;
-                }
-            }
+    // Now that all objects exist in memory, we can safely link children to parents.
+    // A parent is always in the same file: two files may contain the same IDs.
+    for (GameObject* go : created) {
+        if (go->pendingParentId == 0) continue;
 
-            // If not found in pending, check the persistent active objects
-            if (!foundParent) {
-                for (auto& potentialParent : m_gameObjects) {
-                    if (potentialParent->id == go->pendingParentId) {
-                        foundParent = potentialParent.get();
-                        break;
-                    }
-                }
-            }
-
-            // Link them!
-            if (foundParent) {
-                go->SetParent(foundParent);
-            } else {
-                std::cerr << "[Scene] Warning: Parent ID " << go->pendingParentId 
-                            << " not found for child " << go->name << std::endl;
-            }
+        auto it = objectsById.find(go->pendingParentId);
+        if (it != objectsById.end()) {
+            go->SetParent(it->second);
+        } else {
+            std::cerr << "[Scene] Warning: Parent ID " << go->pendingParentId
+                      << " not found for child " << go->name << std::endl;
         }
     }
 
-    Flush(); // Crucial: move them from pending to active!
+    return created;
 }
 
 // Instantiates a new GameObject (or a full hierarchy) from a JSON prefab file

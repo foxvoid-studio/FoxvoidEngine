@@ -48,6 +48,10 @@ class Engine {
         // Requests a scene change for the start of the next frame
         void LoadScene(const std::string& scenePath);
 
+        // Adds the persistent scene of the project to the active scene, if there is one.
+        // Called once when the game begins, before Scene::Start.
+        void LoadPersistentScene();
+
         void SetPlaying(bool playing);
         bool IsPlaying() const;
 
@@ -66,6 +70,9 @@ class Engine {
         void ProcessInput();
         void Update(float deltaTime);
         void Render();
+
+        // Performs the scene change requested by LoadScene
+        void ChangeToPendingScene();
 
         // Engine state
         bool m_isRunning;

@@ -4,16 +4,19 @@
 #include <system_error>
 #include <imgui.h>
 #include <extras/IconsFontAwesome6.h>
+#include "core/events/EventBus.hpp"
 
 void SceneDocument::New(Scene& scene, std::string& currentPath) {
-    // Persistent objects belong to the previous scene too
-    scene.Clear(false);
+    EventBus::ClearDetached();
+    scene.Clear();
     currentPath.clear();
     m_savedState = scene.Serialize();
 }
 
 bool SceneDocument::Open(Scene& scene, std::string& currentPath, const std::string& filepath) {
-    if (!scene.LoadFromFile(filepath, false)) return false;
+    // Scripts of the previous scene may have subscribed when they were created
+    EventBus::ClearDetached();
+    if (!scene.LoadFromFile(filepath)) return false;
 
     currentPath = filepath;
     m_savedState = scene.Serialize();

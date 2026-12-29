@@ -142,11 +142,14 @@ int main(int argc, char** argv) {
         
         std::cout << "[Standalone] Project settings loaded." << std::endl;
 
+        engine.LoadPersistentScene();
+
         std::string startScene = ProjectSettings::GetStartScenePath();
         if (!startScene.empty()) {
+            // Loaded by the first frame, which then starts the persistent objects too
             engine.LoadScene(startScene);
-            engine.GetActiveScene().Start(); 
         } else {
+            engine.GetActiveScene().Start();
             TraceLog(LOG_FATAL, "WARNING: No Start Scene defined in project.json!");
         }
 #endif

@@ -38,6 +38,7 @@ class Scene {
             return m_gameObjects;
         }
 
+        // Starts the objects that have not started yet, including the ones created meanwhile
         void Start();
 
         // Runs one frame of game logic: Update, then the physics steps that are due, then LateUpdate
@@ -52,18 +53,32 @@ class Scene {
 
         void RenderHUD();
 
-        void Clear(bool keepPersistent = true);
+        // Destroys every object, persistent ones included
+        void Clear();
 
         // Saves the serialized scene to a JSON file on the disk. Returns false on failure.
         bool SaveToFile(const std::string& filepath) const;
 
-        // Loads a scene from a JSON file, supporting both Editor and Standalone VFS modes.
-        // Returns false, and leaves the scene untouched, if the file cannot be read.
-        bool LoadFromFile(const std::string& filepath, bool keepPersistent = true);
+        // The three functions below support both Editor and Standalone VFS modes.
+        // They return false, and leave the scene untouched, if the file cannot be read.
+
+        // Replaces every object, persistent ones included, with the content of a scene file
+        bool LoadFromFile(const std::string& filepath);
+
+        // Replaces every object except the persistent ones. Used when the game changes scene.
+        // Start() must be called afterwards.
+        bool ChangeScene(const std::string& filepath);
+
+        // Adds the objects of a scene file as persistent objects, before the existing ones
+        bool AddPersistentObjects(const std::string& filepath);
+
+        // Makes every object persistent, when the current scene is the persistent scene itself
+        void MarkAllPersistent();
 
         nlohmann::json Serialize() const;
 
-        void Deserialize(const nlohmann::json& j, bool keepPersistent = true);
+        // Replaces every object, persistent ones included
+        void Deserialize(const nlohmann::json& j);
 
         // Instantiates a new GameObject (or a full hierarchy) from a JSON prefab file
         GameObject* Instantiate(const std::string& prefabPath);
@@ -97,6 +112,10 @@ class Scene {
 
     private:
         bool m_isRunning = false;
+
+        // Creates the objects of a serialized scene and links them to their parents.
+        // They stay in the waiting room until the next Flush.
+        std::vector<GameObject*> CreateObjects(const nlohmann::json& j);
 
         // Runs FixedUpdate on every object, then one physics step
         void FixedUpdate(float fixedDeltaTime);

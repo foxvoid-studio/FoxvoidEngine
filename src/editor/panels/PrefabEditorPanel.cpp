@@ -12,14 +12,13 @@ PrefabEditorPanel::PrefabEditorPanel() : m_isOpen(false), m_camera(1920.0f, 1080
 
 PrefabEditorPanel::~PrefabEditorPanel() {
     UnloadRenderTexture(m_renderTexture);
-    m_prefabScene.Clear(false);
+    m_prefabScene.Clear();
 }
 
 bool PrefabEditorPanel::OpenPrefab(const std::string& filepath) {
     // Since your .prefab files share the exact same JSON structure as .scene files 
     // (they both have a "gameObjects" array), we can just use the Scene loader!
-    // Persistent objects of the previous prefab must not survive.
-    if (!m_prefabScene.LoadFromFile(filepath, false)) return false;
+    if (!m_prefabScene.LoadFromFile(filepath)) return false;
 
     m_currentFilepath = filepath;
     m_isOpen = true;
@@ -41,7 +40,7 @@ bool PrefabEditorPanel::SavePrefab() {
 }
 
 void PrefabEditorPanel::ClosePrefab() {
-    m_prefabScene.Clear(false);
+    m_prefabScene.Clear();
     m_currentFilepath = "";
     m_isOpen = false;
 }

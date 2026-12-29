@@ -4,6 +4,7 @@
 #include "core/Engine.hpp"
 #include "editor/commands/CommandHistory.hpp"
 #include "network/HttpClient.hpp"
+#include "core/events/EventBus.hpp"
 
 void ToolbarPanel::Draw(Scene& activeScene, GameObject*& selectedObject, nlohmann::json& sceneBackup, EditorViewMode& currentViewMode) {
     ImGui::Begin("Toolbar");
@@ -33,6 +34,9 @@ void ToolbarPanel::Draw(Scene& activeScene, GameObject*& selectedObject, nlohman
             // Reload the fresh global variables from disk before starting
             GameStateManager::Load();
 
+            // After the backup: Stop removes the persistent objects
+            Engine::Get()->LoadPersistentScene();
+
             // Start the game logic
             activeScene.Start();
         }
@@ -60,8 +64,11 @@ void ToolbarPanel::Stop(Scene& activeScene, GameObject*& selectedObject, const n
     // A late response must not call a script of the session that just ended
     HttpClient::CancelAll();
 
+    // The scripts of the session unsubscribe when they are destroyed, just below
+    EventBus::ClearDetached();
+
     // Restore the scene to its initial state
-    activeScene.Deserialize(sceneBackup, false);
+    activeScene.Deserialize(sceneBackup);
 
     // The objects are safe from the scripts again
     CommandHistory::SetEnabled(true);

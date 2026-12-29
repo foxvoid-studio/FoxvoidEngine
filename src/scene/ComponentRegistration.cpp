@@ -20,8 +20,6 @@
 #include "physics/colliders/RectCollider.hpp"
 #include "physics/RigidBody2d.hpp"
 
-#include "scene/PersistentComponent.hpp"
-
 #include "audio/AudioSource.hpp"
 
 #include "physics/colliders/PolygonCollider.hpp"
@@ -45,7 +43,6 @@ namespace EngineSetup {
 
         // Core
         ComponentRegistry::RegisterCPP<Transform2d>("Transform2d", "Core");
-        ComponentRegistry::RegisterCPP<PersistentComponent>("PersistentComponent", "Core");
 
         // Physics
         ComponentRegistry::RegisterCPP<RectCollider>("RectCollider", "Physics");

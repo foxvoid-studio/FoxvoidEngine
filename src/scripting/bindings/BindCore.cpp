@@ -18,7 +18,6 @@
 #include "scripting/VFSLoader.hpp"
 #include "scripting/VFSFinder.hpp"
 #include "scripting/ScriptComponent.hpp"
-#include "scene/PersistentComponent.hpp"
 
 class Debug {
     public:
@@ -30,6 +29,13 @@ class Debug {
             std::cerr << "[Python] " << msg << std::endl;
         }
 };
+
+// Checks if the object is a component written in Python. The engine releases its subscriptions
+// with it, which it does not do for native components.
+static bool IsScript(const py::object& object) {
+    return py::isinstance<Component>(object)
+        && py::cast<std::string>(py::type::of(object).attr("__module__")) != "foxvoid";
+}
 
 class PyScriptableObject : public ScriptableObject {
     public:
@@ -200,16 +206,6 @@ void BindCore(py::module_& m) {
             return rawObjects;
         }, py::return_value_policy::reference);
 
-    py::class_<PersistentComponent, Component>(m, "PersistentComponent")
-        .def(py::init<>());
-
-    ComponentRegistry::Register<PersistentComponent>("PersistentComponent",
-        [](GameObject& go, py::args args) -> py::object {
-            auto* p = go.AddComponent<PersistentComponent>();
-            return py::cast(p, py::return_value_policy::reference);
-        }
-    );
-
     py::class_<GameStateManager>(m, "Globals")
         .def_static("set_int", &GameStateManager::SetInt, py::arg("key"), py::arg("value"))
         .def_static("get_int", &GameStateManager::GetInt, py::arg("key"), py::arg("default_val") = 0)
@@ -235,8 +231,19 @@ void BindCore(py::module_& m) {
         .def_static("clear_cache", &DataManager::ClearCache);
 
     py::class_<EventBus>(m, "EventBus")
-        .def_static("subscribe", [](const std::string& eventName, py::function callback) {
-            return EventBus::Subscribe(eventName, [callback](const nlohmann::json& payload) {
+        .def_static("subscribe", [](const std::string& eventName, py::function callback, py::object owner) {
+            if (owner.is_none()) {
+                // For a method such as self.on_event, the owner is self
+                py::object self = py::getattr(callback, "__self__", py::none());
+                if (IsScript(self)) owner = self;
+            } else if (!IsScript(owner)) {
+                throw py::type_error("The owner of a subscription must be a script component, usually self");
+            }
+
+            const Component* ownerComponent = owner.is_none() ? nullptr : owner.cast<Component*>();
+
+            // The owner is captured to stay alive as long as the EventBus points to it
+            return EventBus::Subscribe(eventName, [callback, owner](const nlohmann::json& payload) {
                 // Bridge: C++ nlohmann::json -> Python Dict
                 // We stringify the JSON in C++ and use Python's fast json module to decode it into a dict
                 std::string jsonStr = payload.dump();
@@ -244,8 +251,8 @@ void BindCore(py::module_& m) {
                 py::object pyPayload = json.attr("loads")(jsonStr);
                 
                 callback(pyPayload);
-            });
-        }, py::arg("event_name"), py::arg("callback"))
+            }, ownerComponent);
+        }, py::arg("event_name"), py::arg("callback"), py::arg("owner") = py::none())
         .def_static("unsubscribe", &EventBus::Unsubscribe, py::arg("event_name"), py::arg("listener_id"))
         .def_static("publish", [](const std::string& eventName, py::object pyPayload) {
             // Bridge: Python Dict -> C++ nlohmann::json

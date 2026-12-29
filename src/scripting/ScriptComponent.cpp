@@ -13,6 +13,7 @@
 #include "scene/GameObject.hpp"
 #include "scripting/ScriptEngine.hpp"
 #include "scene/ComponentRegistry.hpp"
+#include "core/events/EventBus.hpp"
 
 #ifndef STANDALONE_MODE
 #include "editor/EditorUI.hpp"
@@ -41,6 +42,7 @@ void ScriptComponent::ReleaseInstance() {
         Component* nativeComponent = m_instance.cast<Component*>();
         if (nativeComponent) {
             nativeComponent->owner = nullptr;
+            EventBus::UnsubscribeOwner(nativeComponent);
         }
     } catch (const std::exception& e) {
         std::cerr << "[ScriptComponent] Failed to detach the Python instance: " << e.what() << std::endl;

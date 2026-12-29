@@ -45,6 +45,9 @@ class ProjectSettings {
         static std::string GetStartScenePath();
         static void SetStartScenePath(const std::string& path);
 
+        // Scene whose objects are loaded once and survive every scene change. Empty if there is none.
+        static std::string GetPersistentScenePath();
+
         // Engine Directory Tracking
         static std::filesystem::path GetEngineRoot();
         static void SetEngineRoot(const std::filesystem::path& path);

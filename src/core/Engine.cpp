@@ -23,9 +23,12 @@
 #include "scene/ComponentRegistration.hpp"
 #include "scene/ComponentRegistry.hpp"
 
+#include "core/events/EventBus.hpp"
 #include "core/utils/MainThreadDispatcher.hpp"
+#include "core/utils/ProjectSettings.hpp"
 
 #include <iostream>
+#include <utility>
 
 #ifndef STANDALONE_MODE
 #include "editor/Editor.hpp"
@@ -38,6 +41,14 @@
 namespace fs = std::filesystem;
 
 Engine* Engine::s_instance = nullptr;
+
+namespace {
+    // Compares two paths, relative or absolute. Also works for files stored in data.pak.
+    bool IsSamePath(const fs::path& a, const fs::path& b) {
+        if (a.empty() || b.empty()) return false;
+        return fs::absolute(a).lexically_normal() == fs::absolute(b).lexically_normal();
+    }
+}
 
 Engine::Engine(int width, int height, const std::string& title)
     : m_windowWidth(width), 
@@ -104,8 +115,8 @@ Engine::~Engine() {
     m_editor.reset();
 #endif
 
-    // Persistent objects included
-    m_activeScene.Clear(false);
+    m_activeScene.Clear();
+    EventBus::Clear();
     DataManager::ClearCache();
 
     // 2. No Python object may be destroyed after this line
@@ -213,22 +224,7 @@ void Engine::Update(float deltaTime) {
 
     // Check if a scene change was requested last frame
     if (!m_pendingScenePath.empty()) {
-        std::cout << "[Engine] Loading new scene: " << m_pendingScenePath << std::endl;
-
-        // Destroy all current non-persistent GameObjects and free memory
-        m_activeScene.Clear();
-
-        // Load the new JSON (.scene) file
-        m_activeScene.LoadFromFile(m_pendingScenePath);
-
-        // Update the editor's path so it knows what we are editing
-        m_currentScenePath = m_pendingScenePath;
-
-        // Clear the pending path so we don't load it again next frame
-        m_pendingScenePath = "";
-
-        // Trigger the Start() method for all the newly loaded components
-        m_activeScene.Start();
+        ChangeToPendingScene();
     }
 
     // Only run game logic (Python scripts, animations) if PLAY is active
@@ -314,6 +310,41 @@ void Engine::Render() {
 void Engine::LoadScene(const std::string& scenePath) {
     std::cout << "[Engine] Scene change requested: " << scenePath << std::endl;
     m_pendingScenePath = scenePath;
+}
+
+void Engine::ChangeToPendingScene() {
+    // Clear the pending path so we don't load it again next frame.
+    // A script started below may request another scene.
+    const std::string scenePath = std::exchange(m_pendingScenePath, "");
+
+    if (IsSamePath(scenePath, ProjectSettings::GetPersistentScenePath())) {
+        std::cerr << "[Engine] The persistent scene is always loaded, it cannot be opened with load_scene: "
+                  << scenePath << std::endl;
+    } else if (m_activeScene.ChangeScene(scenePath)) {
+        // Update the editor's path so it knows what we are editing
+        m_currentScenePath = scenePath;
+    } else {
+        std::cerr << "[Engine] Scene change cancelled, the current scene goes on." << std::endl;
+    }
+
+    // Only starts the new objects. Needed after a failure too: at the beginning of the game,
+    // the persistent objects are waiting for the first scene.
+    m_activeScene.Start();
+}
+
+void Engine::LoadPersistentScene() {
+    const std::string persistentPath = ProjectSettings::GetPersistentScenePath();
+    if (persistentPath.empty()) return;
+
+    // Play was pressed while editing the persistent scene: its objects are already here
+    if (IsSamePath(persistentPath, m_currentScenePath)) {
+        m_activeScene.MarkAllPersistent();
+        return;
+    }
+
+    if (!m_activeScene.AddPersistentObjects(persistentPath)) {
+        std::cerr << "[Engine] Could not load the persistent scene set in project.json: " << persistentPath << std::endl;
+    }
 }
 
 void Engine::SetPlaying(bool playing) {

@@ -425,7 +425,7 @@ Ajouté au 2.15.
   - **Limites connues :** en éditant un prefab, Ctrl+S enregistre toujours la scène. Rien n'indique en permanence que la scène est modifiée. Renommer ou supprimer la scène ouverte dans le panneau Project ne met pas à jour son chemin (lu dans le code, non testé).
   - Vérification, sur une copie du dépôt (Linux, Debug) : test jetable de 16 scénarios sous ASan sans détection de fuites, avec souris et clavier simulés ; Échap testé avec une vraie touche dans l'éditeur (reste ouvert) et dans le jeu (se ferme). Trois cibles compilées, smoke test (disque), contrôle des stubs, éditeur avec `--frames 30`, schéma d'architecture. N'ont pas été testés : le double-clic dans le panneau Project, un vrai export interrompu avec une scène modifiée, `data.pak` et les builds Windows, Web et Android.
 
-### [ ] 2.22 — Persistance entre les scènes
+### [x] 2.22 — Persistance entre les scènes
 Ajouté au 2.21, à la demande de l'utilisateur, qui trouve `PersistentComponent` dangereux et complexe à utiliser. Les points ci-dessous viennent de la lecture du code, **à confirmer** en premier.
 - Au changement de scène, un objet qui a un `PersistentComponent` est conservé. Si la nouvelle scène contient un objet du même nom, celui-ci n'est pas créé : l'identité repose sur le nom seul, donc deux objets sans rapport peuvent se remplacer.
 - La persistance ne suit pas la hiérarchie : les enfants d'un objet persistant sont détruits s'ils n'ont pas eux-mêmes le composant, et un enfant persistant perd son parent.
@@ -436,6 +436,29 @@ Ajouté au 2.21, à la demande de l'utilisateur, qui trouve `PersistentComponent
   - des objets globaux chargés au démarrage du jeu, hors des scènes (scène ou prefabs déclarés dans `project.json`) ;
   - garder le composant, avec une identité stable, toute la descendance conservée et un `start()` appelé une seule fois.
 - **Fini quand :** la solution retenue garde un score et une musique en changeant de scène, puis en revenant à la première, sans doublon, sans abonnement perdu et sans `start()` inattendu. Les stubs et `docs/scripting_api.md` sont à jour. Si `PersistentComponent` est retiré, il n'en reste aucune trace.
+- **Fait le 2026-12-29.** Tous les défauts étaient confirmés. `PersistentComponent` est remplacé par une scène persistante, `build.persistent_scene` dans `project.json`. Notes :
+  - C'est une scène ordinaire, chargée une seule fois au début du jeu ou au Play, avant les autres objets. Le chemin s'écrit à la main dans `project.json` jusqu'au 2.23.
+  - Un objet survit s'il vient de cette scène ou s'il est attaché à un objet qui en vient (`GameObject::IsPersistentInHierarchy`). Le marqueur `isPersistent` n'est pas enregistré.
+  - `Scene::Clear`, `LoadFromFile` et `Deserialize` remplacent toujours tout. Seul `Scene::ChangeScene` garde les objets persistants.
+  - `GameObject::Start` ne s'exécute qu'une fois. Un objet créé dans un `start()` au chargement était démarré deux fois.
+  - Un abonnement à l'`EventBus` appartient à un script : `self.methode`, ou le nouveau paramètre `owner`. Il se termine avec ce script. Les autres sont retirés au changement de scène. Avant, un script détruit recevait encore les événements.
+  - `Scene::Clear` ne vide plus l'`EventBus` : ouvrir un prefab pendant le Play coupait les abonnements du jeu (lu dans le code).
+  - `load_scene` vers un fichier illisible garde la scène courante au lieu de la vider. Vers la scène persistante, il est refusé.
+  - Le HUD persistant est dessiné au-dessus de celui de la scène. Une caméra principale persistante l'emporte sur celle de la scène.
+  - `tests/smoke` fait l'aller-retour entre deux scènes avec une scène persistante : la CI le vérifie.
+  - **Limite connue :** une scène qui contient encore un `PersistentComponent` affiche un avertissement, et l'objet ne survit plus. Il faut le déplacer dans la scène persistante.
+  - Vérification, sur une copie du dépôt (Linux, Debug, clang, ASan sans détection de fuites) : trois cibles compilées, smoke test (disque et `data.pak`), contrôle des stubs, éditeur avec `--frames 30`, schéma d'architecture, et test jetable dans l'éditeur (Play/Stop, prefab ouvert en jeu, scène introuvable, Play sur la scène persistante, musique qui continue). N'ont pas été testés : l'ordre d'affichage du HUD et les builds Windows, Web et Android.
+
+### [ ] 2.23 — Scène persistante toujours ouverte dans l'éditeur
+Ajouté au 2.22, qui crée la scène persistante côté moteur (`build.persistent_scene` dans `project.json`). Comportement validé avec l'utilisateur le 2026-12-29.
+- Le panneau Hierarchy affiche deux nœuds racines : la scène ouverte et « Persistent », avec un astérisque si l'une ou l'autre est modifiée. En édition de prefab, seul le prefab s'affiche.
+- Ajout par clic droit sur un nœud. Le bouton du haut ajoute dans la scène de l'objet sélectionné, sinon dans la scène ouverte.
+- Glisser un objet d'un nœud à l'autre le change de scène avec ses enfants, avec undo/redo.
+- Ctrl+S enregistre les deux scènes si elles sont modifiées, et `UnsavedChangesDialog` les liste séparément. « New Scene » et l'ouverture d'une scène ne remplacent que la première. Stop restaure les deux.
+- Au premier enregistrement d'un nœud non vide, l'éditeur crée `assets/scenes/persistent.scene` et remplit `project.json`. Ouvrir ce fichier depuis le panneau Project signale qu'il est déjà ouvert.
+- Un bouton sur le nœud masque les objets persistants dans la vue Scene seulement (rendu et clic), sans toucher à `isActive`, qui est enregistré.
+- Piste : garder ces objets dans la scène active avec le marqueur `isPersistent`, et réutiliser `Scene::ChangeScene`. Le chargement au Play dans `ToolbarPanel` disparaît alors.
+- **Fini quand :** on peut remplir la scène persistante, la modifier et l'enregistrer sans quitter la scène ouverte, et Play/Stop laisse les deux intactes.
 
 ### [x] 2.13 — Classe chargée par `ScriptComponent`
 Ajouté au 2.5.
@@ -523,6 +546,7 @@ Ajouté au 2.7, à la demande de l'utilisateur. **À faire en dernier dans le ch
   - 2.19 : pendant le Play, sélectionner et modifier un objet qu'un script détruit (il est désélectionné, Undo et Redo sont grisés), puis Stop et vérifier que l'undo remarche ; ouvrir un prefab, sélectionner un de ses objets et le modifier ;
   - 2.20 : dans la hiérarchie, supprimer un parent puis un enfant, glisser un objet sous un autre puis vers le vide, déposer un prefab dans le vide, avec Ctrl+Z et Ctrl+Y à chaque fois ;
   - 2.21 : modifier une scène, un prefab et un script, puis fermer la fenêtre (« Cancel », puis « Save ») ; même question en ouvrant un autre fichier par double-clic dans le panneau Project, et pendant un export ; Échap ne ferme pas l'éditeur ; « Save As » sur un nom existant ; Ctrl+S et Ctrl+Z dans l'éditeur de code ;
+  - 2.22 : musique, score et HUD dans la scène persistante, aller-retour entre deux niveaux (la musique ne reprend pas au début, le HUD reste au-dessus), puis Play en ouvrant directement le second niveau ;
   - exports Web, Windows et Android d'un des jeux, avec des scripts Python qui s'exécutent (2.8).
 - **À décider :** où vivent les tutoriels (site MkDocs ou hors du dépôt). S'ils entraînent trop de travail pour un ticket, faire un ticket par jeu.
 - **Fini quand :** l'utilisateur a suivi les tutoriels, tous les points de la liste sont vérifiés, et chaque bug trouvé est corrigé ou a son ticket.
@@ -750,4 +774,4 @@ Idées notées pour ne pas les perdre. **Rien ici ne bloque la v1**, et aucun de
 | 2.8 | 2.7 | | 3.14 | 4.18 et règle transverse |
 | 2.9 | 0.3 | | 3.15 | 4.3 (début) et 4.19 |
 
-Nouveaux tickets : 3.1 à 3.4 (raylib 6), 2.8 (pybind11 3.x, ajouté au 0.2), 2.12 et 2.13 (ajoutés au 2.5), 2.14 (ajouté au 2.12), 2.15 (ajouté au 2.6), 2.16 et 2.17 (ajoutés au 2.7), 2.18 (build Windows en CI, ajouté au 2.8), 2.19 (ajouté au 2.11), 2.20 (ajouté au 2.19), 2.21 (ajouté au 2.15), 2.22 (ajouté au 2.21), 0.4 (build Web en CI, découpé du 0.3 ; fait, avec l'empaqueteur `FoxvoidPacker`).
+Nouveaux tickets : 3.1 à 3.4 (raylib 6), 2.8 (pybind11 3.x, ajouté au 0.2), 2.12 et 2.13 (ajoutés au 2.5), 2.14 (ajouté au 2.12), 2.15 (ajouté au 2.6), 2.16 et 2.17 (ajoutés au 2.7), 2.18 (build Windows en CI, ajouté au 2.8), 2.19 (ajouté au 2.11), 2.20 (ajouté au 2.19), 2.21 (ajouté au 2.15), 2.22 (ajouté au 2.21), 2.23 (ajouté au 2.22), 0.4 (build Web en CI, découpé du 0.3 ; fait, avec l'empaqueteur `FoxvoidPacker`).

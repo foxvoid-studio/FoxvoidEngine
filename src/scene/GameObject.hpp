@@ -25,6 +25,9 @@ class GameObject {
         // Controls visibility and logic updates
         bool isActive = true;
 
+        // Set by the Scene on the objects of the persistent scene. Not serialized.
+        bool isPersistent = false;
+
         GameObject(const std::string& name);
         ~GameObject();
 
@@ -53,6 +56,13 @@ class GameObject {
             if (!isActive) return false;
             if (parent != nullptr) return parent->IsActiveInHierarchy();
             return true;
+        }
+
+        // Checks if this object survives a scene change: it only has to come from
+        // the persistent scene, or to be attached to an object that does
+        bool IsPersistentInHierarchy() const {
+            if (isPersistent) return true;
+            return parent != nullptr && parent->IsPersistentInHierarchy();
         }
 
         // Generates a completely new ID (Useful when instantiating Prefabs!)
@@ -110,9 +120,15 @@ class GameObject {
 #pragma endregion
 
 #pragma region Lifecycle and Components
+        // Starts the components. Does nothing if the object has already started.
         void Start() {
-            for (auto& component : components) {
-                component->Start();
+            if (m_isStarted) return;
+            m_isStarted = true;
+
+            // A script can add components while it starts: AddComponent starts them itself
+            const size_t count = components.size();
+            for (size_t i = 0; i < count; ++i) {
+                components[i]->Start();
             }
         }
 
@@ -314,6 +330,8 @@ class GameObject {
         GameObject* parent;
         std::vector<GameObject*> children;
 
+        // Start() runs only once, even if the scene changes
+        bool m_isStarted = false;
 
         // The death flag
         bool m_pendingDestroy = false;

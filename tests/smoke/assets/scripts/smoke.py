@@ -88,5 +88,7 @@ class Smoke(Component):
             expected_x = 10.0 + Smoke.CHECK_FRAME
             assert self._transform.position.x == expected_x, f"x is {self._transform.position.x}, expected {expected_x}"
             self._check_secondary_script()
-            print("[SmokeTest] OK", flush=True)
+
+            # PersistentManager runs the rest of the test
+            EventBus.publish_empty("smoke_scene_checked")
             

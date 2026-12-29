@@ -237,6 +237,13 @@ void ProjectSettings::SetStartScenePath(const std::string& path) {
     s_config["build"]["start_scene"] = path;
 }
 
+std::string ProjectSettings::GetPersistentScenePath() {
+    if (s_config.contains("build") && s_config["build"].contains("persistent_scene")) {
+        return s_config["build"]["persistent_scene"];
+    }
+    return "";
+}
+
 fs::path ProjectSettings::GetEngineRoot() { 
     return s_engineRoot; 
 }

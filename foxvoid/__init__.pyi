@@ -339,18 +339,6 @@ class Component:
         ...
 
 
-class PersistentComponent(Component):
-    """
-    Keeps its GameObject alive when another scene is loaded.
-    If the new scene contains an object with the same name, that object is not created:
-    the persistent one replaces it.
-    """
-
-    def __init__(self) -> None:
-        """Creates a new PersistentComponent."""
-        ...
-
-
 class Transform2d(Component):
     """Component managing spatial position, rotation, and scale."""
     
@@ -1060,7 +1048,10 @@ class SceneManager:
     def load_scene(name: str) -> None:
         """
         Requests the engine to load a new scene at the start of the next frame.
-        The name should not include the extension or path (e.g., 'main_menu', 'level_01').
+        The objects of the persistent scene are kept, with everything attached to them.
+        If the file cannot be read, the current scene goes on.
+
+        :param name: The path of the scene file from the project root (e.g., 'assets/scenes/level_01.scene').
         """
         ...
 
@@ -1605,12 +1596,17 @@ class EventBus:
     """
 
     @staticmethod
-    def subscribe(event_name: str, callback: Callable[[Dict[str, Any]], None]) -> int:
+    def subscribe(event_name: str, callback: Callable[[Dict[str, Any]], None], owner: Optional[Component] = None) -> int:
         """
         Subscribes a callback function to a specific event.
 
+        A method of a script (self.on_event) stays subscribed as long as this script exists.
+        Any other function, such as a lambda, is unsubscribed when the scene changes,
+        unless an owner is given.
+
         :param event_name: The name of the event to listen to.
         :param callback: A function that takes a dictionary (the parsed JSON payload) as its single argument.
+        :param owner: The script that the subscription belongs to, usually self. It ends with this script.
         :return: A unique listener ID, which must be used to unsubscribe later.
         """
         ...
@@ -1618,8 +1614,8 @@ class EventBus:
     @staticmethod
     def unsubscribe(event_name: str, listener_id: int) -> None:
         """
-        Removes a specific listener from an event to prevent memory leaks and ghost calls.
-        Should typically be called in the on_destroy() method of a ScriptComponent.
+        Removes a specific listener from an event.
+        Not needed when a script is destroyed: its subscriptions end with it.
 
         :param event_name: The name of the event.
         :param listener_id: The unique ID returned by subscribe().
