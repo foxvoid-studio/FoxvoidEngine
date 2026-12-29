@@ -25,6 +25,9 @@ markdown_extensions:
 nav:
   - Introduction: index.md
   - Building: building.md
+  - Tutorials:
+      - Overview: tutorials/index.md
+      - Tap Hopper: tutorials/tap-hopper.md
   - Architecture: architecture.md
   - Python API Reference: scripting_api.md
   

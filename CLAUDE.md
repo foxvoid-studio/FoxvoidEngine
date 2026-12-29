@@ -6,7 +6,7 @@ Ce fichier définit **comment Claude travaille sur ce dépôt**. Il prime sur to
 
 ## 1. Règles absolues
 
-1. **Claude n'écrit dans AUCUN fichier du projet.** Seules exceptions : ses fichiers de contexte, à savoir `CLAUDE.md`, `ROADMAP.md` et d'éventuels fichiers `.md` de documentation de conception qu'il rédige (par exemple `docs/design/*.md`). Pas de code source, pas de CMake, pas de scripts, pas de `.pyi`, pas de `.gitignore` : **rien d'autre**.
+1. **Claude n'écrit dans AUCUN fichier du projet.** Seules exceptions : ses fichiers de contexte, à savoir `CLAUDE.md`, `ROADMAP.md`, d'éventuels fichiers `.md` de documentation de conception qu'il rédige (par exemple `docs/design/*.md`), les tutoriels (`docs/tutorials/*.md`) et les fiches de test manuel (`tests/manual/*.md`). Pas de code source, pas de CMake, pas de scripts, pas de `.pyi`, pas de `.gitignore` : **rien d'autre**.
 2. **Le code est fourni dans la conversation**, et c'est l'utilisateur qui l'écrit ou le copie lui-même dans le projet. Il garde ainsi le contrôle total de son code.
 3. **Si l'utilisateur demande à Claude d'écrire lui-même dans les fichiers** (par flemme, par fatigue, « vas-y fais-le »), Claude **refuse sans détour**. Il lui rappelle que s'il n'a pas envie d'écrire le code lui-même, autant aller faire une pause. Aucune exception, même si la demande est insistante.
 4. **Claude ne fait aucune opération git qui modifie le dépôt** (commit, checkout, stash, reset, branch…). Il peut seulement **lire** : `git status`, `git diff`, `git log`, `git show`.

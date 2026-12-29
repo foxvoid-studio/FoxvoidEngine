@@ -551,28 +551,50 @@ Ajouté au 2.8, dont la montée de pybind11 cassait l'export Windows sans que la
   - Sous Wine, Python ne démarre pas si la sortie est redirigée vers un fichier : garder le pipe (`| tee`).
   - Vérification : commandes du job exécutées dans un conteneur Ubuntu 24.04 (GCC 13), `[SmokeTest] OK`. Un script en échec donne le code 1. Compilé aussi avec GCC 15 (Fedora). Le job n'a pas encore tourné sur GitHub : le premier push le confirmera.
 
-### [ ] 2.17 — Tutoriels de jeux 2D et tests manuels du chantier 2
-Ajouté au 2.7, à la demande de l'utilisateur. **À faire en dernier dans le chantier 2.**
-- L'utilisateur ne fait pas de test manuel pendant les tickets du chantier 2. Claude rédige à la fin plusieurs tutoriels de petits jeux 2D, que l'utilisateur suit pour tout tester d'un coup.
-- Chaque point ci-dessous doit être couvert par au moins un tutoriel. Les tickets suivants complètent la liste :
+### [~] 2.17 — Tutoriel Tap Hopper, exports et organisation des tests manuels
+Ajouté au 2.7, à la demande de l'utilisateur. **Les tickets 2.17, 2.24 et 2.25 se font en dernier dans le chantier 2.**
+- L'utilisateur ne fait pas de test manuel pendant les autres tickets du chantier 2. Claude rédige à la fin des tutoriels de petits jeux 2D, que l'utilisateur suit pour tout tester.
+- **Décidé le 2026-12-29 :**
+  - trois jeux, un ticket chacun : Tap Hopper (2.17), Platformer (2.24) et Wave Arena (2.25) ;
+  - les tutoriels sont dans `docs/tutorials/`, en anglais, publiés sur le site ;
+  - les fiches de test sont dans `tests/manual/`, en français. Elles resserviront après la migration vers raylib 6 (3.2 et 3.3) ;
+  - les projets de jeu restent hors du dépôt. Il faut les garder : ils serviront d'état de référence au 3.1.
+- Tap Hopper couvre :
   - 2.2 : manipuler les panneaux de l'éditeur en Debug, sans déclencher d'`assert` ;
-  - 2.5 : fluidité à 144 Hz avec une caméra qui suit, bouton « Save » de « Physics Settings » ;
-  - 2.6 : bouton Stop pendant une requête HTTP lente ;
-  - 2.7 : TileMap à deux couches (peindre, enregistrer, recharger), undo après un changement de taille de la grille, collisions avec une couche solide ;
-  - 2.8 : dans l'inspecteur, une variable enum, une variable d'un type non géré (affichée `nom : [Type]`) et un `ScriptableObject` ; modifier un script pendant le Play (hot reload) ;
   - 2.9 : export Windows depuis l'éditeur, copié sans le reste du dossier de build (liste dans `docs/building.md`), lancé par double-clic, avec un script qui importe `json`, `random` et `asyncio` ;
-  - 2.11 : dans l'inspecteur, modifier puis retirer un `Transform2d` et un `SpriteSheetRenderer`, puis Ctrl+Z et Ctrl+Y ;
-  - 2.13 : dans l'inspecteur, changer la classe d'un script dont le fichier en contient plusieurs, puis Ctrl+Z et Ctrl+Y ;
   - 2.15 : pendant un export, « Cancel », puis un nouvel export dans le même dossier ; fermer la fenêtre pendant un export (« Continue export », puis « Interrupt and quit ») ; export Android en « Portrait » ;
+  - 2.21 : modifier une scène, puis fermer la fenêtre pendant un export ;
+  - 2.14 : schéma d'architecture dans Firefox, thème clair et clics ;
+  - exports Web, Windows et Android, avec des scripts Python qui s'exécutent (2.8).
+- **Fini quand :** la fiche `tests/manual/tap-hopper.md` est remplie, et chaque bug trouvé est corrigé ou a son ticket.
+
+### [ ] 2.24 — Tutoriel Platformer
+Découpé du 2.17, qui fixe l'organisation. Deux niveaux, caméra qui suit, musique et HUD persistants. Images et sons générés par un script Python fourni dans le tutoriel. Points à couvrir, en Debug sauf les mesures de fluidité (RelWithDebInfo) :
+  - 2.5 : fluidité à 144 Hz avec une caméra qui suit, bouton « Save » de « Physics Settings » ;
+  - 2.7 : TileMap à deux couches (peindre, enregistrer, recharger), undo après un changement de taille de la grille, collisions avec une couche solide ;
+  - 2.11 : dans l'inspecteur, modifier puis retirer un `Transform2d` et un `SpriteSheetRenderer`, puis Ctrl+Z et Ctrl+Y ;
   - 2.16 : TileMap à deux tilesets, retirer l'image du premier hors de l'éditeur (en gardant son `.meta`), rouvrir la scène (erreur dans la console, « (missing) » dans l'inspecteur et la palette), enregistrer, remettre l'image, puis rouvrir la scène ;
-  - 2.19 : pendant le Play, sélectionner et modifier un objet qu'un script détruit (il est désélectionné, Undo et Redo sont grisés), puis Stop et vérifier que l'undo remarche ; ouvrir un prefab, sélectionner un de ses objets et le modifier ;
   - 2.20 : dans la hiérarchie, supprimer un parent puis un enfant, glisser un objet sous un autre puis vers le vide, déposer un prefab dans le vide, avec Ctrl+Z et Ctrl+Y à chaque fois ;
-  - 2.21 : modifier une scène, un prefab et un script, puis fermer la fenêtre (« Cancel », puis « Save ») ; même question en ouvrant un autre fichier par double-clic dans le panneau Project, et pendant un export ; Échap ne ferme pas l'éditeur ; « Save As » sur un nom existant ; Ctrl+S et Ctrl+Z dans l'éditeur de code ;
   - 2.22 : musique, score et HUD dans la scène persistante, aller-retour entre deux niveaux (la musique ne reprend pas au début, le HUD reste au-dessus), puis Play en ouvrant directement le second niveau ;
-  - 2.23 : remplir la scène persistante depuis la hiérarchie (clic droit, objet glissé d'un nœud à l'autre, prefab déposé sur le nœud), avec Ctrl+Z et Ctrl+Y ; Ctrl+S et les astérisques, aussi sur une grosse scène (fluidité) ; masquer les objets persistants dans la vue Scene ; déplacer un objet puis « New Scene » (la question liste les deux scènes) ; fermer un prefab modifié ;
-  - exports Web, Windows et Android d'un des jeux, avec des scripts Python qui s'exécutent (2.8).
-- **À décider :** où vivent les tutoriels (site MkDocs ou hors du dépôt). S'ils entraînent trop de travail pour un ticket, faire un ticket par jeu.
-- **Fini quand :** l'utilisateur a suivi les tutoriels, tous les points de la liste sont vérifiés, et chaque bug trouvé est corrigé ou a son ticket.
+  - 2.23 : remplir la scène persistante depuis la hiérarchie (clic droit, objet glissé d'un nœud à l'autre, prefab déposé sur le nœud), avec Ctrl+Z et Ctrl+Y ; Ctrl+S et les astérisques, aussi sur une grosse scène (fluidité) ; masquer les objets persistants dans la vue Scene ; déplacer un objet puis « New Scene » (la question liste les deux scènes) ; fermer un prefab modifié.
+- **Fini quand :** la fiche `tests/manual/platformer.md` est remplie, et chaque bug trouvé est corrigé ou a son ticket.
+
+### [ ] 2.25 — Tutoriel Wave Arena et bilan du chantier 2
+Découpé du 2.17. Vue de dessus au clavier (Python n'a pas accès à la position de la souris), ennemis de plusieurs types, classement sur un serveur HTTP local lent. Points à couvrir, en Debug :
+  - 2.6 : bouton Stop pendant une requête HTTP lente ;
+  - 2.8 : dans l'inspecteur, une variable enum, une variable d'un type non géré (affichée `nom : [Type]`) et un `ScriptableObject` ; modifier un script pendant le Play (hot reload) ;
+  - 2.13 : dans l'inspecteur, changer la classe d'un script dont le fichier en contient plusieurs, puis Ctrl+Z et Ctrl+Y ;
+  - 2.19 : pendant le Play, sélectionner et modifier un objet qu'un script détruit (il est désélectionné, Undo et Redo sont grisés), puis Stop et vérifier que l'undo remarche ; ouvrir un prefab, sélectionner un de ses objets et le modifier ;
+  - 2.21 : modifier une scène, un prefab et un script, puis fermer la fenêtre (« Cancel », puis « Save ») ; même question en ouvrant un autre fichier par double-clic dans le panneau Project, et pendant un export ; Échap ne ferme pas l'éditeur ; « Save As » sur un nom existant ; Ctrl+S et Ctrl+Z dans l'éditeur de code ;
+  - 2.21 : renommer, puis supprimer la scène ouverte dans le panneau Project (limite connue, non testée).
+- **À confirmer :** `HttpClient` ne marche sans doute pas sur Android, car le manifeste du template n'a pas la permission `INTERNET` (lu dans le code au 2.17).
+- **Fini quand :** la fiche `tests/manual/wave-arena.md` est remplie, et tous les points du chantier 2 sont vérifiés, corrigés ou ont leur ticket.
+
+### [ ] 2.26 — Police perdue dans les jeux exportés, ancre de caméra non enregistrée
+Ajouté au 2.17. Deux bugs indépendants, à corriger avant le chantier 3.
+- **Police (confirmé) :** un `TextRenderer` avec une police personnalisée utilise la police par défaut dans un jeu lancé depuis `data.pak`. `TextRenderer::SetFontPath` teste l'existence du fichier avec `std::filesystem::exists`, qui ne voit pas le contenu du `.pak`. Chercher le même test dans les autres composants.
+- **Caméra (lu dans le code) :** `Camera2d::Serialize` n'enregistre pas `anchor`. Le choix « Top Left » est donc perdu à l'enregistrement et au Stop, et son undo est sans effet.
+- **Fini quand :** les deux réglages sont conservés dans un jeu exporté, et le smoke test vérifie la police depuis `data.pak`.
 
 ---
 
@@ -797,4 +819,4 @@ Idées notées pour ne pas les perdre. **Rien ici ne bloque la v1**, et aucun de
 | 2.8 | 2.7 | | 3.14 | 4.18 et règle transverse |
 | 2.9 | 0.3 | | 3.15 | 4.3 (début) et 4.19 |
 
-Nouveaux tickets : 3.1 à 3.4 (raylib 6), 2.8 (pybind11 3.x, ajouté au 0.2), 2.12 et 2.13 (ajoutés au 2.5), 2.14 (ajouté au 2.12), 2.15 (ajouté au 2.6), 2.16 et 2.17 (ajoutés au 2.7), 2.18 (build Windows en CI, ajouté au 2.8), 2.19 (ajouté au 2.11), 2.20 (ajouté au 2.19), 2.21 (ajouté au 2.15), 2.22 (ajouté au 2.21), 2.23 (ajouté au 2.22), 0.4 (build Web en CI, découpé du 0.3 ; fait, avec l'empaqueteur `FoxvoidPacker`).
+Nouveaux tickets : 3.1 à 3.4 (raylib 6), 2.8 (pybind11 3.x, ajouté au 0.2), 2.12 et 2.13 (ajoutés au 2.5), 2.14 (ajouté au 2.12), 2.15 (ajouté au 2.6), 2.16 et 2.17 (ajoutés au 2.7), 2.18 (build Windows en CI, ajouté au 2.8), 2.19 (ajouté au 2.11), 2.20 (ajouté au 2.19), 2.21 (ajouté au 2.15), 2.22 (ajouté au 2.21), 2.23 (ajouté au 2.22), 2.24 et 2.25 (découpés du 2.17), 2.26 (ajouté au 2.17), 0.4 (build Web en CI, découpé du 0.3 ; fait, avec l'empaqueteur `FoxvoidPacker`).
