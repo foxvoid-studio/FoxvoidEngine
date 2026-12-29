@@ -9,6 +9,7 @@
 #include "input/InputManager.hpp"
 #include "core/GameStateManager.hpp"
 #include "core/Engine.hpp"
+#include "editor/build/Build.hpp"
 
 #ifndef STANDALONE_MODE
 #include <imgui.h>
@@ -59,6 +60,8 @@ Editor::Editor(int windowWidth, int windowHeight) {
 }
 
 Editor::~Editor() {
+    // First: the export thread uses static data that must not be destroyed before it ends
+    Build::Shutdown();
     rlImGuiShutdown();
     UnloadRenderTexture(m_sceneTexture);
 }
@@ -151,6 +154,14 @@ void Editor::Draw(Scene& activeScene, RenderTexture2D& gameTexture, bool& isRunn
 
     // Opening another prefab destroys the objects of the previous one: check before reading the ID
     m_selectedObjectId = IsSelectionAlive(activeScene) ? m_selectedObject->id : 0;
+}
+
+bool Editor::RequestQuit() {
+    // Nothing to confirm if the user has already cancelled the export
+    if (!Build::IsBuilding() || Build::IsCancelRequested()) return true;
+
+    m_mainMenuBar.AskQuitConfirmation();
+    return false;
 }
 
 bool Editor::IsSelectionAlive(const Scene& activeScene) {

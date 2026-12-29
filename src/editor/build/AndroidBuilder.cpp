@@ -48,7 +48,15 @@ bool AndroidBuilder::Configure(const std::string& buildDir, const std::string& e
 
         Build::LogMessage("Extracting dependencies (This may take a moment)...");
         std::string cmdUnzip = "unzip -q -o \"" + (pyAndroidDir / "python_android.zip").string() + "\" -d \"" + pyAndroidDir.string() + "\"";
-        Build::ExecuteCommandWithOutput(cmdUnzip, 5, 8);
+        int unzipResult = Build::ExecuteCommandWithOutput(cmdUnzip, 5, 8);
+
+        // unzip returns 1 for simple warnings
+        if (unzipResult != 0 && unzipResult != 1) {
+            // This folder marks the package as installed: without it, the next export starts over
+            std::filesystem::remove_all(pyAndroidDir / "include");
+            Build::LogError("Failed to extract Android Python Package.");
+            return false;
+        }
 
         std::filesystem::remove(pyAndroidDir / "python_android.zip");
         Build::LogMessage("Successfully downloaded and extracted Android Python dependencies.");
@@ -139,7 +147,12 @@ bool AndroidBuilder::CopyDependencies(const std::filesystem::path& buildDir, con
             Build::LogMessage("Unzipping Python Standard Library into Android assets (This takes a few seconds)...");
             // Use unzip to extract the contents directly into assets/python_home
             std::string unzipCmd = "unzip -q -o \"" + zipPath.string() + "\" -d \"" + targetPythonHome.string() + "\"";
-            system(unzipCmd.c_str());
+            int unzipResult = Build::ExecuteCommandWithOutput(unzipCmd, 90, 90);
+            // unzip returns 1 for simple warnings
+            if (unzipResult != 0 && unzipResult != 1) {
+                Build::LogError("Failed to extract the Python Standard Library.");
+                return false;
+            }
         } else {
             Build::LogError("CRITICAL: Could not find Python stdlib zip for arm64-v8a!");
             return false;

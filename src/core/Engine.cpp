@@ -160,7 +160,16 @@ void Engine::Run() {
     emscripten_set_main_loop_arg(EmscriptenMainLoop, this, 0, 1);
 #else
     // Main game loop for Desktop and Android
-    while (m_isRunning && !WindowShouldClose()) {
+    while (m_isRunning) {
+        if (WindowShouldClose()) {
+#ifndef STANDALONE_MODE
+            // The editor may refuse, to ask for a confirmation first.
+            // Raylib resets the close request on the next frame.
+            if (!m_editor || m_editor->RequestQuit()) break;
+#else
+            break;
+#endif
+        }
         MainLoopStep();
     }
 #endif

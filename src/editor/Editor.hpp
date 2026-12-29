@@ -38,6 +38,10 @@ class [[gnu::visibility("default")]] Editor {
         // The main function that orchestrates all editor rendering
         void Draw(Scene& activeScene, RenderTexture2D& gameTexture, bool& isRunning, std::string& currentScenePath, nlohmann::json& sceneBackup);
 
+        // Called when the user closes the window. Returns false if an export is running:
+        // the editor then stays open and asks for a confirmation.
+        bool RequestQuit();
+
     private:
         void ApplyModernTheme();
 

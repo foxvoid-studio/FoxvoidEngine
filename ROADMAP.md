@@ -395,11 +395,26 @@ Ajouté au 2.12. Pas urgent.
 - Piste : placer sur une deuxième rangée les dossiers sans lien d'héritage avec les autres (`core`, `input`, `network`, `editor`).
 - **Fini quand :** le schéma s'ouvre à un zoom nettement plus élevé, sans chevauchement de cartes ni de dossiers.
 
-### [ ] 2.15 — Fermer l'éditeur pendant un export
+### [x] 2.15 — Fermer l'éditeur pendant un export
 Ajouté au 2.6. Hypothèse issue de la lecture du code, **à confirmer** en premier.
 - `Build::Start` lance l'export dans un `std::thread` détaché, qui utilise des variables statiques de `Build`. Fermer l'éditeur pendant un export peut donc planter ou laisser un export incomplet.
 - Piste : demander confirmation à la fermeture tant que `Build::IsBuilding()` est vrai.
 - **Fini quand :** fermer l'éditeur pendant un export ne plante pas, et l'utilisateur sait que l'export est interrompu.
+- **Fait le 2026-12-29.** Hypothèse confirmée en partie : aucun plantage en 27 fermetures, mais l'éditeur restait bloqué sans fenêtre, parfois plus de 20 s. `exit()` attendait un verrou tenu par le `fgets` du thread d'export. Notes :
+  - Fermer la fenêtre pendant un export affiche une question en haut de « Build Progress » : « Interrupt and quit » ou « Continue export ».
+  - `Editor::~Editor` appelle `Build::Shutdown()`, qui interrompt l'export et attend son thread. Le dossier d'export incomplet est conservé : l'export suivant reprend dessus.
+  - `ChildProcess` remplace `popen` : la commande a son propre groupe de processus, arrêté par `SIGTERM`, puis `SIGKILL` après 2 s. Sous Windows, `popen` reste, donc l'arrêt attend la fin de la commande en cours.
+  - Ajoutés au ticket : un bouton « Cancel » pendant l'export ; une exception dans le thread d'export ne ferme plus l'éditeur ; l'orientation Android choisie, jusque-là ignorée, est appliquée.
+  - Un échec de l'empaquetage (Gradle par exemple) est maintenant un échec de l'export. Avant, l'éditeur affichait « SUCCESS! ».
+  - Vérification, sur une copie du dépôt (Linux, Debug) : fermetures et annulations à toutes les étapes jusqu'à la compilation, aussi sous ASan sans détection de fuites ; aucun processus restant ; export repris après une annulation, puis jeu exporté lancé ; question testée avec des clics simulés ; orientation vérifiée dans le manifeste avec des outils Android factices. N'ont pas été testés : le clic sur « Cancel », les vrais exports Android, Web et Windows, l'arrêt du daemon Gradle et l'éditeur sous Windows.
+
+### [ ] 2.21 — Fermer l'éditeur sans perdre la scène
+Ajouté au 2.15.
+- Fermer l'éditeur perd les modifications non enregistrées, sans avertir. Échap suffit : c'est la touche de sortie par défaut de raylib, et rien ne la change (`SetExitKey`).
+- L'éditeur ne sait pas si la scène a été modifiée. « New Scene » la vide aussi sans avertir ; vérifier l'ouverture d'une autre scène, les prefabs et l'éditeur de code.
+- Piste : retirer Échap comme touche de sortie dans l'éditeur (pas dans les jeux exportés), puis demander confirmation dans `Editor::RequestQuit`, créé au 2.15.
+- **À décider :** comment détecter une modification (historique d'undo, qui ne couvre pas tout, ou comparaison avec le fichier enregistré).
+- **Fini quand :** Échap ne ferme plus l'éditeur, et fermer la fenêtre avec une scène modifiée propose d'enregistrer, de quitter sans enregistrer ou d'annuler.
 
 ### [x] 2.13 — Classe chargée par `ScriptComponent`
 Ajouté au 2.5.
@@ -482,6 +497,7 @@ Ajouté au 2.7, à la demande de l'utilisateur. **À faire en dernier dans le ch
   - 2.9 : export Windows depuis l'éditeur, copié sans le reste du dossier de build (liste dans `docs/building.md`), lancé par double-clic, avec un script qui importe `json`, `random` et `asyncio` ;
   - 2.11 : dans l'inspecteur, modifier puis retirer un `Transform2d` et un `SpriteSheetRenderer`, puis Ctrl+Z et Ctrl+Y ;
   - 2.13 : dans l'inspecteur, changer la classe d'un script dont le fichier en contient plusieurs, puis Ctrl+Z et Ctrl+Y ;
+  - 2.15 : pendant un export, « Cancel », puis un nouvel export dans le même dossier ; fermer la fenêtre pendant un export (« Continue export », puis « Interrupt and quit ») ; export Android en « Portrait » ;
   - 2.16 : TileMap à deux tilesets, retirer l'image du premier hors de l'éditeur (en gardant son `.meta`), rouvrir la scène (erreur dans la console, « (missing) » dans l'inspecteur et la palette), enregistrer, remettre l'image, puis rouvrir la scène ;
   - 2.19 : pendant le Play, sélectionner et modifier un objet qu'un script détruit (il est désélectionné, Undo et Redo sont grisés), puis Stop et vérifier que l'undo remarche ; ouvrir un prefab, sélectionner un de ses objets et le modifier ;
   - 2.20 : dans la hiérarchie, supprimer un parent puis un enfant, glisser un objet sous un autre puis vers le vide, déposer un prefab dans le vide, avec Ctrl+Z et Ctrl+Y à chaque fois ;
@@ -712,4 +728,4 @@ Idées notées pour ne pas les perdre. **Rien ici ne bloque la v1**, et aucun de
 | 2.8 | 2.7 | | 3.14 | 4.18 et règle transverse |
 | 2.9 | 0.3 | | 3.15 | 4.3 (début) et 4.19 |
 
-Nouveaux tickets : 3.1 à 3.4 (raylib 6), 2.8 (pybind11 3.x, ajouté au 0.2), 2.12 et 2.13 (ajoutés au 2.5), 2.14 (ajouté au 2.12), 2.15 (ajouté au 2.6), 2.16 et 2.17 (ajoutés au 2.7), 2.18 (build Windows en CI, ajouté au 2.8), 2.19 (ajouté au 2.11), 2.20 (ajouté au 2.19), 0.4 (build Web en CI, découpé du 0.3 ; fait, avec l'empaqueteur `FoxvoidPacker`).
+Nouveaux tickets : 3.1 à 3.4 (raylib 6), 2.8 (pybind11 3.x, ajouté au 0.2), 2.12 et 2.13 (ajoutés au 2.5), 2.14 (ajouté au 2.12), 2.15 (ajouté au 2.6), 2.16 et 2.17 (ajoutés au 2.7), 2.18 (build Windows en CI, ajouté au 2.8), 2.19 (ajouté au 2.11), 2.20 (ajouté au 2.19), 2.21 (ajouté au 2.15), 0.4 (build Web en CI, découpé du 0.3 ; fait, avec l'empaqueteur `FoxvoidPacker`).

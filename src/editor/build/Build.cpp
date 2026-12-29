@@ -4,6 +4,8 @@
 #include "core/assets/AssetRegistry.hpp"
 #include "core/assets/PakWriter.hpp"
 
+#include "ChildProcess.hpp"
+
 // Include our specific builders
 #include "IBuilder.hpp"
 #include "WindowsBuilder.hpp"
@@ -11,35 +13,57 @@
 #include "AndroidBuilder.hpp"
 #include "WebBuilder.hpp"
 
-#include <iostream>
-#include <fstream>
 #include <algorithm>
+#include <cctype>
+#include <iostream>
+#include <memory>
 
 // Initialize static members
+std::thread Build::s_thread;
 std::atomic<bool> Build::s_isBuilding{false};
+std::atomic<bool> Build::s_cancelRequested{false};
 std::atomic<int> Build::s_buildProgress{0};
 std::mutex Build::s_buildMutex;
 std::string Build::s_buildStatusMsg = "";
 std::vector<std::string> Build::s_buildLogs;
 
-void Build::Start(const std::string& startScene, const std::string& outputDir, const std::filesystem::path& projectRoot, const std::string& engineRoot, TargetOS target, ScreenOrientation orientation) {
+void Build::Start(const std::string& outputDir, const std::filesystem::path& projectRoot, const std::string& engineRoot, TargetOS target, ScreenOrientation orientation) {
     if (s_isBuilding) return; // Prevent multiple builds at the same time
 
+    // The previous export is over, but its thread still has to be joined
+    if (s_thread.joinable()) s_thread.join();
+
     s_isBuilding = true;
+    s_cancelRequested = false;
     s_buildProgress = 0;
-    
+
     {
         std::lock_guard<std::mutex> lock(s_buildMutex);
         s_buildStatusMsg = "Initializing Build...";
         s_buildLogs.clear();
     }
 
-    // Spawn the thread and detach it
-    std::thread(&Build::RunThread, startScene, outputDir, projectRoot, engineRoot, target).detach();
+    s_thread = std::thread(&Build::RunThread, outputDir, projectRoot, engineRoot, target, orientation);
+}
+
+void Build::Cancel() {
+    if (s_isBuilding) s_cancelRequested = true;
+}
+
+void Build::Shutdown() {
+    if (s_isBuilding) {
+        std::cout << "[Build] The editor is closing: export interrupted, the output folder is incomplete." << std::endl;
+        s_cancelRequested = true;
+    }
+    if (s_thread.joinable()) s_thread.join();
 }
 
 bool Build::IsBuilding() {
     return s_isBuilding.load();
+}
+
+bool Build::IsCancelRequested() {
+    return s_cancelRequested.load();
 }
 
 int Build::GetProgress() {
@@ -56,30 +80,49 @@ std::vector<std::string> Build::GetLogs() {
     return s_buildLogs; // Returns a safe copy for the UI to iterate over
 }
 
+void Build::SetStatus(const std::string& status) {
+    std::lock_guard<std::mutex> lock(s_buildMutex);
+    s_buildStatusMsg = status;
+}
+
 void Build::LogMessage(const std::string& msg) {
     std::lock_guard<std::mutex> lock(s_buildMutex);
     s_buildLogs.push_back(msg);
 }
 
 void Build::LogWarning(const std::string& msg) {
-    std::lock_guard<std::mutex> lock(s_buildMutex);
-    s_buildLogs.push_back("[Warning] " + msg);
+    LogMessage("[Warning] " + msg);
 }
 
 void Build::LogError(const std::string& msg) {
-    std::lock_guard<std::mutex> lock(s_buildMutex);
-    s_buildLogs.push_back("[Error] " + msg);
+    LogMessage("[Error] " + msg);
 }
 
-void Build::RunThread(std::string startSceneStr, std::string outputDirStr, std::filesystem::path projectRoot, std::string engineRoot, TargetOS target) {
-    std::filesystem::path buildDir = projectRoot / outputDirStr;
-    
-    {
-        std::lock_guard<std::mutex> lock(s_buildMutex);
-        s_buildLogs.clear();
-        s_buildStatusMsg = "Step 1/3: Configuring CMake...";
+void Build::RunThread(std::string outputDir, std::filesystem::path projectRoot, std::string engineRoot, TargetOS target, ScreenOrientation orientation) {
+    bool success = false;
+
+    // An exception leaving the thread would terminate the whole editor
+    try {
+        success = Export(outputDir, projectRoot, engineRoot, target, orientation);
+    } catch (const std::exception& e) {
+        LogError(std::string("Unexpected error: ") + e.what());
+        SetStatus("FAILED: unexpected error.");
     }
-    s_buildProgress = 0;
+
+    if (success) {
+        LogMessage("--- BUILD FINISHED SUCCESSFULLY ---");
+        SetStatus("SUCCESS! Game exported to: " + outputDir);
+    } else if (s_cancelRequested) {
+        LogWarning("Export cancelled.");
+        SetStatus("Export cancelled. The output folder is incomplete.");
+    }
+
+    s_buildProgress = success ? 100 : -1;
+    s_isBuilding = false;
+}
+
+bool Build::Export(const std::string& outputDir, const std::filesystem::path& projectRoot, const std::string& engineRoot, TargetOS target, ScreenOrientation orientation) {
+    std::filesystem::path buildDir = projectRoot / outputDir;
 
     // --- STRATEGY PATTERN IN ACTION ---
     // Instantiate the correct builder based on the target OS requested
@@ -95,161 +138,106 @@ void Build::RunThread(std::string startSceneStr, std::string outputDirStr, std::
     }
 
     // Step 1: Configuration (OS Specific, handled by the builder)
+    SetStatus("Step 1/3: Configuring CMake...");
     if (!builder->Configure(buildDir.string(), engineRoot)) {
-        std::lock_guard<std::mutex> lock(s_buildMutex);
-        s_buildStatusMsg = "FAILED during CMake configuration.";
-        s_buildProgress = -1;
-        s_isBuilding = false;
-        return;
+        SetStatus("FAILED during CMake configuration.");
+        return false;
     }
+    if (s_cancelRequested) return false;
 
     // Step 2: Packing Assets (Universal Step - OS Independent)
     // NOTE: Must happen BEFORE compilation because Emscripten needs data.pak during the linking phase!
-    {
-        std::lock_guard<std::mutex> lock(s_buildMutex);
-        s_buildStatusMsg = "Step 2/3: Packing Assets into data.pak...";
-    }
+    SetStatus("Step 2/3: Packing Assets into data.pak...");
     s_buildProgress = 20;
 
-    try {
-        // The packer (Virtual File System)
-        // UUIDs come from the editor's registry, which creates missing .meta files on the fly
-        PakWriter::Result pak = PakWriter::Write(projectRoot, buildDir / "data.pak",
-            [](const std::filesystem::path& path) { return (uint64_t)AssetRegistry::GetUUIDForPath(path); });
+    // The packer (Virtual File System)
+    // UUIDs come from the editor's registry, which creates missing .meta files on the fly
+    PakWriter::Result pak = PakWriter::Write(projectRoot, buildDir / "data.pak",
+        [](const std::filesystem::path& path) { return (uint64_t)AssetRegistry::GetUUIDForPath(path); });
 
-        if (!pak.success) {
-            LogError("Packing failed: " + pak.error);
-            std::lock_guard<std::mutex> lock(s_buildMutex);
-            s_buildStatusMsg = "FAILED while packing assets.";
-            s_buildProgress = -1;
-            s_isBuilding = false;
-            return;
-        }
-        LogMessage("Packed " + std::to_string(pak.fileCount) + " files into data.pak");
+    if (!pak.success) {
+        LogError("Packing failed: " + pak.error);
+        SetStatus("FAILED while packing assets.");
+        return false;
+    }
+    LogMessage("Packed " + std::to_string(pak.fileCount) + " files into data.pak");
+    if (s_cancelRequested) return false;
 
-        // Step 3: Compilation (OS Specific, handled by the builder)
-        {
-            std::lock_guard<std::mutex> lock(s_buildMutex);
-            s_buildStatusMsg = "Step 3/3: Compiling Game (This will take a moment)...";
-        }
-        s_buildProgress = 40;
-        
-        if (!builder->Compile(buildDir.string())) {
-            std::lock_guard<std::mutex> lock(s_buildMutex);
-            s_buildStatusMsg = "FAILED during compilation.";
-            s_buildProgress = -1;
-            s_isBuilding = false;
-            return;
-        }
+    // Step 3: Compilation (OS Specific, handled by the builder)
+    SetStatus("Step 3/3: Compiling Game (This will take a moment)...");
+    s_buildProgress = 40;
 
-        s_buildProgress = 95;
+    if (!builder->Compile(buildDir.string())) {
+        SetStatus("FAILED during compilation.");
+        return false;
+    }
+    if (s_cancelRequested) return false;
 
-        // For Web, the builder handles the renaming of HTML/JS/WASM internally in CopyDependencies.
-        // For Android and Desktop, we handle the primary binary renaming here.
-        if (target != TargetOS::Web) {
-            // Rename the executable based on the Project Name
-            std::string projectName = ProjectSettings::GetProjectName();
-            std::string safeProjectName = projectName;
-            std::replace(safeProjectName.begin(), safeProjectName.end(), ' ', '_');
+    s_buildProgress = 95;
 
-            // Ask the builder for the correct extension (.exe, .so, etc.)
-            std::string extension = builder->GetExecutableExtension();
+    // For Web, the builder renames the HTML/JS/WASM files itself in CopyDependencies.
+    // For Android and Desktop, we handle the primary binary renaming here.
+    std::filesystem::path originalExe;
+    if (target != TargetOS::Web) {
+        // Rename the executable based on the Project Name
+        std::string safeProjectName = ProjectSettings::GetProjectName();
+        std::replace(safeProjectName.begin(), safeProjectName.end(), ' ', '_');
 
-            // Handle Android naming convention (libprefix)
-            std::filesystem::path originalExe;
-            if (target == TargetOS::Android) {
-                // Android CMake generates libFoxvoidStandalone.so
-                originalExe = buildDir / ("libFoxvoidStandalone" + extension);
-            } else {
-                originalExe = buildDir / ("FoxvoidStandalone" + extension);
-            }
-            
-            // Fallback for CMake multi-config generators that create a Release/ folder
-            if (!std::filesystem::exists(originalExe)) {
-                std::string folderPrefix = (target == TargetOS::Android) ? "lib" : "";
-                originalExe = buildDir / "Release" / (folderPrefix + "FoxvoidStandalone" + extension); 
-            }
-            
-            // Final name: keep 'lib' prefix for Android shared libraries
-            std::string finalPrefix = (target == TargetOS::Android) ? "lib" : "";
-            std::filesystem::path newExe = buildDir / (finalPrefix + safeProjectName + extension);
+        // Android shared libraries keep their 'lib' prefix (libFoxvoidStandalone.so)
+        std::string prefix = (target == TargetOS::Android) ? "lib" : "";
+        // Ask the builder for the correct extension (.exe, .so, etc.)
+        std::string extension = builder->GetExecutableExtension();
 
-            if (std::filesystem::exists(originalExe)) {
-                std::filesystem::copy_file(originalExe, newExe, std::filesystem::copy_options::overwrite_existing);
-                
-                // Ask the builder to handle its specific dependencies (e.g., APK packaging)
-                // We call this BEFORE removing the originalExe because AndroidBuilder 
-                // might need the original filename to find it.
-                builder->CopyDependencies(buildDir, engineRoot);
-                
-                // Cleanup
-                std::filesystem::remove(originalExe);
-            } else {
-                Build::LogWarning("Could not find the executable to rename. Checked: " + originalExe.string());
-                
-                // Fallback for Android: Try to copy dependencies even if renaming failed
-                if (target == TargetOS::Android) {
-                    builder->CopyDependencies(buildDir, engineRoot);
-                }
-            }
-        }
-        else {
-            // If it's a Web Build, we directly call CopyDependencies because WebBuilder
-            // takes care of renaming its own HTML, JS, WASM and DATA files.
-            builder->CopyDependencies(buildDir, engineRoot);
+        originalExe = buildDir / (prefix + "FoxvoidStandalone" + extension);
+
+        // Fallback for CMake multi-config generators that create a Release/ folder
+        if (!std::filesystem::exists(originalExe)) {
+            originalExe = buildDir / "Release" / (prefix + "FoxvoidStandalone" + extension);
         }
 
-        {
-            std::lock_guard<std::mutex> lock(s_buildMutex);
-            s_buildStatusMsg = "SUCCESS! Game exported to: " + outputDirStr;
-            s_buildLogs.push_back("--- BUILD FINISHED SUCCESSFULLY ---");
+        if (std::filesystem::exists(originalExe)) {
+            std::filesystem::copy_file(originalExe, buildDir / (prefix + safeProjectName + extension), std::filesystem::copy_options::overwrite_existing);
+        } else {
+            LogWarning("Could not find the executable to rename. Checked: " + originalExe.string());
         }
-        s_buildProgress = 100;
-        
-    } catch(std::filesystem::filesystem_error& e) {
-        LogError(std::string("Filesystem Error: ") + e.what());
-        std::lock_guard<std::mutex> lock(s_buildMutex);
-        s_buildStatusMsg = "Error copying assets.";
-        s_buildProgress = -1; 
     }
 
-    s_isBuilding = false;
+    // OS-specific packaging (e.g., the APK). It runs BEFORE removing the original
+    // executable, because AndroidBuilder needs the original filename to find it.
+    if (!builder->CopyDependencies(buildDir, engineRoot, orientation)) {
+        SetStatus("FAILED during packaging.");
+        return false;
+    }
+
+    if (!originalExe.empty()) {
+        std::filesystem::remove(originalExe);
+    }
+    return true;
 }
 
 int Build::ExecuteCommandWithOutput(const std::string& cmd, int baseProgress, int maxProgress) {
-    std::string fullCmd = cmd + " 2>&1";
-    FILE* pipe = popen(fullCmd.c_str(), "r");
-    if (!pipe) {
-        std::lock_guard<std::mutex> lock(s_buildMutex);
-        s_buildLogs.push_back("[Error] Failed to open process pipe.");
-        return -1;
-    }
+    auto onLine = [baseProgress, maxProgress](const std::string& line) {
+        LogMessage(line);
 
-    char buffer[256];
-    while (fgets(buffer, sizeof(buffer), pipe) != nullptr) {
-        std::string line(buffer);
-        if (!line.empty() && line.back() == '\n') line.pop_back();
+        // Look for a percentage such as "[ 42%]" to move the progress bar
+        size_t pctPos = line.find('%');
+        if (pctPos == std::string::npos) return;
 
-        {
-            std::lock_guard<std::mutex> lock(s_buildMutex);
-            s_buildLogs.push_back(line);
+        size_t start = pctPos;
+        while (start > 0 && std::isdigit(static_cast<unsigned char>(line[start - 1]))) start--;
+        if (start == pctPos) return;
+
+        try {
+            int extractedPct = std::clamp(std::stoi(line.substr(start, pctPos - start)), 0, 100);
+            s_buildProgress = baseProgress + extractedPct * (maxProgress - baseProgress) / 100;
+        } catch (const std::exception&) {
+            // Number too large: not a percentage
         }
+    };
 
-        size_t pctPos = line.find("%");
-        if (pctPos != std::string::npos && pctPos > 0) {
-            size_t start = pctPos - 1;
-            while (start > 0 && std::isdigit(line[start])) start--;
-            if (!std::isdigit(line[start])) start++;
-
-            if (start < pctPos) {
-                try {
-                    int extractedPct = std::stoi(line.substr(start, pctPos - start));
-                    float fraction = extractedPct / 100.0f;
-                    s_buildProgress = baseProgress + static_cast<int>(fraction * (maxProgress - baseProgress));
-                } catch(...) {}
-            }
-        }
+    int exitCode = ChildProcess::Run(cmd, onLine, s_cancelRequested);
+    if (exitCode != 0 && !s_cancelRequested) {
+        LogError("Command failed with code " + std::to_string(exitCode) + ": " + cmd);
     }
-
-    return pclose(pipe);
+    return exitCode;
 }

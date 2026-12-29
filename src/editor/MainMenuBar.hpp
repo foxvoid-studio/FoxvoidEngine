@@ -14,6 +14,10 @@ class MainMenuBar {
 
         // Draws the menu bar and handles the Save as popup
         void Draw(Scene& activeScene, std::string& currentScenePath, bool& isRunning, GameObject*& selectedObject, InputSettingsPanel& inputPanel, GameStatePanel& gameStatePanel, bool& showGlobalGrid);
+
+        // Shows the question in the export window. It is always open while an export runs.
+        void AskQuitConfirmation() { m_confirmQuit = true; }
+
     private:
         bool m_openSavePopup = false;
 
@@ -25,4 +29,7 @@ class MainMenuBar {
 
         // Multi-threading and progress tracking for the Build system
         bool m_openBuildProgressPopup = false;
+
+        // The user tried to close the editor during an export
+        bool m_confirmQuit = false;
 };

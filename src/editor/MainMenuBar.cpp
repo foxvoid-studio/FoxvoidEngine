@@ -299,7 +299,7 @@ void MainMenuBar::Draw(Scene& activeScene, std::string& currentScenePath, bool& 
 
                 m_openBuildProgressPopup = true; // Trigger the new progress modal
 
-                Build::Start(startSceneStr, outputDirStr, projectRoot, engineRoot, targetPlatform, orientation);
+                Build::Start(outputDirStr, projectRoot, engineRoot, targetPlatform, orientation);
             } 
             else {
                 std::cerr << "[Editor] Failed to save build configuration." << std::endl;
@@ -336,6 +336,26 @@ void MainMenuBar::Draw(Scene& activeScene, std::string& currentScenePath, bool& 
         bool isBuilding = Build::IsBuilding();
         // Fetch a thread-safe copy of all console logs generated so far
         std::vector<std::string> logs = Build::GetLogs();
+
+        // The export ended while the question was displayed: let the user read the result
+        if (!isBuilding) m_confirmQuit = false;
+
+        // At the top of the modal, so that it stays visible in a small window
+        if (m_confirmQuit) {
+            ImGui::TextColored(ImVec4(1.0f, 0.8f, 0.2f, 1.0f), ICON_FA_TRIANGLE_EXCLAMATION " Quitting will interrupt the export.");
+
+            if (ImGui::Button("Interrupt and quit")) {
+                // The editor waits for the export thread when it is destroyed
+                Build::Cancel();
+                isRunning = false;
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Continue export")) {
+                m_confirmQuit = false;
+            }
+            ImGui::Separator();
+            ImGui::Spacing();
+        }
         
         // Display the current status message at the top of the modal
         ImGui::TextUnformatted(currentStatus.c_str());
@@ -387,6 +407,8 @@ void MainMenuBar::Draw(Scene& activeScene, std::string& currentScenePath, bool& 
             float fraction = progress / 100.0f;
             // Draw the progress bar. ImVec2(-1, 24) means "fill available width, 24px height"
             ImGui::ProgressBar(fraction, ImVec2(-1, 24)); 
+        } else if (Build::IsCancelRequested()) {
+            ImGui::TextColored(ImVec4(1.0f, 0.8f, 0.2f, 1.0f), ICON_FA_TRIANGLE_EXCLAMATION " Export Cancelled.");
         } else {
             // If progress is negative (-1), it means a fatal error occurred in the build thread
             ImGui::TextColored(ImVec4(1.0f, 0.2f, 0.2f, 1.0f), ICON_FA_TRIANGLE_EXCLAMATION " Build Process Terminated with Errors.");
@@ -396,10 +418,13 @@ void MainMenuBar::Draw(Scene& activeScene, std::string& currentScenePath, bool& 
         ImGui::Separator();
         ImGui::Spacing();
 
-        // Footer Actions: Disable the "Close" button while the build is actively running
+        // Footer Actions: the modal can only be closed once the build is over
         if (isBuilding) {
-            ImGui::BeginDisabled();
-            ImGui::Button(ICON_FA_SPINNER " Building...", ImVec2(120, 0));
+            bool isCancelling = Build::IsCancelRequested();
+            ImGui::BeginDisabled(isCancelling);
+            if (ImGui::Button(isCancelling ? "Cancelling..." : "Cancel", ImVec2(160, 0))) {
+                Build::Cancel();
+            }
             ImGui::EndDisabled();
         } else {
             // Once the build finishes (success or failure), allow the user to close the modal
