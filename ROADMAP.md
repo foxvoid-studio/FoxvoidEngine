@@ -570,7 +570,7 @@ Ajouté au 2.7, à la demande de l'utilisateur. **Les tickets 2.17, 2.24 et 2.25
 - **Bugs trouvés :** l'export Web échouait si le chemin du projet contenait un espace, et la page Web étirait l'image des jeux qui ne sont pas en 16:9 (corrigés ici) ; hot reload (2.27).
 - **Fini quand :** la fiche `tests/manual/tap-hopper.md` est remplie, et chaque bug trouvé est corrigé ou a son ticket.
 
-### [ ] 2.27 — Hot reload des scripts Python
+### [x] 2.27 — Hot reload des scripts Python
 Ajouté au 2.17, **à faire avant le 2.24** : les tutoriels suivants modifient beaucoup de scripts. Pendant Tap Hopper, l'utilisateur a dû relancer l'éditeur à chaque modification de script.
 - **Confirmé par un test :**
   - une méthode modifiée pendant le Play est rechargée si une instance du script est vivante ;
@@ -582,6 +582,14 @@ Ajouté au 2.17, **à faire avant le 2.24** : les tutoriels suivants modifient b
 - **À faire en premier :** reproduire dans l'éditeur le cas de l'utilisateur (« jamais fonctionné »). Les causes ci-dessus ne l'expliquent peut-être pas entièrement.
 - **Piste :** noter la date de chargement par module, et non par composant, et recharger les modules modifiés avant `LoadScript` et avant le Play.
 - **Fini quand :** un script modifié hors Play ou pendant le Play est pris en compte sans relancer l'éditeur, y compris pour un prefab, dans `start()` et après une erreur de syntaxe corrigée ; la règle sur les valeurs de `__init__` est documentée.
+- **Fait le 2026-12-30.** Le cas de l'utilisateur est reproduit : au premier Play après une modification, `start()`, les méthodes abonnées à l'EventBus, les prefabs et les modules importés gardaient l'ancien code. Les deux derniers le gardaient jusqu'au redémarrage de l'éditeur. Notes :
+  - Piste abandonnée : `ScriptEngine` surveille le dossier `assets/scripts` au lieu de noter une date par module. Une date par module ne couvrait ni les modules importés, ni un script dont l'import a échoué.
+  - À chaque changement, **tous** les scripts du projet sont réimportés ensemble, pour que tous partagent les mêmes classes. Si l'import de l'un d'eux échoue, tous gardent leur ancien code jusqu'à la correction.
+  - Hors Play, l'instance est recréée avec les valeurs de l'inspecteur. Pendant le Play, elle garde son état et change seulement de classe ; `start()` n'est pas rejoué.
+  - Décidé : la valeur enregistrée dans la scène ou le prefab gagne sur celle de `__init__` (documenté dans `docs/scripting_api.md`).
+  - Corrigé au passage : un rechargement pendant le Play supprimait les attributs créés dans `start()`.
+  - Le hot reload n'existe plus que dans l'éditeur : `FoxvoidStandalone` ne vérifie plus la date des scripts à chaque frame.
+  - Vérification, sur une copie du dépôt (Linux, Debug) : quatre sessions dans le vrai éditeur avec une souris simulée, smoke test (disque, `data.pak` et échec volontaire), contrôle des stubs, schéma d'architecture. Fiche `tests/manual/hot-reload.md` remplie par l'utilisateur, sans bug. Les builds Windows, Web et Android n'ont pas été lancés : la CI couvre Windows et le Web.
 
 ### [ ] 2.24 — Tutoriel Platformer
 Découpé du 2.17, qui fixe l'organisation. Deux niveaux, caméra qui suit, musique et HUD persistants. Images et sons générés par un script Python fourni dans le tutoriel. Points à couvrir, en Debug sauf les mesures de fluidité (RelWithDebInfo) :
@@ -610,6 +618,12 @@ Ajouté au 2.17. Deux bugs indépendants, à corriger avant le chantier 3.
 - **Police (confirmé) :** un `TextRenderer` avec une police personnalisée utilise la police par défaut dans un jeu lancé depuis `data.pak`. `TextRenderer::SetFontPath` teste l'existence du fichier avec `std::filesystem::exists`, qui ne voit pas le contenu du `.pak`. Chercher le même test dans les autres composants.
 - **Caméra (lu dans le code) :** `Camera2d::Serialize` n'enregistre pas `anchor`. Le choix « Top Left » est donc perdu à l'enregistrement et au Stop, et son undo est sans effet.
 - **Fini quand :** les deux réglages sont conservés dans un jeu exporté, et le smoke test vérifie la police depuis `data.pak`.
+
+### [ ] 2.28 — Valeurs perdues au chargement d'un `ScriptableObject`
+Ajouté au 2.27. À corriger avant le 2.25, qui utilise un `ScriptableObject`.
+- **Lu dans le code, à confirmer :** dans `ScriptableObject::Deserialize`, un seul `try` entoure toute la boucle. Si un `.asset` contient une variable retirée du script, le chargement s'arrête à cette variable et les suivantes gardent leur valeur par défaut. Enregistrer ensuite l'asset perd les vraies valeurs.
+- **Piste :** ignorer la variable inconnue avec un message, comme `ScriptComponent::ApplySavedProperties` depuis le 2.27.
+- **Fini quand :** un `.asset` qui contient une variable inconnue garde toutes ses autres valeurs.
 
 ---
 
@@ -834,4 +848,4 @@ Idées notées pour ne pas les perdre. **Rien ici ne bloque la v1**, et aucun de
 | 2.8 | 2.7 | | 3.14 | 4.18 et règle transverse |
 | 2.9 | 0.3 | | 3.15 | 4.3 (début) et 4.19 |
 
-Nouveaux tickets : 3.1 à 3.4 (raylib 6), 2.8 (pybind11 3.x, ajouté au 0.2), 2.12 et 2.13 (ajoutés au 2.5), 2.14 (ajouté au 2.12), 2.15 (ajouté au 2.6), 2.16 et 2.17 (ajoutés au 2.7), 2.18 (build Windows en CI, ajouté au 2.8), 2.19 (ajouté au 2.11), 2.20 (ajouté au 2.19), 2.21 (ajouté au 2.15), 2.22 (ajouté au 2.21), 2.23 (ajouté au 2.22), 2.24 et 2.25 (découpés du 2.17), 2.26 et 2.27 (ajoutés au 2.17), 0.4 (build Web en CI, découpé du 0.3 ; fait, avec l'empaqueteur `FoxvoidPacker`).
+Nouveaux tickets : 3.1 à 3.4 (raylib 6), 2.8 (pybind11 3.x, ajouté au 0.2), 2.12 et 2.13 (ajoutés au 2.5), 2.14 (ajouté au 2.12), 2.15 (ajouté au 2.6), 2.16 et 2.17 (ajoutés au 2.7), 2.18 (build Windows en CI, ajouté au 2.8), 2.19 (ajouté au 2.11), 2.20 (ajouté au 2.19), 2.21 (ajouté au 2.15), 2.22 (ajouté au 2.21), 2.23 (ajouté au 2.22), 2.24 et 2.25 (découpés du 2.17), 2.26 et 2.27 (ajoutés au 2.17), 2.28 (ajouté au 2.27), 0.4 (build Web en CI, découpé du 0.3 ; fait, avec l'empaqueteur `FoxvoidPacker`).

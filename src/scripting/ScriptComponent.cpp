@@ -16,13 +16,24 @@
 #include "core/events/EventBus.hpp"
 
 #ifndef STANDALONE_MODE
+#include "core/Engine.hpp"
 #include "editor/EditorUI.hpp"
 #include "editor/commands/CommandHistory.hpp"
 #include "editor/commands/ModifyComponentCommand.hpp"
 #endif
 
+#ifndef STANDALONE_MODE
+std::vector<ScriptComponent*> ScriptComponent::s_components;
+#endif
+
+ScriptComponent::ScriptComponent() {
+#ifndef STANDALONE_MODE
+    s_components.push_back(this);
+#endif
+}
+
 ScriptComponent::ScriptComponent(const std::string& moduleName, const std::string& className)
-    : m_scriptName(moduleName), m_className(className)
+    : ScriptComponent()
 {
     // Legacy support: Try to deduce the path and get the UUID
     std::string assumedPath = "assets/scripts/" + moduleName + ".py";
@@ -31,15 +42,19 @@ ScriptComponent::ScriptComponent(const std::string& moduleName, const std::strin
 }
 
 ScriptComponent::~ScriptComponent() {
-    ReleaseInstance();
+#ifndef STANDALONE_MODE
+    std::erase(s_components, this);
+#endif
+
+    ReleaseInstance(m_instance);
 }
 
-void ScriptComponent::ReleaseInstance() {
-    if (!m_instance) return;
+void ScriptComponent::ReleaseInstance(py::object& instance) {
+    if (!instance) return;
 
     try {
         // Other scripts may still hold this instance: it must not point to a GameObject anymore
-        Component* nativeComponent = m_instance.cast<Component*>();
+        Component* nativeComponent = instance.cast<Component*>();
         if (nativeComponent) {
             nativeComponent->owner = nullptr;
             EventBus::UnsubscribeOwner(nativeComponent);
@@ -48,11 +63,25 @@ void ScriptComponent::ReleaseInstance() {
         std::cerr << "[ScriptComponent] Failed to detach the Python instance: " << e.what() << std::endl;
     }
 
-    m_instance = py::object();
+    instance = py::object();
+}
+
+py::object ScriptComponent::CreateInstance() const {
+    py::module_ mod = py::module_::import(m_scriptName.c_str());
+    py::object instance = mod.attr(m_className.c_str())();
+
+    if (!py::isinstance<Component>(instance)) {
+        throw std::runtime_error("Class '" + m_className + "' does not inherit from Component");
+    }
+
+    // Immediately bind the owner pointer so Python knows its GameObject
+    instance.cast<Component*>()->owner = this->owner;
+    return instance;
 }
 
 void ScriptComponent::LoadScript(UUID scriptUUID, const std::string& className) {
-    ReleaseInstance();
+    ReleaseInstance(m_instance);
+    m_hasStarted = false;
 
     m_scriptUUID = scriptUUID;
     m_className = className;
@@ -115,21 +144,7 @@ void ScriptComponent::LoadScript(UUID scriptUUID, const std::string& className) 
     }
 
     try {
-        py::module_ mod = py::module_::import(m_scriptName.c_str());
-        py::object cls = mod.attr(m_className.c_str());
-        py::object instance = cls();
-
-        if (!py::isinstance<Component>(instance)) {
-            throw std::runtime_error("Class '" + m_className + "' does not inherit from Component");
-        }
-
-        // Immediately bind the owner pointer so Python knows its GameObject
-        instance.cast<Component*>()->owner = this->owner;
-        m_instance = instance;
-
-        if (std::filesystem::exists(m_scriptFilePath)) {
-            m_lastWriteTime = std::filesystem::last_write_time(m_scriptFilePath);
-        }
+        m_instance = CreateInstance();
     } catch (const std::exception& e) {
         ScriptEngine::ReportError("[ScriptComponent] LoadScript Error (" + m_scriptName + ")", e);
     }
@@ -140,6 +155,7 @@ void ScriptComponent::LoadScript(UUID scriptUUID, const std::string& className) 
 }
 
 void ScriptComponent::Start() {
+    m_hasStarted = true;
     if (!m_instance) return;
 
     try {
@@ -162,22 +178,6 @@ void ScriptComponent::Start() {
 
 void ScriptComponent::Update(float deltaTime) {
     if (!m_instance) return;
-
-    // Hot reloading check
-    try {
-        // Ensure the path is not empty before checking the filesystem
-        if (!m_scriptFilePath.empty() && std::filesystem::exists(m_scriptFilePath)) {
-            auto currentWriteTime = std::filesystem::last_write_time(m_scriptFilePath);
-            
-            // If the file on disk is newer than our cached version
-            if (currentWriteTime > m_lastWriteTime) {
-                m_lastWriteTime = currentWriteTime;
-                HotReload();
-            }
-        }
-    } catch (const std::filesystem::filesystem_error& e) {
-        std::cerr << "[ScriptComponent] File system error: " << e.what() << std::endl;
-    }
 
     // Standard update execution
     try {
@@ -253,65 +253,42 @@ void ScriptComponent::OnGUIClick(const std::string& buttonName) {
     }
 }
 
-void ScriptComponent::HotReload() {
-    std::cout << "[ScriptEngine] File changed. Hot reloading: " << m_scriptName << "..." << std::endl;
+#ifndef STANDALONE_MODE
+void ScriptComponent::ReloadAll() {
+    // A copy, because the scripts may create or destroy components
+    const std::vector<ScriptComponent*> components = s_components;
 
-    try {
-        // Import Python's built-in importlib module
-        py::module_ importlib = py::module_::import("importlib");
-        py::module_ sys = py::module_::import("sys");
-        py::dict modules = sys.attr("modules");
-
-        // Check if our module is actually loaded in Python's cache
-        if (modules.contains(m_scriptName)) {
-            py::object currentModule = modules[m_scriptName.c_str()];
-            
-            // Force Python to re-read and re-compile the .py file
-            importlib.attr("reload")(currentModule);
-            
-            // Fetch the newly compiled class
-            py::object newClass = currentModule.attr(m_className.c_str());
-            
-            // We dynamically swap the class of our existing Python instance.
-            // This replaces the methods (like update) but keeps all existing variables 
-            // (like speed, health, transform references) perfectly intact!
-            m_instance.attr("__class__") = newClass;
-
-            // Changing the class doesn't re-run __init__. If the user added 'self.new_var = 10', 
-            // it won't exist in m_instance. We create a temporary dummy instance to find new variables.
-            py::object dummyInstance = newClass();
-            py::dict dummyDict = dummyInstance.attr("__dict__");
-            py::dict currentDict = m_instance.attr("__dict__");
-
-            for (auto item : dummyDict) {
-                // If the dummy has a variable that our running instance does NOT have, inject it!
-                if (!currentDict.contains(item.first)) {
-                    currentDict[item.first] = item.second;
-                }
-            }
-
-            // Collect keys to remove to avoid iterator invalidation
-            std::vector<py::object> keysToRemove;
-            for (auto item : currentDict) {
-                if (!dummyDict.contains(item.first)) {
-                    keysToRemove.push_back(py::reinterpret_borrow<py::object>(item.first));
-                }
-            }
-
-            // Safely remove deprecated variables
-            for (const auto& key : keysToRemove) {
-                currentDict.attr("pop")(key);
-            }
-            
-            std::cout << "[ScriptEngine] Hot reload successful!" << std::endl;
+    for (ScriptComponent* component : components) {
+        if (std::find(s_components.begin(), s_components.end(), component) != s_components.end()) {
+            component->Reload();
         }
-    } catch (const py::error_already_set& e) {
-        // If you make a syntax error in your Python script and save it, 
-        // the engine will catch it here without crashing, print the error, 
-        // and keep running the old version of the script until you fix the typo!
-        std::cerr << "[ScriptEngine] Failed to hot reload (Syntax Error?):\n" << e.what() << std::endl;
     }
 }
+
+void ScriptComponent::Reload() {
+    if (m_scriptUUID == 0) return;
+
+    const bool isRunning = m_hasStarted && Engine::Get()->IsPlaying();
+
+    if (m_instance && isRunning) {
+        try {
+            py::object fresh = CreateInstance();
+            ScriptEngine::UpdateInstance(m_instance, fresh);
+            ReleaseInstance(fresh);
+        } catch (const std::exception& e) {
+            ScriptEngine::ReportError("[ScriptComponent] Hot reload failed, " + m_className + " keeps its old code", e);
+        }
+        return;
+    }
+
+    // Without an instance, the properties are already waiting for one
+    if (m_instance) m_savedProperties = Serialize()["properties"];
+    LoadScript(m_scriptUUID, m_className);
+
+    // The script could not be loaded when the game started
+    if (isRunning) Start();
+}
+#endif
 
 py::object ScriptComponent::GetInstance() const {
     return m_instance;
@@ -380,19 +357,6 @@ void ScriptComponent::OnInspector() {
 
     // Stop drawing here if no instance is loaded
     if (!m_instance) return;
-
-    // Hot Reload Check for Editor Mode (Only runs if a script is loaded)
-    try {
-        if (!m_scriptFilePath.empty() && std::filesystem::exists(m_scriptFilePath)) {
-            auto currentWriteTime = std::filesystem::last_write_time(m_scriptFilePath);
-            if (currentWriteTime > m_lastWriteTime) {
-                m_lastWriteTime = currentWriteTime;
-                HotReload();
-            }
-        }
-    } catch (const std::filesystem::filesystem_error& e) {
-        std::cerr << "[ScriptComponent] Inspector File system error: " << e.what() << std::endl;
-    }
 
     // EXTRACTION : Required Components (with OR logic)
     struct RequiredComp {
@@ -909,6 +873,13 @@ void ScriptComponent::ApplySavedProperties() {
 
     for (auto& el : properties.items()) {
         std::string key = el.key();
+
+        // The variable was removed from the script since the last save
+        if (!py::hasattr(m_instance, key.c_str())) {
+            std::cout << "[ScriptComponent] " << m_className << " has no variable '" << key << "' anymore, its value is dropped." << std::endl;
+            continue;
+        }
+
         try {
             // We must check the CURRENT type of the variable in the active Python script 
             // to know if it's an Enum. This prevents replacing an Enum with a raw string!

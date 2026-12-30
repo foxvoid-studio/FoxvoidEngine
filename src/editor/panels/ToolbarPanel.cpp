@@ -5,6 +5,7 @@
 #include "editor/commands/CommandHistory.hpp"
 #include "network/HttpClient.hpp"
 #include "core/events/EventBus.hpp"
+#include "scripting/ScriptEngine.hpp"
 
 void ToolbarPanel::Draw(Scene& activeScene, GameObject*& selectedObject, EditorViewMode& currentViewMode) {
     ImGui::Begin("Toolbar");
@@ -14,6 +15,8 @@ void ToolbarPanel::Draw(Scene& activeScene, GameObject*& selectedObject, EditorV
         // Green Play Button
         ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.2f, 0.7f, 0.2f, 1.0f));
         if (ImGui::Button("PLAY")) {
+            // Now, so that start() already runs the new code
+            ScriptEngine::ReloadChangedScripts(true);
             Engine::Get()->SetPlaying(true);
             // Set the flag to switch to the Game view
             currentViewMode = EditorViewMode::Game;

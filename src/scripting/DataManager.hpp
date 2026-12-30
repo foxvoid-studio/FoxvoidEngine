@@ -18,6 +18,11 @@ class [[gnu::visibility("default")]] DataManager {
         // Clears the cache (useful when reloading a scene or closing the game)
         static void ClearCache();
 
+#ifndef STANDALONE_MODE
+        // Gives their new class to the loaded assets, after a reload of the scripts
+        static void ReloadClasses();
+#endif
+
     private:
         // Maps the filepath to the active Python instance
         static std::unordered_map<std::string, py::object> s_assetCache;

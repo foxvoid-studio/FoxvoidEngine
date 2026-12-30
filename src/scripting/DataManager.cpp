@@ -1,5 +1,6 @@
 #include "DataManager.hpp"
 #include "ScriptableObject.hpp"
+#include "ScriptEngine.hpp"
 #include <fstream>
 #include <iostream>
 #include <nlohmann/json.hpp>
@@ -84,3 +85,32 @@ void DataManager::SaveAsset(py::object asset, const std::string& filepath) {
 void DataManager::ClearCache() {
     s_assetCache.clear();
 }
+
+#ifndef STANDALONE_MODE
+void DataManager::ReloadClasses() {
+    // A copy, because the constructor of an asset may load another one
+    const auto assets = s_assetCache;
+
+    for (const auto& [filepath, asset] : assets) {
+        try {
+            const ScriptableObject* nativeObj = asset.cast<ScriptableObject*>();
+            py::module_ mod = py::module_::import(nativeObj->scriptName.c_str());
+            py::object fresh = mod.attr(nativeObj->className.c_str())();
+
+            // The same object is kept: scripts and the Inspector may point to it
+            ScriptEngine::UpdateInstance(asset, fresh);
+
+            // An asset only has the variables of its __init__: the other ones must not be saved anymore
+            py::dict variables = asset.attr("__dict__");
+            py::dict freshVariables = fresh.attr("__dict__");
+            py::dict copy = variables.attr("copy")();
+            for (auto item : copy) {
+                const std::string key = py::str(item.first);
+                if (key.rfind("_", 0) != 0 && !freshVariables.contains(item.first)) variables.attr("pop")(item.first);
+            }
+        } catch (const std::exception& e) {
+            ScriptEngine::ReportError("[DataManager] Hot reload failed, this asset keeps its old class: " + filepath, e);
+        }
+    }
+}
+#endif

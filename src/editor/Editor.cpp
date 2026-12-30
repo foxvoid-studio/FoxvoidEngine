@@ -425,6 +425,7 @@ void Editor::OnProjectLoaded() {
     // Register the project's script folder in Python
     // This allows Pybind11 to find and import the user's Python components
     ScriptEngine::AddScriptPath(ProjectSettings::GetAssetsPath() / "scripts");
+    ScriptEngine::WatchScripts(ProjectSettings::GetAssetsPath() / "scripts");
 
     // Load Project-Specific Settings
     // We construct the absolute paths using our ProjectSettings manager

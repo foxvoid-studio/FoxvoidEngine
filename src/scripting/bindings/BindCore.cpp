@@ -242,15 +242,21 @@ void BindCore(py::module_& m) {
 
             const Component* ownerComponent = owner.is_none() ? nullptr : owner.cast<Component*>();
 
+            // A method of a script is looked up again at each call: a hot reload may have replaced it
+            py::object self = py::getattr(callback, "__self__", py::none());
+            py::object method = py::getattr(callback, "__name__", py::none());
+            if (!IsScript(self) || !callback.equal(py::getattr(self, method, py::none()))) method = py::none();
+
             // The owner is captured to stay alive as long as the EventBus points to it
-            return EventBus::Subscribe(eventName, [callback, owner](const nlohmann::json& payload) {
+            return EventBus::Subscribe(eventName, [callback, owner, self, method](const nlohmann::json& payload) {
                 // Bridge: C++ nlohmann::json -> Python Dict
                 // We stringify the JSON in C++ and use Python's fast json module to decode it into a dict
                 std::string jsonStr = payload.dump();
                 py::module_ json = py::module_::import("json");
                 py::object pyPayload = json.attr("loads")(jsonStr);
                 
-                callback(pyPayload);
+                if (method.is_none()) callback(pyPayload);
+                else py::getattr(self, method, callback)(pyPayload);
             }, ownerComponent);
         }, py::arg("event_name"), py::arg("callback"), py::arg("owner") = py::none())
         .def_static("unsubscribe", &EventBus::Unsubscribe, py::arg("event_name"), py::arg("listener_id"))

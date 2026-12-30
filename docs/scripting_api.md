@@ -33,6 +33,24 @@ EventBus.subscribe("coin_collected", self.on_coin_collected)
 EventBus.subscribe("coin_collected", lambda payload: self.add(1), owner=self)
 ```
 
+## Editing scripts while the editor is open
+
+The editor reloads the scripts of `assets/scripts` when you save one of them, and always before Play. You never need to restart it.
+
+- **Outside Play**, the scripts are created again with the values of the Inspector.
+- **During Play**, the objects keep their variables and use the new methods at once. `start()` is not called again: a change in it applies to new objects, and to the next Play.
+- **If a script cannot be imported**, for example because of a syntax error, the Console shows the error and all the scripts already loaded keep their old code until you fix it.
+- The global variables of a script file go back to their initial value at each reload.
+
+### Default values
+
+The value of a public variable is saved in the scene or the prefab, and **this saved value wins** over the one in `__init__`:
+
+    self.speed = 240.0   # only used the first time the script is added to an object
+    self._timer = 0.0    # private: never saved, always comes from the script
+
+To change the speed of an existing object, use the Inspector. For a prefab, open it and save it.
+
 ## Reference
 
 ::: foxvoid

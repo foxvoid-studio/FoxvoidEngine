@@ -212,6 +212,10 @@ void Engine::Update(float deltaTime) {
     // This ensures network responses and UI updates are evaluated safely on the main thread
     MainThreadDispatcher::Update();
 
+#ifndef STANDALONE_MODE
+    ScriptEngine::ReloadChangedScripts();
+#endif
+
     // Check if a scene change was requested last frame
     if (!m_pendingScenePath.empty()) {
         ChangeToPendingScene();
