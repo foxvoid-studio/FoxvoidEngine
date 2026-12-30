@@ -36,6 +36,16 @@ struct Tileset {
     bool IsMissing() const { return texture.id == 0; }
 };
 
+// World space box of a solid tile, for the physics.
+// A face is covered when the tile on its other side is solid too: nothing can touch it.
+struct SolidTile {
+    Rectangle rect;
+    bool isLeftCovered;
+    bool isRightCovered;
+    bool isTopCovered;
+    bool isBottomCovered;
+};
+
 // Tile layers and tilesets. Solid layers give collision rectangles to the physics.
 class TileMap : public Component {
     public:
@@ -99,9 +109,9 @@ class TileMap : public Component {
         // Generates a list of bounding boxes for all solid tiles in world space
         std::vector<Rectangle> GetCollisionRects() const;
 
-        // Same as above, but only for the tiles around a world space box, with a margin of one tile.
+        // Returns the solid tiles around a world space box, with a margin of one tile.
         // The cost depends on the size of the box, not on the size of the map.
-        std::vector<Rectangle> GetCollisionRectsNear(Vector2 min, Vector2 max) const;
+        std::vector<SolidTile> GetSolidTilesNear(Vector2 min, Vector2 max) const;
 
         // Returns a read-only reference to the layers list for the UI
         const std::vector<TileLayer>& GetLayers() const { return m_layers; }
@@ -127,6 +137,6 @@ class TileMap : public Component {
         // Adds a tileset at the end of the list, right after the ID range of the previous one
         void AppendTileset(Tileset tileset);
 
-        // Bounding boxes of the solid tiles in a range of cells (bounds included)
-        std::vector<Rectangle> CollectSolidTiles(int firstX, int firstY, int lastX, int lastY) const;
+        // Returns true if at least one solid layer has a tile in this cell. False out of bounds.
+        bool IsSolidCell(int x, int y) const;
 };

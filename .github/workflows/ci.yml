@@ -87,6 +87,14 @@ jobs:
           xvfb-run -a ../../build/FoxvoidStandalone . --frames 5 2>&1 | tee "$RUNNER_TEMP/stubs.log"
           grep -q "\[StubCheck\] OK" "$RUNNER_TEMP/stubs.log"
 
+      # Jumps, falls and corners against a solid TileMap, with each collider
+      - name: Physics test
+        working-directory: tests/physics
+        timeout-minutes: 5
+        run: |
+          xvfb-run -a ../../build/FoxvoidStandalone . --frames 180 2>&1 | tee "$RUNNER_TEMP/physics.log"
+          grep -q "\[PhysicsTest\] OK" "$RUNNER_TEMP/physics.log"
+
       # Same run as an exported game: no project argument, so the Standalone mounts
       # the data.pak of the current folder (VFS, VFSFinder) and nothing comes from disk
       - name: Smoke test from data.pak

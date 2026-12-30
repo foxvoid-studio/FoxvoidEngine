@@ -1,0 +1,19 @@
+{
+    "gameObjects": [
+        {
+            "id": 1,
+            "parentId": 0,
+            "isActive": true,
+            "name": "PhysicsTester",
+            "tag": "Untagged",
+            "components": [
+                {
+                    "type": "ScriptComponent",
+                    "scriptUUID": 8215550731234009001,
+                    "className": "PhysicsTest",
+                    "properties": {}
+                }
+            ]
+        }
+    ]
+}

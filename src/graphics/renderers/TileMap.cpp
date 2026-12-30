@@ -82,6 +82,18 @@ namespace {
         tileset.tileCount = tileCount;
         return true;
     }
+
+    // World space box of a cell. A negative tile size (scale) gives a box with a positive size too.
+    Rectangle GetCellRect(Vector2 position, float tileWidth, float tileHeight, int x, int y) {
+        float x1 = position.x + x * tileWidth;
+        float y1 = position.y + y * tileHeight;
+        return {
+            tileWidth < 0.0f ? x1 + tileWidth : x1,
+            tileHeight < 0.0f ? y1 + tileHeight : y1,
+            std::abs(tileWidth),
+            std::abs(tileHeight)
+        };
+    }
 }
 
 TileMap::TileMap()
@@ -525,37 +537,18 @@ void TileMap::SetLayerData(int layerIndex, const std::vector<int>& data) {
     m_layers[layerIndex].data = data;
 }
 
+bool TileMap::IsSolidCell(int x, int y) const {
+    if (!IsInBounds(x, y)) return false;
+    size_t index = static_cast<size_t>(y) * gridWidth + x;
+
+    for (const auto& layer : m_layers) {
+        // Safety check: Prevent Buffer Overrun
+        if (layer.isSolid && index < layer.data.size() && layer.data[index] >= 0) return true;
+    }
+    return false;
+}
+
 std::vector<Rectangle> TileMap::GetCollisionRects() const {
-    return CollectSolidTiles(0, 0, gridWidth - 1, gridHeight - 1);
-}
-
-std::vector<Rectangle> TileMap::GetCollisionRectsNear(Vector2 min, Vector2 max) const {
-    if (!owner) return {};
-    auto transform = owner->GetComponent<Transform2d>();
-    if (!transform) return {};
-
-    float tileWidth = tileSize.x * transform->scale.x;
-    float tileHeight = tileSize.y * transform->scale.y;
-    if (tileWidth == 0.0f || tileHeight == 0.0f) return {};
-
-    // Convert the box to grid coordinates. A negative scale swaps the bounds.
-    Vector2 position = transform->GetGlobalPosition();
-    float x1 = (min.x - position.x) / tileWidth;
-    float x2 = (max.x - position.x) / tileWidth;
-    float y1 = (min.y - position.y) / tileHeight;
-    float y2 = (max.y - position.y) / tileHeight;
-
-    // The margin covers the tiles that the object may touch once it is pushed out of another one.
-    // Clamp before the conversion to int: the object can be very far from the map.
-    int firstX = static_cast<int>(std::max(0.0f, std::floor(std::min(x1, x2)) - 1.0f));
-    int firstY = static_cast<int>(std::max(0.0f, std::floor(std::min(y1, y2)) - 1.0f));
-    int lastX = static_cast<int>(std::clamp(std::floor(std::max(x1, x2)) + 1.0f, -1.0f, (float)(gridWidth - 1)));
-    int lastY = static_cast<int>(std::clamp(std::floor(std::max(y1, y2)) + 1.0f, -1.0f, (float)(gridHeight - 1)));
-
-    return CollectSolidTiles(firstX, firstY, lastX, lastY);
-}
-
-std::vector<Rectangle> TileMap::CollectSolidTiles(int firstX, int firstY, int lastX, int lastY) const {
     std::vector<Rectangle> rects;
 
     if (!owner) return rects;
@@ -566,25 +559,59 @@ std::vector<Rectangle> TileMap::CollectSolidTiles(int firstX, int firstY, int la
     float tileWidth = tileSize.x * transform->scale.x;
     float tileHeight = tileSize.y * transform->scale.y;
 
-    for (const auto& layer : m_layers) {
-        // Skip layers that don't have physics enabled
-        if (!layer.isSolid) continue;
-
-        for (int y = firstY; y <= lastY; ++y) {
-            for (int x = firstX; x <= lastX; ++x) {
-                size_t index = static_cast<size_t>(y) * gridWidth + x;
-
-                // Safety check: Prevent Buffer Overrun
-                if (index >= layer.data.size()) continue;
-                if (layer.data[index] < 0) continue; // Skip empty tiles
-
-                // World-space bounding box of this specific tile
-                rects.push_back({ position.x + x * tileWidth, position.y + y * tileHeight, tileWidth, tileHeight });
-            }
+    for (int y = 0; y < gridHeight; ++y) {
+        for (int x = 0; x < gridWidth; ++x) {
+            if (IsSolidCell(x, y)) rects.push_back(GetCellRect(position, tileWidth, tileHeight, x, y));
         }
     }
 
     return rects;
+}
+
+std::vector<SolidTile> TileMap::GetSolidTilesNear(Vector2 min, Vector2 max) const {
+    std::vector<SolidTile> tiles;
+
+    if (!owner) return tiles;
+    auto transform = owner->GetComponent<Transform2d>();
+    if (!transform) return tiles;
+
+    float tileWidth = tileSize.x * transform->scale.x;
+    float tileHeight = tileSize.y * transform->scale.y;
+    if (tileWidth == 0.0f || tileHeight == 0.0f) return tiles;
+
+    // Convert the box to grid coordinates. A negative scale swaps the bounds.
+    Vector2 position = transform->GetGlobalPosition();
+    float x1 = (min.x - position.x) / tileWidth;
+    float x2 = (max.x - position.x) / tileWidth;
+    float y1 = (min.y - position.y) / tileHeight;
+    float y2 = (max.y - position.y) / tileHeight;
+
+    // The margin covers the tiles that the object may touch once it is pushed out of another one.
+    // Clamp before the conversion to int: the object can be very far from the map.
+    int firstX = static_cast<int>(std::clamp(std::floor(std::min(x1, x2)) - 1.0f, 0.0f, (float)gridWidth));
+    int firstY = static_cast<int>(std::clamp(std::floor(std::min(y1, y2)) - 1.0f, 0.0f, (float)gridHeight));
+    int lastX = static_cast<int>(std::clamp(std::floor(std::max(x1, x2)) + 1.0f, -1.0f, (float)(gridWidth - 1)));
+    int lastY = static_cast<int>(std::clamp(std::floor(std::max(y1, y2)) + 1.0f, -1.0f, (float)(gridHeight - 1)));
+
+    // With a negative scale, the next column is on the left and the next row is above
+    int rightStep = tileWidth > 0.0f ? 1 : -1;
+    int bottomStep = tileHeight > 0.0f ? 1 : -1;
+
+    for (int y = firstY; y <= lastY; ++y) {
+        for (int x = firstX; x <= lastX; ++x) {
+            if (!IsSolidCell(x, y)) continue;
+
+            SolidTile tile;
+            tile.rect = GetCellRect(position, tileWidth, tileHeight, x, y);
+            tile.isLeftCovered = IsSolidCell(x - rightStep, y);
+            tile.isRightCovered = IsSolidCell(x + rightStep, y);
+            tile.isTopCovered = IsSolidCell(x, y - bottomStep);
+            tile.isBottomCovered = IsSolidCell(x, y + bottomStep);
+            tiles.push_back(tile);
+        }
+    }
+
+    return tiles;
 }
 
 void TileMap::RenderGrid() const {

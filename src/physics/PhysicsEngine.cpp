@@ -5,6 +5,7 @@
 #include "graphics/renderers/TileMap.hpp"
 #include "scene/Scene.hpp"
 #include <raymath.h>
+#include <algorithm>
 #include <cmath>
 #include <limits>
 #include "physics/colliders/PolygonCollider.hpp"
@@ -12,6 +13,107 @@
 #include "physics/colliders/CapsuleCollider.hpp"
 #include "physics/SpatialHashGrid.hpp"
 #include "core/utils/ProjectSettings.hpp"
+
+namespace {
+    // Contacts solved per object, TileMap and step. A corner needs two.
+    constexpr int MAX_TILE_CONTACTS = 8;
+
+    // Result of a test between a collider and a solid tile
+    struct TileContact {
+        bool isTouching = false;
+        Vector2 normal = { 0.0f, 0.0f }; // Direction that pushes the collider out of the tile
+        float depth = std::numeric_limits<float>::infinity(); // Infinite if every way out is covered
+    };
+
+    // Position, along a direction, of the point of the collider that is the furthest behind
+    float GetBackOfCollider(const ColliderData& data, Vector2 direction) {
+        if (data.shapeType == ColliderShape::Circle) {
+            return Vector2DotProduct(data.center, direction) - data.radius;
+        }
+        if (data.shapeType == ColliderShape::Capsule) {
+            return std::min(Vector2DotProduct(data.p1, direction), Vector2DotProduct(data.p2, direction)) - data.radius;
+        }
+
+        float back = std::numeric_limits<float>::infinity();
+        for (Vector2 vertex : data.vertices) back = std::min(back, Vector2DotProduct(vertex, direction));
+        return back;
+    }
+
+    // Tests a push direction. Returns false if it separates the collider from the tile: they do not touch.
+    // Otherwise, keeps the direction in the contact if it is the shortest way out so far.
+    bool TestPushDirection(const ColliderData& data, const SolidTile& tile, Vector2 direction, TileContact& contact) {
+        const Rectangle& rect = tile.rect;
+        Vector2 frontCorner = {
+            direction.x > 0.0f ? rect.x + rect.width : rect.x,
+            direction.y > 0.0f ? rect.y + rect.height : rect.y
+        };
+
+        float depth = Vector2DotProduct(frontCorner, direction) - GetBackOfCollider(data, direction);
+        if (depth <= 0.0f) return false;
+
+        // Never push through a covered face: the object would enter the next tile.
+        // The tolerance ignores the rounding errors of a rotated collider.
+        constexpr float TOLERANCE = 0.0001f;
+        bool isBlocked = (direction.x < -TOLERANCE && tile.isLeftCovered)
+            || (direction.x > TOLERANCE && tile.isRightCovered)
+            || (direction.y < -TOLERANCE && tile.isTopCovered)
+            || (direction.y > TOLERANCE && tile.isBottomCovered);
+
+        if (!isBlocked && depth < contact.depth) {
+            contact.depth = depth;
+            contact.normal = direction;
+        }
+        return true;
+    }
+
+    // Same as above, for both directions of an axis of any length
+    bool TestPushAxis(const ColliderData& data, const SolidTile& tile, Vector2 axis, TileContact& contact) {
+        if (Vector2LengthSqr(axis) < 0.000001f) return true;
+
+        Vector2 direction = Vector2Normalize(axis);
+        return TestPushDirection(data, tile, direction, contact)
+            && TestPushDirection(data, tile, Vector2Negate(direction), contact);
+    }
+
+    // SAT test between a collider and a solid tile, limited to the faces that are not covered
+    TileContact GetTileContact(const ColliderData& data, const SolidTile& tile) {
+        TileContact contact;
+
+        // 1. The faces of the tile. They come first: they rule out most of the tiles.
+        for (Vector2 direction : { Vector2{ -1.0f, 0.0f }, Vector2{ 1.0f, 0.0f }, Vector2{ 0.0f, -1.0f }, Vector2{ 0.0f, 1.0f } }) {
+            if (!TestPushDirection(data, tile, direction, contact)) return {};
+        }
+
+        // 2. The edges of the collider
+        if (data.shapeType == ColliderShape::Polygon) {
+            for (size_t i = 0; i < data.vertices.size(); ++i) {
+                Vector2 edge = Vector2Subtract(data.vertices[(i + 1) % data.vertices.size()], data.vertices[i]);
+                if (!TestPushAxis(data, tile, { -edge.y, edge.x }, contact)) return {};
+            }
+        }
+        else if (data.shapeType == ColliderShape::Capsule) {
+            Vector2 segment = Vector2Subtract(data.p2, data.p1);
+            if (!TestPushAxis(data, tile, { -segment.y, segment.x }, contact)) return {};
+        }
+
+        // 3. The round parts of the collider, against the closest corner of the tile
+        if (data.shapeType != ColliderShape::Polygon) {
+            bool isCircle = data.shapeType == ColliderShape::Circle;
+            const Rectangle& rect = tile.rect;
+
+            for (Vector2 center : { isCircle ? data.center : data.p1, isCircle ? data.center : data.p2 }) {
+                Vector2 corner = {
+                    center.x > rect.x + rect.width / 2.0f ? rect.x + rect.width : rect.x,
+                    center.y > rect.y + rect.height / 2.0f ? rect.y + rect.height : rect.y
+                };
+                if (!TestPushAxis(data, tile, Vector2Subtract(center, corner), contact)) return {};
+            }
+        }
+
+        contact.isTouching = true;
+        return contact;
+    }
+}
 
 bool PhysicsEngine::IsSimulated(const GameObject& obj) {
     return !obj.IsPendingDestroy() && obj.IsActiveInHierarchy();
@@ -99,11 +201,8 @@ void PhysicsEngine::Step(Scene& scene, float fixedDeltaTime) {
             Vector2 min, max;
             SpatialHashGrid::GetAABB(currentData, min, max);
 
-            for (const Rectangle& rect : tileMap->GetCollisionRectsNear(min, max)) {
-                Vector2 normal = { 0.0f, 0.0f };
-                if (ResolveTileCollision(objA, rect, normal)) {
-                    collisionEvents.push_back({ objA, Collision2D{ nullptr, normal } });
-                }
+            for (Vector2 normal : ResolveTileCollisions(objA, tileMap->GetSolidTilesNear(min, max))) {
+                collisionEvents.push_back({ objA, Collision2D{ nullptr, normal } });
             }
         }
     }
@@ -230,59 +329,50 @@ bool PhysicsEngine::ResolveCollision(GameObject* objA, GameObject* objB, Vector2
     return false;
 }
 
-bool PhysicsEngine::ResolveTileCollision(GameObject* obj, const Rectangle& tileRect, Vector2& outNormal) {
-    ColliderData dataA;
-    if (!GetObjectColliderData(obj, dataA)) return false;
+std::vector<Vector2> PhysicsEngine::ResolveTileCollisions(GameObject* obj, const std::vector<SolidTile>& tiles) {
+    std::vector<Vector2> normals;
 
-    // A tile is always a Polygon
-    ColliderData dataTile;
-    dataTile.shapeType = ColliderShape::Polygon;
-    dataTile.vertices = GetRectangleVertices(tileRect);
+    ColliderData data;
+    if (!GetObjectColliderData(obj, data)) return normals;
 
-    Vector2 mtv;
-    bool hasCollision = false;
-
-    if (dataA.shapeType == ColliderShape::Polygon) {
-        hasCollision = SATCollision(dataA.vertices, dataTile.vertices, mtv);
-    } 
-    else if (dataA.shapeType == ColliderShape::Circle) {
-        // Here, A is the Circle, and B is the Tile (Polygon)
-        // We calculate Poly vs Circle, and INVERT the MTV because 'obj' is A.
-        hasCollision = SATPolygonCircleCollision(dataTile, dataA, mtv);
-        if (hasCollision) mtv = {-mtv.x, -mtv.y};
-    } 
-    else if (dataA.shapeType == ColliderShape::Capsule) {
-        hasCollision = SATPolygonCapsuleCollision(dataTile, dataA, mtv);
-        if (hasCollision) mtv = {-mtv.x, -mtv.y};
+    if (data.isTrigger) {
+        for (const SolidTile& tile : tiles) {
+            if (GetTileContact(data, tile).isTouching) normals.push_back({ 0.0f, 0.0f });
+        }
+        return normals;
     }
 
-    if (hasCollision) {
-        if (dataA.isTrigger) {
-            outNormal = {0.0f, 0.0f};
-            return true;
+    auto transform = obj->GetComponent<Transform2d>();
+    auto rb = obj->GetComponent<RigidBody2d>();
+    if (!rb || rb->isKinematic) return normals;
+
+    // The shallowest contact is the surface that the object has just crossed. Solving it first often
+    // solves the others: in a corner, the deepest contact could push the object through the wall.
+    for (int i = 0; i < MAX_TILE_CONTACTS; ++i) {
+        TileContact contact;
+        for (const SolidTile& tile : tiles) {
+            TileContact candidate = GetTileContact(data, tile);
+            if (candidate.isTouching && candidate.depth < contact.depth) contact = candidate;
         }
 
-        auto t = obj->GetComponent<Transform2d>();
-        auto rb = obj->GetComponent<RigidBody2d>();
+        // No contact left, or the object is buried under tiles whose faces are all covered
+        if (!contact.isTouching) break;
 
-        if (!rb || rb->isKinematic) return false;
+        Vector2 normal = contact.normal;
+        transform->SetGlobalPosition(Vector2Add(transform->GetGlobalPosition(), Vector2Scale(normal, contact.depth)));
+        normals.push_back(normal);
 
-        Vector2 normal = Vector2Normalize(mtv);
-        outNormal = {-normal.x, -normal.y};
+        // Only cancel the velocity that goes into the surface: an object that
+        // jumps past the top of a wall touches its corner while moving away from it
+        if (normal.y < -0.5f && rb->velocity.y >= 0.0f) rb->isGrounded = true;
+        if (std::abs(normal.x) > 0.5f && rb->velocity.x * normal.x < 0.0f) rb->velocity.x = 0.0f;
+        if (std::abs(normal.y) > 0.5f && rb->velocity.y * normal.y < 0.0f) rb->velocity.y = 0.0f;
 
-        // Check outNormal instead of normal
-        if (outNormal.y < -0.5f) rb->isGrounded = true;
-
-        Vector2 pos = t->GetGlobalPosition();
-        t->SetGlobalPosition(Vector2Subtract(pos, mtv));
-        
-        // Basic velocity cancellation depending on the hit axis
-        if (std::abs(outNormal.x) > 0.5f) rb->velocity.x = 0;
-        if (std::abs(outNormal.y) > 0.5f) rb->velocity.y = 0;
-
-        return true;
+        // The object has moved
+        if (!GetObjectColliderData(obj, data)) break;
     }
-    return false;
+
+    return normals;
 }
 
 void PhysicsEngine::RenderDebug(Scene& scene, bool showPersistent) {
@@ -418,6 +508,11 @@ RaycastHit PhysicsEngine::Raycast(Scene& scene, Vector2 origin, Vector2 directio
             scaledWidth,
             scaledHeight
         };
+
+        // The ray starts inside this collider, most often the one of the object that casts it.
+        // CheckCollisionPointRec is not used here: it excludes the right and bottom edges.
+        if (origin.x >= rec.x && origin.x <= rec.x + rec.width
+            && origin.y >= rec.y && origin.y <= rec.y + rec.height) continue;
 
         Vector2 hitPoint, hitNormal;
         if (CheckLineBoxIntersection(origin, destination, rec, hitPoint, hitNormal)) {
@@ -587,15 +682,6 @@ bool PhysicsEngine::GetObjectColliderData(GameObject* obj, ColliderData& outData
     }
 
     return false;
-}
-
-std::vector<Vector2> PhysicsEngine::GetRectangleVertices(const Rectangle& rect) {
-    return {
-        { rect.x, rect.y },
-        { rect.x + rect.width, rect.y },
-        { rect.x + rect.width, rect.y + rect.height },
-        { rect.x, rect.y + rect.height }
-    };
 }
 
 Vector2 PhysicsEngine::GetPolygonCenter(const std::vector<Vector2>& vertices) {

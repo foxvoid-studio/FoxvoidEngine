@@ -78,6 +78,19 @@ a read-only mismatch, or different parameters. Give every parameter a name with
 Types are **not** compared: check them by hand.
 
 
+## Physics test
+
+`tests/physics/` makes a rectangle, a circle and a capsule jump, fall and run
+against solid tiles, and checks the raycasts. The CI runs it after each build.
+Run it after any change to `src/physics/` or to the solid tiles of `TileMap`:
+
+    cmake --build build -j
+    cd tests/physics
+    ../../build/FoxvoidStandalone . --frames 180
+
+It passes when the exit code is 0 and the output contains `[PhysicsTest] OK`.
+
+
 ## Packing a project
 
 `FoxvoidPacker` (built with the desktop targets) writes a `data.pak` without the

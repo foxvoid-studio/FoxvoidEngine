@@ -1189,6 +1189,8 @@ class Physics:
     def raycast(origin: Tuple[float, float], direction: Tuple[float, float], distance: float) -> RaycastHit:
         """
         Casts an invisible ray into the scene to detect collisions.
+        Only the RectColliders that are not triggers and the solid tiles stop the ray.
+        A RectCollider that contains the origin is ignored: an object can cast a ray from its own position.
         
         Example: Physics.raycast((x, y), (0, 1), 100.0) casts a ray downwards.
         """

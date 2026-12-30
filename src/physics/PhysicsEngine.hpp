@@ -8,6 +8,7 @@
 class Scene;
 class RectCollider;
 class Transform2d;
+struct SolidTile;
 
 // Custom SAT solver, run by the Scene at a fixed rate. Exposed to Python as Physics.
 class PhysicsEngine {
@@ -15,8 +16,9 @@ class PhysicsEngine {
         // Advances the simulation by one fixed step. Called by Scene, zero or more times per frame.
         static void Step(Scene& scene, float fixedDeltaTime);
 
-        // Casts a ray against all colliders and tilemaps in the scene.
-        // Returns the closest hit, if any.
+        // Casts a ray against the RectColliders and tilemaps in the scene.
+        // Returns the closest hit, if any. A RectCollider that contains the origin is ignored,
+        // so that an object can cast a ray from its own position.
         static RaycastHit Raycast(Scene& scene, Vector2 origin, Vector2 direction, float maxDistance);
 
         // Draws the collision boxes for debugging purposes
@@ -29,8 +31,9 @@ class PhysicsEngine {
         // Helper function to calculate AABB overlap and push objects apart
         static bool ResolveCollision(GameObject* objA, GameObject* objB, Vector2& outNormalA, Vector2& outNormalB);
 
-        // Helper function to resolve collision against static TileMap geometry
-        static bool ResolveTileCollision(GameObject* obj, const Rectangle& tileRect, Vector2& outNormal);
+        // Pushes an object out of the solid tiles of a TileMap, the shallowest contact first.
+        // Returns the normal of each contact. A trigger is not pushed: it gets one null normal per touched tile.
+        static std::vector<Vector2> ResolveTileCollisions(GameObject* obj, const std::vector<SolidTile>& tiles);
 
         // Helper to check line vs AABB intersection
         static bool CheckLineBoxIntersection(Vector2 p1, Vector2 p2, Rectangle box, Vector2& hitPoint, Vector2& hitNormal);
@@ -40,9 +43,6 @@ class PhysicsEngine {
 
         // Generic method that returns the global vertices of ANY collider attached to the object
         static bool GetObjectColliderData(GameObject* obj, ColliderData& outData);
-
-        // Transforms a simple standard Rectangle (like a Tile) into 4 vertices
-        static std::vector<Vector2> GetRectangleVertices(const Rectangle& rect);
 
         // Finds the mathematical center of a polygon
         static Vector2 GetPolygonCenter(const std::vector<Vector2>& vertices);
