@@ -591,6 +591,14 @@ Ajouté au 2.17, **à faire avant le 2.24** : les tutoriels suivants modifient b
   - Le hot reload n'existe plus que dans l'éditeur : `FoxvoidStandalone` ne vérifie plus la date des scripts à chaque frame.
   - Vérification, sur une copie du dépôt (Linux, Debug) : quatre sessions dans le vrai éditeur avec une souris simulée, smoke test (disque, `data.pak` et échec volontaire), contrôle des stubs, schéma d'architecture. Fiche `tests/manual/hot-reload.md` remplie par l'utilisateur, sans bug. Les builds Windows, Web et Android n'ont pas été lancés : la CI couvre Windows et le Web.
 
+### [ ] 2.29 — Saut freiné contre un mur de tuiles
+Ajouté au 2.24, **à faire avant lui** : le tutoriel Platformer est construit autour de ce cas.
+- **Confirmé par un test** (`FoxvoidStandalone`, projet jetable, tuiles de 32 px, vitesse horizontale de 300 px/s maintenue vers le mur, saut à 560 px/s, soit environ 160 px attendus) : le joueur ne monte que de 84 px avec un `RectCollider` de 24×44, et de 24 px avec un `CapsuleCollider` de même taille. Sa vitesse verticale est remise à zéro pendant la montée. Sur un sol plat, `is_grounded` reste stable.
+- **Cause probable, à confirmer :** `PhysicsEngine::ResolveTileCollision` traite chaque tuile séparément. Le bord entre deux tuiles du mur, qui est à l'intérieur du mur, compte comme un plafond.
+- **Piste :** ne pas pousser un objet par une face de tuile couverte par une tuile solide voisine. Vérifier aussi l'inverse : un objet qui tombe le long d'un mur ne doit pas être considéré comme posé au sol.
+- **À vérifier aussi :** `Physics.raycast` semble toucher le `RectCollider` de l'objet qui lance le rayon (constaté pendant le même test, cause non isolée). Corriger ici si c'est simple, sinon ouvrir un ticket.
+- **Fini quand :** avec un rectangle, un cercle et une capsule, un saut contre un mur de tuiles monte aussi haut qu'un saut libre, les vrais plafonds, sols et coins arrêtent toujours l'objet, et le smoke test vérifie le saut contre un mur.
+
 ### [ ] 2.24 — Tutoriel Platformer
 Découpé du 2.17, qui fixe l'organisation. Deux niveaux, caméra qui suit, musique et HUD persistants. Images et sons générés par un script Python fourni dans le tutoriel. Points à couvrir, en Debug sauf les mesures de fluidité (RelWithDebInfo) :
   - 2.5 : fluidité à 144 Hz avec une caméra qui suit, bouton « Save » de « Physics Settings » ;
@@ -848,4 +856,4 @@ Idées notées pour ne pas les perdre. **Rien ici ne bloque la v1**, et aucun de
 | 2.8 | 2.7 | | 3.14 | 4.18 et règle transverse |
 | 2.9 | 0.3 | | 3.15 | 4.3 (début) et 4.19 |
 
-Nouveaux tickets : 3.1 à 3.4 (raylib 6), 2.8 (pybind11 3.x, ajouté au 0.2), 2.12 et 2.13 (ajoutés au 2.5), 2.14 (ajouté au 2.12), 2.15 (ajouté au 2.6), 2.16 et 2.17 (ajoutés au 2.7), 2.18 (build Windows en CI, ajouté au 2.8), 2.19 (ajouté au 2.11), 2.20 (ajouté au 2.19), 2.21 (ajouté au 2.15), 2.22 (ajouté au 2.21), 2.23 (ajouté au 2.22), 2.24 et 2.25 (découpés du 2.17), 2.26 et 2.27 (ajoutés au 2.17), 2.28 (ajouté au 2.27), 0.4 (build Web en CI, découpé du 0.3 ; fait, avec l'empaqueteur `FoxvoidPacker`).
+Nouveaux tickets : 3.1 à 3.4 (raylib 6), 2.8 (pybind11 3.x, ajouté au 0.2), 2.12 et 2.13 (ajoutés au 2.5), 2.14 (ajouté au 2.12), 2.15 (ajouté au 2.6), 2.16 et 2.17 (ajoutés au 2.7), 2.18 (build Windows en CI, ajouté au 2.8), 2.19 (ajouté au 2.11), 2.20 (ajouté au 2.19), 2.21 (ajouté au 2.15), 2.22 (ajouté au 2.21), 2.23 (ajouté au 2.22), 2.24 et 2.25 (découpés du 2.17), 2.26 et 2.27 (ajoutés au 2.17), 2.28 (ajouté au 2.27), 2.29 (ajouté au 2.24), 0.4 (build Web en CI, découpé du 0.3 ; fait, avec l'empaqueteur `FoxvoidPacker`).
