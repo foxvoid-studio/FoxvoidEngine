@@ -622,8 +622,8 @@ Découpé du 2.17, qui fixe l'organisation. Deux niveaux, caméra qui suit, musi
   - Décidé : pas d'ennemis ni d'export dans ce tutoriel ; le saut mural est seulement dans « Going further ».
   - Fiche remplie par l'utilisateur, sur Linux. Claude a testé les cinq points restants avec un programme jetable lié au code de l'éditeur (vrais boutons de l'inspecteur, copie du projet).
   - Bugs trouvés : 2.32 et 2.33. Aucun n'est corrigé ici.
-  - L'utilisateur a relevé 133 FPS pour une cible de 144. Non reproduit : 144 FPS dans une fenêtre cachée, avec 1,8 ms de calcul par image. À revoir au 3.1 si cela se reproduit.
-  - Sur ce portable, l'éditeur utilise la puce Intel intégrée, pas la RTX. Le choix vient du système, pas du moteur.
+  - Fluidité, mesurée par l'utilisateur dans l'éditeur (RelWithDebInfo, écran 2560×1600 à 240 Hz) : la puce Intel intégrée n'atteint pas 144 FPS (133 en moyenne), la RTX 4070 les atteint, avec 160 FPS sans limite. Dans une fenêtre cachée, le même niveau tourne à environ 600 FPS sur les deux cartes : le coût vient donc surtout de l'affichage de la fenêtre. Cause exacte non isolée, à mesurer au 3.1.
+  - VSCode masque la RTX sur ce portable. Pour l'utiliser : `__NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia` devant la commande.
 
 ### [ ] 2.25 — Tutoriel Wave Arena et bilan du chantier 2
 Découpé du 2.17. Vue de dessus au clavier (Python n'a pas accès à la position de la souris), ennemis de plusieurs types, classement sur un serveur HTTP local lent. Points à couvrir, en Debug :

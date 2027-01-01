@@ -82,7 +82,7 @@ cmake --build build-release -j
 
 Supprimer `build-release` à la fin.
 
-- [X] **2.5** — Dans « Performance Profiler », choisir 144 FPS, sur un écran à 144 Hz. Courir dans le niveau 1 : le joueur et le décor bougent sans à-coups. Noter le FPS moyen. Le moteur tourne à 133 FPS moyen, en sachant qu'il me semble que le moteur ne tourne pas sur la rtx, mais sur le cpu. → Il tourne sur la puce graphique Intel intégrée, pas sur le processeur. Les 133 FPS ne sont pas reproduits par Claude : 144 FPS dans une fenêtre cachée, avec 1,8 ms de calcul par image.
+- [X] **2.5** — Dans « Performance Profiler », choisir 144 FPS, sur un écran à 144 Hz. Courir dans le niveau 1 : le joueur et le décor bougent sans à-coups. Noter le FPS moyen. Le moteur tourne à 133 FPS moyen, en sachant qu'il me semble que le moteur ne tourne pas sur la rtx, mais sur le cpu. → Il tourne sur la puce graphique Intel intégrée, pas sur le processeur. Avec la RTX, les 144 FPS sont atteints (160 sans limite).
 - [X] **2.5** — Même test à 30 et à 60 FPS : la vitesse et la hauteur des sauts ne changent pas.
 - [!] **2.23** — Dans la copie du projet, enregistrer `level_1` sous le nom `big`, passer la grille à 500×200 et remplir les deux couches au pot de peinture. Peindre, déplacer un objet et taper du texte dans l'inspecteur : noter les ralentissements, surtout quand on relâche la souris ou une touche. → 23 FPS en permanence, même sans rien faire. Peindre, annuler ou modifier un champ du joueur prend moins de 0,1 ms, et la comparaison au relâchement quelques ms. Mesuré par Claude, sans souris réelle.
 - [X] **2.23** — Dans `big`, Ctrl+S : noter la durée, et vérifier que l'astérisque disparaît. → Environ 10 ms, l'astérisque disparaît. Mesuré par Claude.
