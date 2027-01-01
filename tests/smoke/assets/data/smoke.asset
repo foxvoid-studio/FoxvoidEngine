@@ -1,0 +1,17 @@
+{
+    "assetId": "smoke_data",
+    "name": "Smoke Data",
+    "scriptName": "smoke_data",
+    "className": "SmokeData",
+    "properties": {
+        "a_removed_list": [null],
+        "a_removed_value": 3,
+        "kind": "RARE",
+        "lost_kind": "REMOVED_MEMBER",
+        "power": 7,
+        "speed": 2.5,
+        "title": "Fox",
+        "unlocked": true,
+        "waves": [5, 2.5, "boss", true]
+    }
+}

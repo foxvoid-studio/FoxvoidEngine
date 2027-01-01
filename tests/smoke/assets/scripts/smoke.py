@@ -1,6 +1,8 @@
+import json
 import os
 
 from foxvoid import *
+from smoke_data import SmokeKind
 
 
 class SmokeSecondary(Component):
@@ -41,6 +43,7 @@ class Smoke(Component):
         assert self._transform.position.y == 20.0, f"unexpected y: {self._transform.position.y}"
 
         self._check_tile_map()
+        self._check_scriptable_object()
 
         print("[SmokeTest] start passed", flush=True)
 
@@ -65,6 +68,31 @@ class Smoke(Component):
                 for y in range(tile_map.grid_height)
             ]
             assert tiles == expected, f"layer {name} is {tiles}, expected {expected}"
+
+    def _check_scriptable_object(self):
+        """Checks that the outdated values of an asset do not lose the other ones, on load and on save."""
+        data = DataManager.load_asset("assets/data/smoke.asset")
+        assert data is not None, "smoke.asset was not loaded"
+
+        expected = {
+            "kind": SmokeKind.RARE,
+            "lost_kind": SmokeKind.COMMON,
+            "power": 7,
+            "speed": 2.5,
+            "title": "Fox",
+            "unlocked": True,
+            "waves": [5, 2.5, "boss", True],
+        }
+        assert vars(data) == expected, f"smoke.asset is {vars(data)}, expected {expected}"
+
+        saved_path = "smoke_saved.asset"
+        DataManager.save_asset(data, saved_path)
+        with open(saved_path, encoding="utf-8") as file:
+            saved = json.load(file)["properties"]
+        os.remove(saved_path)
+
+        expected.update(kind="RARE", lost_kind="COMMON")
+        assert saved == expected, f"the saved asset is {saved}, expected {expected}"
 
     def _check_secondary_script(self):
         """Checks the object that uses another class of this file."""

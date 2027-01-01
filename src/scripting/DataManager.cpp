@@ -1,8 +1,10 @@
 #include "DataManager.hpp"
 #include "ScriptableObject.hpp"
 #include "ScriptEngine.hpp"
+#include "core/assets/AssetRegistry.hpp"
 #include <fstream>
 #include <iostream>
+#include <vector>
 #include <nlohmann/json.hpp>
 
 // Initialize the static cache
@@ -14,21 +16,28 @@ py::object DataManager::LoadAsset(const std::string& filepath) {
         return s_assetCache[filepath];
     }
 
-    // 2. Read the .asset (JSON) file
-    std::ifstream file(filepath);
-    if (!file.is_open()) {
-        std::cerr << "[DataManager] Failed to open asset file: " << filepath << std::endl;
-        return py::none();
-    }
-
+    // 2. Read the .asset (JSON) file: from data.pak in an exported game, from disk otherwise
     nlohmann::json j;
     try {
-        file >> j;
+        if (AssetRegistry::IsPacked()) {
+            const std::vector<unsigned char> data = AssetRegistry::GetFileData(filepath);
+            if (data.empty()) {
+                std::cerr << "[DataManager] Failed to open asset file: " << filepath << std::endl;
+                return py::none();
+            }
+            j = nlohmann::json::parse(data.begin(), data.end());
+        } else {
+            std::ifstream file(filepath);
+            if (!file.is_open()) {
+                std::cerr << "[DataManager] Failed to open asset file: " << filepath << std::endl;
+                return py::none();
+            }
+            file >> j;
+        }
     } catch (const nlohmann::json::parse_error& e) {
         std::cerr << "[DataManager] JSON Parse Error in " << filepath << ": " << e.what() << std::endl;
         return py::none();
     }
-    file.close();
 
     // 3. Extract the Python script/class names
     std::string scriptName = j.value("scriptName", "");
@@ -54,7 +63,7 @@ py::object DataManager::LoadAsset(const std::string& filepath) {
         s_assetCache[filepath] = pyInstance;
         return pyInstance;
 
-    } catch (const py::error_already_set& e) {
+    } catch (const std::exception& e) {
         std::cerr << "[DataManager] Failed to instantiate Python asset from " << filepath << ":\n" << e.what() << std::endl;
         return py::none();
     }
@@ -77,7 +86,7 @@ void DataManager::SaveAsset(py::object asset, const std::string& filepath) {
                 std::cerr << "[DataManager] Failed to write to asset file: " << filepath << std::endl;
             }
         }
-    } catch (const py::error_already_set& e) {
+    } catch (const std::exception& e) {
         std::cerr << "[DataManager] Error saving asset to " << filepath << ":\n" << e.what() << std::endl;
     }
 }

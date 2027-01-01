@@ -173,6 +173,8 @@ Découpé du 0.3. À faire avant le chantier 3.
 
 **Objectif :** réduire la dette qui posera problème plus tard. Chaque point a été repéré lors d'une première lecture et **doit être confirmé** au début du ticket.
 
+**Ce qui bloque le chantier 3 (décidé le 2027-01-01) :** un bug trouvé en route n'est corrigé ici que s'il cause une perte de données ou un plantage, s'il casse un export, ou s'il fausse la comparaison avant/après raylib 6. Les autres vont dans « Plus tard ». Ordre restant : 2.34, 2.26, 2.32, 2.33, puis 2.25 en dernier.
+
 ### [x] 2.1 — Hygiène du dépôt
 - ~~Sortir `imgui.ini` et `recent_projects.json` du suivi.~~ Fait au 0.1.
 - Ajouter au `.gitignore` les fichiers d'auth résiduels s'il en reste après le chantier 1.
@@ -634,7 +636,7 @@ Découpé du 2.17. Vue de dessus au clavier (Python n'a pas accès à la positio
   - 2.21 : modifier une scène, un prefab et un script, puis fermer la fenêtre (« Cancel », puis « Save ») ; même question en ouvrant un autre fichier par double-clic dans le panneau Project, et pendant un export ; Échap ne ferme pas l'éditeur ; « Save As » sur un nom existant ; Ctrl+S et Ctrl+Z dans l'éditeur de code ;
   - 2.21 : renommer, puis supprimer la scène ouverte dans le panneau Project (limite connue, non testée).
 - **À confirmer :** `HttpClient` ne marche sans doute pas sur Android, car le manifeste du template n'a pas la permission `INTERNET` (lu dans le code au 2.17).
-- **Fini quand :** la fiche `tests/manual/wave-arena.md` est remplie, et tous les points du chantier 2 sont vérifiés, corrigés ou ont leur ticket.
+- **Fini quand :** la fiche `tests/manual/wave-arena.md` est remplie, et tous les points du chantier 2 sont vérifiés, corrigés ou ont leur ticket (au chantier 2 ou dans « Plus tard », selon la règle du chantier).
 
 ### [ ] 2.26 — Police perdue dans les jeux exportés, ancre de caméra non enregistrée
 Ajouté au 2.17. Deux bugs indépendants, à corriger avant le chantier 3.
@@ -642,25 +644,17 @@ Ajouté au 2.17. Deux bugs indépendants, à corriger avant le chantier 3.
 - **Caméra (lu dans le code) :** `Camera2d::Serialize` n'enregistre pas `anchor`. Le choix « Top Left » est donc perdu à l'enregistrement et au Stop, et son undo est sans effet.
 - **Fini quand :** les deux réglages sont conservés dans un jeu exporté, et le smoke test vérifie la police depuis `data.pak`.
 
-### [ ] 2.28 — Valeurs perdues au chargement d'un `ScriptableObject`
+### [x] 2.28 — Valeurs perdues au chargement d'un `ScriptableObject`
 Ajouté au 2.27. À corriger avant le 2.25, qui utilise un `ScriptableObject`.
 - **Lu dans le code, à confirmer :** dans `ScriptableObject::Deserialize`, un seul `try` entoure toute la boucle. Si un `.asset` contient une variable retirée du script, le chargement s'arrête à cette variable et les suivantes gardent leur valeur par défaut. Enregistrer ensuite l'asset perd les vraies valeurs.
 - **Piste :** ignorer la variable inconnue avec un message, comme `ScriptComponent::ApplySavedProperties` depuis le 2.27.
 - **Fini quand :** un `.asset` qui contient une variable inconnue garde toutes ses autres valeurs.
-
-### [ ] 2.30 — `Physics.raycast` : autres formes et rotation
-Ajouté au 2.29. Non bloquant pour le 2.24.
-- **Confirmé par un test :** un rayon traverse les `CircleCollider` et les `CapsuleCollider`.
-- **Lu dans le code, à confirmer :** les `PolygonCollider` sont ignorés aussi. Pour un `RectCollider`, `PhysicsEngine::Raycast` ne tient pas compte de la rotation, ni de l'échelle appliquée à `offset`.
-- **Piste :** partir de `GetObjectColliderData`, qui donne déjà la géométrie réelle de chaque collider. Garder la règle du 2.29 : un collider qui contient l'origine est ignoré.
-- **Fini quand :** un rayon touche les quatre colliders, tournés ou non, et `tests/physics` le vérifie.
-
-### [ ] 2.31 — Saut freiné contre des `RectCollider` empilés
-Ajouté au 2.29. Non bloquant pour le 2.24, dont les murs sont en tuiles.
-- **Confirmé par un test :** un mur fait d'objets `RectCollider` empilés freine le saut comme les tuiles avant le 2.29 (84 px avec un rectangle, 7 px avec un cercle, 24 px avec une capsule, au lieu de 155). En attendant, utiliser un seul grand collider.
-- `ResolveCollision` traite chaque paire d'objets séparément et ne connaît pas les voisins : la solution des tuiles ne s'applique pas telle quelle.
-- **Piste :** pour chaque objet, réunir ses contacts avec les objets fixes et résoudre le moins profond en premier. À prototyper : rien ne dit que cela suffit sans la notion de face couverte.
-- **Fini quand :** un saut contre des `RectCollider` empilés monte aussi haut qu'un saut libre, ou la limite est documentée si la correction coûte trop cher.
+- **Fait le 2027-01-01.** Cause confirmée par un test. Notes :
+  - Un `try` par variable, au chargement comme à l'enregistrement. Une variable inconnue, liste ou référence comprise, est ignorée avec un message. Une valeur d'enum disparue laisse la valeur par défaut, sans arrêter les suivantes.
+  - Ajouté au ticket : les listes de nombres, textes et booléens sont enregistrées et relues (avant, « Save Asset » les remplaçait par des `null`). L'inspecteur les affiche en lecture seule (`nom : [list]`). Une liste imbriquée ou d'enums n'est pas enregistrée, avec un message.
+  - Ajouté au ticket : `DataManager.load_asset` lit `data.pak`. Avant, aucun `ScriptableObject` ne se chargeait dans un jeu exporté.
+  - Limites : une variable renommée perd sa valeur à l'enregistrement suivant ; un entier de plus de 32 bits n'est plus enregistré, avec un message (voir 2.34).
+  - Vérification, sur une copie du dépôt (Linux, Debug) : smoke test depuis le disque et `data.pak` (il échoue avec l'ancien moteur), échec volontaire, stubs, physique, démarrage de l'éditeur, schéma d'architecture. L'affichage `[list]` n'a pas été vu à l'écran : à regarder au 2.25. Les builds Windows, Web et Android n'ont pas été lancés.
 
 ### [ ] 2.32 — Undo des couches et des sons dans l'inspecteur
 Ajouté au 2.24. À corriger avant le chantier 3.
@@ -678,6 +672,18 @@ Ajouté au 2.24. À corriger avant le 3.1, qui fixe l'état de référence des p
 - **Lu dans le code :** `TileMap::Render` parcourt toutes les cellules, une fois par tileset et par couche, même hors de l'écran. Les jeux exportés sont donc concernés aussi.
 - **Piste :** ne parcourir que les cellules visibles par la caméra, pour l'affichage comme pour les contours de collision. Attention à la rotation et à l'échelle négative. Une vue dézoomée sur toute la carte restera lente pour les contours.
 - **Fini quand :** à un zoom normal, le coût d'affichage d'une TileMap ne dépend plus de sa taille.
+
+### [ ] 2.34 — Références et grands entiers dans un `ScriptableObject`
+Ajouté au 2.28. À corriger avant le chantier 3, et de préférence avant le 2.25.
+- **Confirmé par un test :**
+  - deux assets qui se référencent l'un l'autre font planter le moteur : `DataManager::LoadAsset` ne met l'asset en cache qu'après son chargement complet ;
+  - si l'asset référencé est introuvable, la variable reste à `None` et l'enregistrement efface la référence. Le 2.16 a déjà réglé ce cas pour les tilesets ;
+  - un entier de plus de 32 bits est tronqué au chargement, et perdu à l'enregistrement.
+- **Lu dans le code, à confirmer :**
+  - un asset chargé par un script avec `load_asset` n'a pas de `__asset_uuid__`. Sa référence est enregistrée avec un UUID nul, donc impossible à recharger ;
+  - `LoadReference` accepte encore un champ `path` que rien n'écrit : à supprimer ;
+  - dans l'inspecteur, un entier de plus de 32 bits lève une exception que rien n'attrape. `ScriptComponent` a sans doute les mêmes limites sur les entiers.
+- **Fini quand :** deux assets qui se référencent se chargent, une référence introuvable survit à un enregistrement, un grand entier est conservé ou refusé sans perte, et le smoke test le vérifie.
 
 ---
 
@@ -869,6 +875,26 @@ Les exports ont été vérifiés à chaque ticket. Ici, on mesure et on corrige.
 
 ---
 
+## Plus tard
+
+Bugs confirmés qui ne bloquent pas le chantier 3 (règle au début du chantier 2). Ils gardent leur numéro et peuvent être pris à tout moment.
+
+### [ ] 2.30 — `Physics.raycast` : autres formes et rotation
+Ajouté au 2.29. Non bloquant pour le 2.24.
+- **Confirmé par un test :** un rayon traverse les `CircleCollider` et les `CapsuleCollider`.
+- **Lu dans le code, à confirmer :** les `PolygonCollider` sont ignorés aussi. Pour un `RectCollider`, `PhysicsEngine::Raycast` ne tient pas compte de la rotation, ni de l'échelle appliquée à `offset`.
+- **Piste :** partir de `GetObjectColliderData`, qui donne déjà la géométrie réelle de chaque collider. Garder la règle du 2.29 : un collider qui contient l'origine est ignoré.
+- **Fini quand :** un rayon touche les quatre colliders, tournés ou non, et `tests/physics` le vérifie.
+
+### [ ] 2.31 — Saut freiné contre des `RectCollider` empilés
+Ajouté au 2.29. Non bloquant pour le 2.24, dont les murs sont en tuiles.
+- **Confirmé par un test :** un mur fait d'objets `RectCollider` empilés freine le saut comme les tuiles avant le 2.29 (84 px avec un rectangle, 7 px avec un cercle, 24 px avec une capsule, au lieu de 155). En attendant, utiliser un seul grand collider.
+- `ResolveCollision` traite chaque paire d'objets séparément et ne connaît pas les voisins : la solution des tuiles ne s'applique pas telle quelle.
+- **Piste :** pour chaque objet, réunir ses contacts avec les objets fixes et résoudre le moins profond en premier. À prototyper : rien ne dit que cela suffit sans la notion de face couverte.
+- **Fini quand :** un saut contre des `RectCollider` empilés monte aussi haut qu'un saut libre, ou la limite est documentée si la correction coûte trop cher.
+
+---
+
 ## Après la v1
 
 Idées notées pour ne pas les perdre. **Rien ici ne bloque la v1**, et aucun de ces points n'est commencé avant son tag.
@@ -902,4 +928,4 @@ Idées notées pour ne pas les perdre. **Rien ici ne bloque la v1**, et aucun de
 | 2.8 | 2.7 | | 3.14 | 4.18 et règle transverse |
 | 2.9 | 0.3 | | 3.15 | 4.3 (début) et 4.19 |
 
-Nouveaux tickets : 3.1 à 3.4 (raylib 6), 2.8 (pybind11 3.x, ajouté au 0.2), 2.12 et 2.13 (ajoutés au 2.5), 2.14 (ajouté au 2.12), 2.15 (ajouté au 2.6), 2.16 et 2.17 (ajoutés au 2.7), 2.18 (build Windows en CI, ajouté au 2.8), 2.19 (ajouté au 2.11), 2.20 (ajouté au 2.19), 2.21 (ajouté au 2.15), 2.22 (ajouté au 2.21), 2.23 (ajouté au 2.22), 2.24 et 2.25 (découpés du 2.17), 2.26 et 2.27 (ajoutés au 2.17), 2.28 (ajouté au 2.27), 2.29 (ajouté au 2.24), 2.30 et 2.31 (ajoutés au 2.29), 2.32 et 2.33 (ajoutés au 2.24), 0.4 (build Web en CI, découpé du 0.3 ; fait, avec l'empaqueteur `FoxvoidPacker`).
+Nouveaux tickets : 3.1 à 3.4 (raylib 6), 2.8 (pybind11 3.x, ajouté au 0.2), 2.12 et 2.13 (ajoutés au 2.5), 2.14 (ajouté au 2.12), 2.15 (ajouté au 2.6), 2.16 et 2.17 (ajoutés au 2.7), 2.18 (build Windows en CI, ajouté au 2.8), 2.19 (ajouté au 2.11), 2.20 (ajouté au 2.19), 2.21 (ajouté au 2.15), 2.22 (ajouté au 2.21), 2.23 (ajouté au 2.22), 2.24 et 2.25 (découpés du 2.17), 2.26 et 2.27 (ajoutés au 2.17), 2.28 (ajouté au 2.27), 2.29 (ajouté au 2.24), 2.30 et 2.31 (ajoutés au 2.29), 2.32 et 2.33 (ajoutés au 2.24), 2.34 (ajouté au 2.28), 0.4 (build Web en CI, découpé du 0.3 ; fait, avec l'empaqueteur `FoxvoidPacker`).

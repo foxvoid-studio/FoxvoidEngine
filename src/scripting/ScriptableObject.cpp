@@ -5,10 +5,112 @@
 #include <map>
 #include <vector>
 #include <algorithm>
+#include <stdexcept>
 
 #ifndef STANDALONE_MODE
 #include <imgui.h>
 #endif
+
+namespace {
+    bool IsAsset(const py::object& value) {
+        return !value.is_none() && py::hasattr(value, "asset_id");
+    }
+
+    bool IsEnumValue(const py::object& value) {
+        return py::hasattr(value.attr("__class__"), "__members__");
+    }
+
+    // Returns false when the type cannot be saved
+    bool SimpleValueToJson(const py::object& value, nlohmann::json& result) {
+        // bool before int: a Python bool is also an int
+        if (py::isinstance<py::bool_>(value)) result = value.cast<bool>();
+        else if (py::isinstance<py::float_>(value)) result = value.cast<float>();
+        else if (py::isinstance<py::int_>(value)) result = value.cast<int>();
+        else if (py::isinstance<py::str>(value)) result = value.cast<std::string>();
+        else return false;
+        return true;
+    }
+
+    // Returns false when the JSON value is not a boolean, a number or a string
+    bool JsonToSimpleValue(const nlohmann::json& j, py::object& result) {
+        if (j.is_boolean()) result = py::cast(j.get<bool>());
+        else if (j.is_number_float()) result = py::cast(j.get<float>());
+        else if (j.is_number_integer()) result = py::cast(j.get<int>());
+        else if (j.is_string()) result = py::cast(j.get<std::string>());
+        else return false;
+        return true;
+    }
+
+    nlohmann::json ReferenceToJson(const py::object& asset) {
+        nlohmann::json reference;
+        reference["__is_asset__"] = true;
+        reference["assetId"] = py::str(asset.attr("asset_id")).cast<std::string>();
+        reference["assetUUID"] = py::hasattr(asset, "__asset_uuid__") ? asset.attr("__asset_uuid__").cast<uint64_t>() : 0;
+        return reference;
+    }
+
+    bool IsReference(const nlohmann::json& j) {
+        return j.is_object() && j.contains("__is_asset__");
+    }
+
+    // Returns None when the referenced asset cannot be loaded
+    py::object LoadReference(const nlohmann::json& reference) {
+        uint64_t uuid = reference.value("assetUUID", uint64_t{0});
+        const std::string path = uuid != 0 ? AssetRegistry::GetPathForUUID(uuid).string() : reference.value("path", "");
+
+        if (path.empty()) {
+            std::cerr << "[ScriptableObject] Referenced asset not found: '" << reference.value("assetId", "") << "'" << std::endl;
+            return py::none();
+        }
+
+        py::object asset = DataManager::LoadAsset(path);
+        if (!asset.is_none()) {
+            if (uuid == 0) uuid = AssetRegistry::GetUUIDForPath(path);
+            asset.attr("__asset_uuid__") = uuid;
+        }
+        return asset;
+    }
+
+    nlohmann::json ListToJson(const py::list& list) {
+        nlohmann::json result = nlohmann::json::array();
+        for (auto handle : list) {
+            py::object item = py::reinterpret_borrow<py::object>(handle);
+            nlohmann::json itemJson; // null: an empty slot of a list of assets
+
+            if (IsAsset(item)) itemJson = ReferenceToJson(item);
+            else if (!item.is_none() && (IsEnumValue(item) || !SimpleValueToJson(item, itemJson))) {
+                throw std::runtime_error("a list can only contain assets, numbers, strings and booleans");
+            }
+            result.push_back(itemJson);
+        }
+        return result;
+    }
+
+    py::list JsonToList(const nlohmann::json& j) {
+        py::list result;
+        for (const auto& itemJson : j) {
+            py::object item = py::none();
+            if (IsReference(itemJson)) item = LoadReference(itemJson);
+            else if (!itemJson.is_null() && !JsonToSimpleValue(itemJson, item)) {
+                throw std::runtime_error("unsupported value in a list");
+            }
+            result.append(item);
+        }
+        return result;
+    }
+
+#ifndef STANDALONE_MODE
+    // The Inspector only edits lists of assets. The annotation tells what an empty list is for.
+    bool IsAssetList(const py::list& list, const std::string& annotatedClass) {
+        if (annotatedClass == "int" || annotatedClass == "float" || annotatedClass == "bool" || annotatedClass == "str") return false;
+
+        for (auto item : list) {
+            if (!item.is_none() && !py::hasattr(item, "asset_id")) return false;
+        }
+        return true;
+    }
+#endif
+}
 
 #ifndef STANDALONE_MODE
 void ScriptableObject::OnInspector() {
@@ -143,6 +245,10 @@ void ScriptableObject::OnInspector() {
                     }
                     ImGui::EndCombo();
                 }
+            }
+            // Lists of simple values are saved, but not editable here
+            else if (py::isinstance<py::list>(value) && !IsAssetList(value.cast<py::list>(), expectedClass)) {
+                ImGui::TextDisabled("%s : [list]", key.c_str());
             }
             // 3. Lists of Assets
             else if (py::isinstance<py::list>(value)) {
@@ -385,71 +491,32 @@ nlohmann::json ScriptableObject::Serialize() const {
     j["scriptName"] = scriptName;
     j["className"] = className;
 
-    nlohmann::json properties;
+    nlohmann::json properties = nlohmann::json::object();
 
-    try {
-        py::object pyInstance = py::cast(this);
-        if (py::hasattr(pyInstance, "__dict__")) {
-            py::dict attributes = pyInstance.attr("__dict__");
+    py::object pyInstance = py::cast(this);
+    py::dict attributes = pyInstance.attr("__dict__");
 
-            for (auto item : attributes) {
-                std::string key = py::str(item.first);
-                if (key.rfind("_", 0) == 0 || key == "asset_id" || key == "name") continue;
+    for (auto item : attributes) {
+        const std::string key = py::str(item.first);
+        if (key.rfind("_", 0) == 0 || key == "asset_id" || key == "name") continue;
 
-                py::object value = py::reinterpret_borrow<py::object>(item.second);
-                
-                // --- Save Lists of Assets ---
-                if (py::isinstance<py::list>(value)) {
-                    py::list pyList = value.cast<py::list>();
-                    nlohmann::json jsonArray = nlohmann::json::array();
-                    
-                    for (size_t i = 0; i < py::len(pyList); ++i) {
-                        py::object listItem = pyList[i];
-                        if (!listItem.is_none() && py::hasattr(listItem, "asset_id")) {
-                            nlohmann::json assetRef;
-                            assetRef["__is_asset__"] = true;
-                            assetRef["assetId"] = py::str(listItem.attr("asset_id")).cast<std::string>();
-                            if (py::hasattr(listItem, "__asset_uuid__")) {
-                                assetRef["assetUUID"] = listItem.attr("__asset_uuid__").cast<uint64_t>();
-                            } else {
-                                assetRef["assetUUID"] = 0;
-                            }
-                            jsonArray.push_back(assetRef);
-                        } else {
-                            jsonArray.push_back(nullptr); // Preserve list indices for empty slots
-                        }
-                    }
-                    properties[key] = jsonArray;
-                    continue;
-                }
+        // One try per variable: a failure must not lose the next ones
+        try {
+            py::object value = py::reinterpret_borrow<py::object>(item.second);
 
-                // --- Save Single Asset References ---
-                if (!value.is_none() && py::hasattr(value, "asset_id")) {
-                    nlohmann::json assetRef;
-                    assetRef["__is_asset__"] = true;
-                    assetRef["assetId"] = py::str(value.attr("asset_id")).cast<std::string>();
-                    
-                    if (py::hasattr(value, "__asset_uuid__")) {
-                        assetRef["assetUUID"] = value.attr("__asset_uuid__").cast<uint64_t>();
-                    } else {
-                        assetRef["assetUUID"] = 0; 
-                    }
-                    
-                    properties[key] = assetRef;
-                    continue; 
-                }
-
-                py::object cls = value.attr("__class__");
-
-                if (py::hasattr(cls, "__members__")) properties[key] = py::str(value.attr("name")).cast<std::string>();
-                else if (py::isinstance<py::bool_>(value)) properties[key] = value.cast<bool>();
-                else if (py::isinstance<py::float_>(value)) properties[key] = value.cast<float>();
-                else if (py::isinstance<py::int_>(value)) properties[key] = value.cast<int>();
-                else if (py::isinstance<py::str>(value)) properties[key] = value.cast<std::string>();
+            if (py::isinstance<py::list>(value)) {
+                properties[key] = ListToJson(value.cast<py::list>());
+            } else if (IsAsset(value)) {
+                properties[key] = ReferenceToJson(value);
+            } else if (IsEnumValue(value)) {
+                properties[key] = py::str(value.attr("name")).cast<std::string>();
+            } else {
+                nlohmann::json valueJson;
+                if (SimpleValueToJson(value, valueJson)) properties[key] = valueJson;
             }
+        } catch (const std::exception& e) {
+            std::cerr << "[ScriptableObject] " << className << ": variable '" << key << "' is not saved:\n" << e.what() << std::endl;
         }
-    } catch (const py::error_already_set& e) {
-        std::cerr << "[ScriptableObject] Auto-Serialize Error:\n" << e.what() << std::endl;
     }
 
     j["properties"] = properties;
@@ -462,86 +529,40 @@ void ScriptableObject::Deserialize(const nlohmann::json& j) {
     if (j.contains("scriptName")) scriptName = j["scriptName"].get<std::string>();
     if (j.contains("className")) className = j["className"].get<std::string>();
 
-    if (j.contains("properties")) {
-        auto props = j["properties"];
+    if (!j.contains("properties")) return;
+
+    py::object pyInstance = py::cast(this);
+
+    for (const auto& el : j["properties"].items()) {
+        const std::string& key = el.key();
+        const nlohmann::json& saved = el.value();
+
+        // The variable was removed from the script since the last save
+        if (!py::hasattr(pyInstance, key.c_str())) {
+            std::cout << "[ScriptableObject] " << className << " has no variable '" << key << "' anymore, its value is dropped." << std::endl;
+            continue;
+        }
+
+        // One try per variable: a failure must not lose the next ones
         try {
-            py::object pyInstance = py::cast(this);
-            
-            for (auto& el : props.items()) {
-                std::string key = el.key();
-                
-                // --- Restore Lists of Assets ---
-                if (el.value().is_array()) {
-                    py::list pyList;
-                    for (const auto& itemJson : el.value()) {
-                        if (itemJson.is_object() && itemJson.contains("__is_asset__")) {
-                            uint64_t savedUUID = itemJson.value("assetUUID", 0ULL);
-                            std::string resolvedPath = "";
-                            
-                            if (savedUUID != 0) resolvedPath = AssetRegistry::GetPathForUUID(savedUUID).string();
-                            else if (itemJson.contains("path")) resolvedPath = itemJson.value("path", "");
-
-                            if (!resolvedPath.empty()) {
-                                try {
-                                    py::object loadedAsset = DataManager::LoadAsset(resolvedPath);
-                                    if (!loadedAsset.is_none()) {
-                                        if (savedUUID == 0) savedUUID = AssetRegistry::GetUUIDForPath(resolvedPath);
-                                        loadedAsset.attr("__asset_uuid__") = savedUUID;
-                                        pyList.append(loadedAsset);
-                                    } else {
-                                        pyList.append(py::none());
-                                    }
-                                } catch (...) { pyList.append(py::none()); }
-                            } else {
-                                pyList.append(py::none());
-                            }
-                        } else {
-                            pyList.append(py::none());
-                        }
-                    }
-                    pyInstance.attr(key.c_str()) = pyList;
-                    continue;
-                }
-
-                // --- Restore Single Asset References ---
-                if (el.value().is_object() && el.value().contains("__is_asset__")) {
-                    uint64_t savedUUID = el.value().value("assetUUID", 0ULL);
-                    std::string resolvedPath = "";
-                    
-                    if (savedUUID != 0) {
-                        resolvedPath = AssetRegistry::GetPathForUUID(savedUUID).string();
-                    } else if (el.value().contains("path")) {
-                        resolvedPath = el.value().value("path", "");
-                    }
-
-                    if (!resolvedPath.empty()) {
-                        try {
-                            py::object loadedAsset = DataManager::LoadAsset(resolvedPath);
-                            if (!loadedAsset.is_none()) {
-                                if (savedUUID == 0) savedUUID = AssetRegistry::GetUUIDForPath(resolvedPath);
-                                loadedAsset.attr("__asset_uuid__") = savedUUID;
-                                pyInstance.attr(key.c_str()) = loadedAsset;
-                            }
-                        } catch (...) {}
-                    }
-                    continue;
-                }
-
-                // Normal Deserialization
+            if (saved.is_array()) {
+                pyInstance.attr(key.c_str()) = JsonToList(saved);
+            } else if (IsReference(saved)) {
+                py::object asset = LoadReference(saved);
+                if (!asset.is_none()) pyInstance.attr(key.c_str()) = asset;
+            } else {
+                // The current value tells if the saved string is the name of an enum member
                 py::object currentValue = pyInstance.attr(key.c_str());
-                py::object cls = currentValue.attr("__class__");
+                py::object value;
 
-                if (py::hasattr(cls, "__members__") && el.value().is_string()) {
-                    std::string enumName = el.value().get<std::string>();
-                    pyInstance.attr(key.c_str()) = cls.attr(enumName.c_str());
+                if (saved.is_string() && IsEnumValue(currentValue)) {
+                    pyInstance.attr(key.c_str()) = currentValue.attr("__class__").attr(saved.get<std::string>().c_str());
+                } else if (JsonToSimpleValue(saved, value)) {
+                    pyInstance.attr(key.c_str()) = value;
                 }
-                else if (el.value().is_boolean()) pyInstance.attr(key.c_str()) = el.value().get<bool>();
-                else if (el.value().is_number_float()) pyInstance.attr(key.c_str()) = el.value().get<float>();
-                else if (el.value().is_number_integer()) pyInstance.attr(key.c_str()) = el.value().get<int>();
-                else if (el.value().is_string()) pyInstance.attr(key.c_str()) = el.value().get<std::string>();
             }
-        } catch (const py::error_already_set& e) {
-            std::cerr << "[ScriptableObject] Deserialize Error:\n" << e.what() << std::endl;
+        } catch (const std::exception& e) {
+            std::cerr << "[ScriptableObject] " << className << ": failed to restore variable '" << key << "':\n" << e.what() << std::endl;
         }
     }
 }
