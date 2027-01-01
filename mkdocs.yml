@@ -28,6 +28,7 @@ nav:
   - Tutorials:
       - Overview: tutorials/index.md
       - Tap Hopper: tutorials/tap-hopper.md
+      - Platformer: tutorials/platformer.md
   - Architecture: architecture.md
   - Python API Reference: scripting_api.md
   
