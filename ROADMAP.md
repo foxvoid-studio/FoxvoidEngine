@@ -608,7 +608,7 @@ Ajouté au 2.24, **à faire avant lui** : le tutoriel Platformer est construit a
   - Décidé : le test est un projet séparé, `tests/physics`, lancé par la CI Linux. Il ne tourne ni sous Wine ni depuis `data.pak`.
   - Vérification, sur une copie du dépôt (Linux, Debug) : `tests/physics` (il échoue avec l'ancienne physique), 60 grottes aléatoires sans sortie ni enfoncement, smoke test, contrôle des stubs, schéma d'architecture, démarrage de l'éditeur. Un pas de physique coûte environ 9 % de plus (une seule mesure, sur le prototype). Build et `tests/physics` relancés par l'utilisateur dans le projet. Le smoke test depuis `data.pak` et les builds Windows, Web et Android n'ont pas été lancés.
 
-### [ ] 2.24 — Tutoriel Platformer
+### [x] 2.24 — Tutoriel Platformer
 Découpé du 2.17, qui fixe l'organisation. Deux niveaux, caméra qui suit, musique et HUD persistants. Images et sons générés par un script Python fourni dans le tutoriel. Points à couvrir, en Debug sauf les mesures de fluidité (RelWithDebInfo) :
   - 2.5 : fluidité à 144 Hz avec une caméra qui suit, bouton « Save » de « Physics Settings » ;
   - 2.7 : TileMap à deux couches (peindre, enregistrer, recharger), undo après un changement de taille de la grille, collisions avec une couche solide ;
@@ -618,6 +618,12 @@ Découpé du 2.17, qui fixe l'organisation. Deux niveaux, caméra qui suit, musi
   - 2.22 : musique, score et HUD dans la scène persistante, aller-retour entre deux niveaux (la musique ne reprend pas au début, le HUD reste au-dessus), puis Play en ouvrant directement le second niveau ;
   - 2.23 : remplir la scène persistante depuis la hiérarchie (clic droit, objet glissé d'un nœud à l'autre, prefab déposé sur le nœud), avec Ctrl+Z et Ctrl+Y ; Ctrl+S et les astérisques, aussi sur une grosse scène (fluidité) ; masquer les objets persistants dans la vue Scene ; déplacer un objet puis « New Scene » (la question liste les deux scènes) ; fermer un prefab modifié.
 - **Fini quand :** la fiche `tests/manual/platformer.md` est remplie, et chaque bug trouvé est corrigé ou a son ticket.
+- **Fait le 2027-01-01.** Notes :
+  - Décidé : pas d'ennemis ni d'export dans ce tutoriel ; le saut mural est seulement dans « Going further ».
+  - Fiche remplie par l'utilisateur, sur Linux. Claude a testé les cinq points restants avec un programme jetable lié au code de l'éditeur (vrais boutons de l'inspecteur, copie du projet).
+  - Bugs trouvés : 2.32 et 2.33. Aucun n'est corrigé ici.
+  - L'utilisateur a relevé 133 FPS pour une cible de 144. Non reproduit : 144 FPS dans une fenêtre cachée, avec 1,8 ms de calcul par image. À revoir au 3.1 si cela se reproduit.
+  - Sur ce portable, l'éditeur utilise la puce Intel intégrée, pas la RTX. Le choix vient du système, pas du moteur.
 
 ### [ ] 2.25 — Tutoriel Wave Arena et bilan du chantier 2
 Découpé du 2.17. Vue de dessus au clavier (Python n'a pas accès à la position de la souris), ennemis de plusieurs types, classement sur un serveur HTTP local lent. Points à couvrir, en Debug :
@@ -655,6 +661,23 @@ Ajouté au 2.29. Non bloquant pour le 2.24, dont les murs sont en tuiles.
 - `ResolveCollision` traite chaque paire d'objets séparément et ne connaît pas les voisins : la solution des tuiles ne s'applique pas telle quelle.
 - **Piste :** pour chaque objet, réunir ses contacts avec les objets fixes et résoudre le moins profond en premier. À prototyper : rien ne dit que cela suffit sans la notion de face couverte.
 - **Fini quand :** un saut contre des `RectCollider` empilés monte aussi haut qu'un saut libre, ou la limite est documentée si la correction coûte trop cher.
+
+### [ ] 2.32 — Undo des couches et des sons dans l'inspecteur
+Ajouté au 2.24. À corriger avant le chantier 3.
+- **Confirmé par un test :**
+  - dans l'inspecteur d'une `TileMap`, « Add Layer », « Vis » et « Solid » ne créent aucune commande d'undo. Annuler un changement de taille plus ancien restaure un état sans la nouvelle couche : elle est perdue avec ses tuiles, et Ctrl+Y ne les rend pas ;
+  - Ctrl+Z après « Add SFX » laisse le son dans la liste : `AudioSource::Deserialize` ajoute les sons enregistrés sans vider la liste ;
+  - « Play BGM » hors Play ne produit aucun son : seul `AudioSource::Update`, appelé pendant le Play, alimente le flux ;
+  - au chargement, un `SpriteSheetRenderer` de HUD affiche un faux avertissement « No Transform2d found! », car il démarre avant la lecture de `isHUD`.
+- **Lu dans le code, à confirmer :** renommer une couche ne s'annule pas non plus ; Ctrl+Y après la suppression d'un son ne le supprime pas.
+- **Fini quand :** chaque action de l'inspecteur sur une couche ou un son s'annule et se rétablit, la musique s'écoute hors Play, et l'avertissement n'apparaît plus à tort.
+
+### [ ] 2.33 — Grandes TileMap lentes à afficher
+Ajouté au 2.24. À corriger avant le 3.1, qui fixe l'état de référence des performances.
+- **Mesuré** (RelWithDebInfo, puce Intel, TileMap de 500×200, deux couches pleines) : 23 FPS dans l'éditeur, 19 avec la RTX. C'est donc le processeur qui limite. Un `Scene::Render` prend 11 à 15 ms, et l'éditeur en fait deux par image (vues Scene et Game). `PhysicsEngine::RenderDebug`, réservé à l'éditeur, prend 27 ms.
+- **Lu dans le code :** `TileMap::Render` parcourt toutes les cellules, une fois par tileset et par couche, même hors de l'écran. Les jeux exportés sont donc concernés aussi.
+- **Piste :** ne parcourir que les cellules visibles par la caméra, pour l'affichage comme pour les contours de collision. Attention à la rotation et à l'échelle négative. Une vue dézoomée sur toute la carte restera lente pour les contours.
+- **Fini quand :** à un zoom normal, le coût d'affichage d'une TileMap ne dépend plus de sa taille.
 
 ---
 
@@ -879,4 +902,4 @@ Idées notées pour ne pas les perdre. **Rien ici ne bloque la v1**, et aucun de
 | 2.8 | 2.7 | | 3.14 | 4.18 et règle transverse |
 | 2.9 | 0.3 | | 3.15 | 4.3 (début) et 4.19 |
 
-Nouveaux tickets : 3.1 à 3.4 (raylib 6), 2.8 (pybind11 3.x, ajouté au 0.2), 2.12 et 2.13 (ajoutés au 2.5), 2.14 (ajouté au 2.12), 2.15 (ajouté au 2.6), 2.16 et 2.17 (ajoutés au 2.7), 2.18 (build Windows en CI, ajouté au 2.8), 2.19 (ajouté au 2.11), 2.20 (ajouté au 2.19), 2.21 (ajouté au 2.15), 2.22 (ajouté au 2.21), 2.23 (ajouté au 2.22), 2.24 et 2.25 (découpés du 2.17), 2.26 et 2.27 (ajoutés au 2.17), 2.28 (ajouté au 2.27), 2.29 (ajouté au 2.24), 2.30 et 2.31 (ajoutés au 2.29), 0.4 (build Web en CI, découpé du 0.3 ; fait, avec l'empaqueteur `FoxvoidPacker`).
+Nouveaux tickets : 3.1 à 3.4 (raylib 6), 2.8 (pybind11 3.x, ajouté au 0.2), 2.12 et 2.13 (ajoutés au 2.5), 2.14 (ajouté au 2.12), 2.15 (ajouté au 2.6), 2.16 et 2.17 (ajoutés au 2.7), 2.18 (build Windows en CI, ajouté au 2.8), 2.19 (ajouté au 2.11), 2.20 (ajouté au 2.19), 2.21 (ajouté au 2.15), 2.22 (ajouté au 2.21), 2.23 (ajouté au 2.22), 2.24 et 2.25 (découpés du 2.17), 2.26 et 2.27 (ajoutés au 2.17), 2.28 (ajouté au 2.27), 2.29 (ajouté au 2.24), 2.30 et 2.31 (ajoutés au 2.29), 2.32 et 2.33 (ajoutés au 2.24), 0.4 (build Web en CI, découpé du 0.3 ; fait, avec l'empaqueteur `FoxvoidPacker`).
