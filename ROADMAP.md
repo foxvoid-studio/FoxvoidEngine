@@ -173,7 +173,7 @@ Découpé du 0.3. À faire avant le chantier 3.
 
 **Objectif :** réduire la dette qui posera problème plus tard. Chaque point a été repéré lors d'une première lecture et **doit être confirmé** au début du ticket.
 
-**Ce qui bloque le chantier 3 (décidé le 2027-01-01) :** un bug trouvé en route n'est corrigé ici que s'il cause une perte de données ou un plantage, s'il casse un export, ou s'il fausse la comparaison avant/après raylib 6. Les autres vont dans « Plus tard ». Reste le 2.25, en dernier.
+**Ce qui bloque le chantier 3 (décidé le 2027-01-01) :** un bug trouvé en route n'est corrigé ici que s'il cause une perte de données ou un plantage, s'il casse un export, ou s'il fausse la comparaison avant/après raylib 6. Les autres vont dans « Plus tard ». Exception décidée le 2027-01-02 : 2.35 et 2.30, remontés de « Plus tard ». Ordre restant : 2.35 et 2.30 ensemble, puis 2.25 en dernier.
 
 ### [x] 2.1 — Hygiène du dépôt
 - ~~Sortir `imgui.ini` et `recent_projects.json` du suivi.~~ Fait au 0.1.
@@ -627,6 +627,20 @@ Découpé du 2.17, qui fixe l'organisation. Deux niveaux, caméra qui suit, musi
   - Fluidité, mesurée par l'utilisateur dans l'éditeur (RelWithDebInfo, écran 2560×1600 à 240 Hz) : la puce Intel intégrée n'atteint pas 144 FPS (133 en moyenne), la RTX 4070 les atteint, avec 160 FPS sans limite. Dans une fenêtre cachée, le même niveau tourne à environ 600 FPS sur les deux cartes : le coût vient donc surtout de l'affichage de la fenêtre. Cause exacte non isolée, à mesurer au 3.1.
   - VSCode masque la RTX sur ce portable. Pour l'utiliser : `__NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia` devant la commande.
 
+### [ ] 2.35 — `Physics.raycast` : coût lié à la taille de la carte
+Ajouté au 2.33. **À faire avant le 2.25, dans la même conversation que le 2.30** (décidé le 2027-01-02) : les deux touchent la même fonction.
+- **Mesuré** (RelWithDebInfo, TileMap pleine et solide) : un rayon de 200 px prend 2,3 ms sur une carte de 500×200 et 24 ms sur une carte de 1000×1000, y compris dans un jeu exporté.
+- **Cause :** `PhysicsEngine::Raycast` demande tous les rectangles solides de la carte avec `TileMap::GetCollisionRects`.
+- **Piste :** ne tester que les tuiles autour du rayon, avec `GetSolidTilesNear`. `GetCollisionRects` n'aurait alors plus d'appelant et serait à supprimer. Un long rayon en diagonale couvre encore beaucoup de tuiles : avancer case par case si cela ne suffit pas.
+- **Fini quand :** le coût d'un rayon ne dépend plus de la taille de la carte, et `tests/physics` passe toujours.
+
+### [ ] 2.30 — `Physics.raycast` : autres formes et rotation
+Ajouté au 2.29. **À faire avant le 2.25, dans la même conversation que le 2.35** (décidé le 2027-01-02).
+- **Confirmé par un test :** un rayon traverse les `CircleCollider` et les `CapsuleCollider`.
+- **Lu dans le code, à confirmer :** les `PolygonCollider` sont ignorés aussi. Pour un `RectCollider`, `PhysicsEngine::Raycast` ne tient pas compte de la rotation, ni de l'échelle appliquée à `offset`.
+- **Piste :** partir de `GetObjectColliderData`, qui donne déjà la géométrie réelle de chaque collider. Garder la règle du 2.29 : un collider qui contient l'origine est ignoré.
+- **Fini quand :** un rayon touche les quatre colliders, tournés ou non, et `tests/physics` le vérifie.
+
 ### [ ] 2.25 — Tutoriel Wave Arena et bilan du chantier 2
 Découpé du 2.17. Vue de dessus au clavier (Python n'a pas accès à la position de la souris), ennemis de plusieurs types, classement sur un serveur HTTP local lent. Points à couvrir, en Debug :
   - 2.6 : bouton Stop pendant une requête HTTP lente ;
@@ -637,6 +651,7 @@ Découpé du 2.17. Vue de dessus au clavier (Python n'a pas accès à la positio
   - 2.21 : renommer, puis supprimer la scène ouverte dans le panneau Project (limite connue, non testée) ;
   - 2.34 : dans l'inspecteur d'un `ScriptableObject`, une référence introuvable (« (missing) »), seule et dans une liste, puis déposer un asset dessus et enregistrer ; un entier de plus de 32 bits (« too large to edit here »), aussi dans un script ;
   - 2.33 : dans la vue Scene, se déplacer et zoomer sur une grande TileMap solide : aucune tuile ni aucun contour ne manque aux bords.
+  - 2.30 et 2.35 : un script utilise `Physics.raycast` pour viser ou détecter des ennemis de formes différentes.
 - **À confirmer :** `HttpClient` ne marche sans doute pas sur Android, car le manifeste du template n'a pas la permission `INTERNET` (lu dans le code au 2.17).
 - **Fini quand :** la fiche `tests/manual/wave-arena.md` est remplie, et tous les points du chantier 2 sont vérifiés, corrigés ou ont leur ticket (au chantier 2 ou dans « Plus tard », selon la règle du chantier).
 
@@ -693,7 +708,7 @@ Ajouté au 2.24. À corriger avant le 3.1, qui fixe l'état de référence des p
   - `Graphics::GetVisibleWorldArea` donne la zone du monde visible, à partir de la matrice de vue de raylib. Elle vaut pour les vues Game, Scene et Prefab, rotation et secousse de caméra comprises. `TileMap::Render` et `PhysicsEngine::RenderDebug` ne parcourent plus que cette zone.
   - Mesuré (RelWithDebInfo, temps CPU, deux couches pleines de tuiles de 32 px, zoom 1) : sur 500×200, `Render` passe de 11 à 0,13 ms et `RenderDebug` de 21 à 0,26 ms. Les temps sont les mêmes sur 1000×1000 (110 et 214 ms avant).
   - **Limite connue :** au zoom 0,1, le minimum de l'éditeur, `Render` prend encore environ 11 ms et `RenderDebug` 22 ms, quelle que soit la taille de la carte.
-  - Bugs trouvés : 2.35 et 2.36, dans « Plus tard ».
+  - Bugs trouvés : 2.35 et 2.36.
   - Vérification, sur une copie du dépôt (Linux) : 810 images identiques au pixel près à l'ancien rendu (échelles négatives, rotations, zooms), suite de la CI Linux en RelWithDebInfo et en Debug, schéma d'architecture. Les FPS de l'éditeur complet n'ont pas été remesurés : à faire au 3.1. Les builds Windows, Web et Android n'ont pas été lancés.
 
 ### [x] 2.34 — Références et grands entiers dans un `ScriptableObject`
@@ -910,26 +925,12 @@ Les exports ont été vérifiés à chaque ticket. Ici, on mesure et on corrige.
 
 Bugs confirmés qui ne bloquent pas le chantier 3 (règle au début du chantier 2). Ils gardent leur numéro et peuvent être pris à tout moment.
 
-### [ ] 2.30 — `Physics.raycast` : autres formes et rotation
-Ajouté au 2.29. Non bloquant pour le 2.24.
-- **Confirmé par un test :** un rayon traverse les `CircleCollider` et les `CapsuleCollider`.
-- **Lu dans le code, à confirmer :** les `PolygonCollider` sont ignorés aussi. Pour un `RectCollider`, `PhysicsEngine::Raycast` ne tient pas compte de la rotation, ni de l'échelle appliquée à `offset`.
-- **Piste :** partir de `GetObjectColliderData`, qui donne déjà la géométrie réelle de chaque collider. Garder la règle du 2.29 : un collider qui contient l'origine est ignoré.
-- **Fini quand :** un rayon touche les quatre colliders, tournés ou non, et `tests/physics` le vérifie.
-
 ### [ ] 2.31 — Saut freiné contre des `RectCollider` empilés
 Ajouté au 2.29. Non bloquant pour le 2.24, dont les murs sont en tuiles.
 - **Confirmé par un test :** un mur fait d'objets `RectCollider` empilés freine le saut comme les tuiles avant le 2.29 (84 px avec un rectangle, 7 px avec un cercle, 24 px avec une capsule, au lieu de 155). En attendant, utiliser un seul grand collider.
 - `ResolveCollision` traite chaque paire d'objets séparément et ne connaît pas les voisins : la solution des tuiles ne s'applique pas telle quelle.
 - **Piste :** pour chaque objet, réunir ses contacts avec les objets fixes et résoudre le moins profond en premier. À prototyper : rien ne dit que cela suffit sans la notion de face couverte.
 - **Fini quand :** un saut contre des `RectCollider` empilés monte aussi haut qu'un saut libre, ou la limite est documentée si la correction coûte trop cher.
-
-### [ ] 2.35 — `Physics.raycast` : coût lié à la taille de la carte
-Ajouté au 2.33. À traiter de préférence avec le 2.30, qui touche la même fonction.
-- **Mesuré** (RelWithDebInfo, TileMap pleine et solide) : un rayon de 200 px prend 2,3 ms sur une carte de 500×200 et 24 ms sur une carte de 1000×1000, y compris dans un jeu exporté.
-- **Cause :** `PhysicsEngine::Raycast` demande tous les rectangles solides de la carte avec `TileMap::GetCollisionRects`.
-- **Piste :** ne tester que les tuiles autour du rayon, avec `GetSolidTilesNear`. `GetCollisionRects` n'aurait alors plus d'appelant et serait à supprimer. Un long rayon en diagonale couvre encore beaucoup de tuiles : avancer case par case si cela ne suffit pas.
-- **Fini quand :** le coût d'un rayon ne dépend plus de la taille de la carte, et `tests/physics` passe toujours.
 
 ### [ ] 2.36 — TileMap à l'échelle négative décalée de ses collisions
 Ajouté au 2.33.
