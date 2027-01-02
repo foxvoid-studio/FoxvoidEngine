@@ -173,7 +173,7 @@ Découpé du 0.3. À faire avant le chantier 3.
 
 **Objectif :** réduire la dette qui posera problème plus tard. Chaque point a été repéré lors d'une première lecture et **doit être confirmé** au début du ticket.
 
-**Ce qui bloque le chantier 3 (décidé le 2027-01-01) :** un bug trouvé en route n'est corrigé ici que s'il cause une perte de données ou un plantage, s'il casse un export, ou s'il fausse la comparaison avant/après raylib 6. Les autres vont dans « Plus tard ». Ordre restant : 2.33, puis 2.25 en dernier.
+**Ce qui bloque le chantier 3 (décidé le 2027-01-01) :** un bug trouvé en route n'est corrigé ici que s'il cause une perte de données ou un plantage, s'il casse un export, ou s'il fausse la comparaison avant/après raylib 6. Les autres vont dans « Plus tard ». Reste le 2.25, en dernier.
 
 ### [x] 2.1 — Hygiène du dépôt
 - ~~Sortir `imgui.ini` et `recent_projects.json` du suivi.~~ Fait au 0.1.
@@ -635,7 +635,8 @@ Découpé du 2.17. Vue de dessus au clavier (Python n'a pas accès à la positio
   - 2.19 : pendant le Play, sélectionner et modifier un objet qu'un script détruit (il est désélectionné, Undo et Redo sont grisés), puis Stop et vérifier que l'undo remarche ; ouvrir un prefab, sélectionner un de ses objets et le modifier ;
   - 2.21 : modifier une scène, un prefab et un script, puis fermer la fenêtre (« Cancel », puis « Save ») ; même question en ouvrant un autre fichier par double-clic dans le panneau Project, et pendant un export ; Échap ne ferme pas l'éditeur ; « Save As » sur un nom existant ; Ctrl+S et Ctrl+Z dans l'éditeur de code ;
   - 2.21 : renommer, puis supprimer la scène ouverte dans le panneau Project (limite connue, non testée) ;
-  - 2.34 : dans l'inspecteur d'un `ScriptableObject`, une référence introuvable (« (missing) »), seule et dans une liste, puis déposer un asset dessus et enregistrer ; un entier de plus de 32 bits (« too large to edit here »), aussi dans un script.
+  - 2.34 : dans l'inspecteur d'un `ScriptableObject`, une référence introuvable (« (missing) »), seule et dans une liste, puis déposer un asset dessus et enregistrer ; un entier de plus de 32 bits (« too large to edit here »), aussi dans un script ;
+  - 2.33 : dans la vue Scene, se déplacer et zoomer sur une grande TileMap solide : aucune tuile ni aucun contour ne manque aux bords.
 - **À confirmer :** `HttpClient` ne marche sans doute pas sur Android, car le manifeste du template n'a pas la permission `INTERNET` (lu dans le code au 2.17).
 - **Fini quand :** la fiche `tests/manual/wave-arena.md` est remplie, et tous les points du chantier 2 sont vérifiés, corrigés ou ont leur ticket (au chantier 2 ou dans « Plus tard », selon la règle du chantier).
 
@@ -682,12 +683,18 @@ Ajouté au 2.24. À corriger avant le chantier 3.
   - Ajouté au ticket : cliquer sur un autre objet pendant la saisie de « Name » renommait aussi cet autre objet. L'inspecteur affiche maintenant l'ancien objet une image de plus, pour valider la saisie.
   - Vérification, sur une copie du dépôt (Linux, Debug) : suite de la CI Linux et schéma d'architecture, plus des tests jetables avec des clics simulés dans l'inspecteur et l'éditeur complet. L'écoute n'a été testée que sur un périphérique audio factice : à écouter au 2.25. Les builds Windows, Web et Android n'ont pas été lancés.
 
-### [ ] 2.33 — Grandes TileMap lentes à afficher
+### [x] 2.33 — Grandes TileMap lentes à afficher
 Ajouté au 2.24. À corriger avant le 3.1, qui fixe l'état de référence des performances.
 - **Mesuré** (RelWithDebInfo, puce Intel, TileMap de 500×200, deux couches pleines) : 23 FPS dans l'éditeur, 19 avec la RTX. C'est donc le processeur qui limite. Un `Scene::Render` prend 11 à 15 ms, et l'éditeur en fait deux par image (vues Scene et Game). `PhysicsEngine::RenderDebug`, réservé à l'éditeur, prend 27 ms.
 - **Lu dans le code :** `TileMap::Render` parcourt toutes les cellules, une fois par tileset et par couche, même hors de l'écran. Les jeux exportés sont donc concernés aussi.
 - **Piste :** ne parcourir que les cellules visibles par la caméra, pour l'affichage comme pour les contours de collision. Attention à la rotation et à l'échelle négative. Une vue dézoomée sur toute la carte restera lente pour les contours.
 - **Fini quand :** à un zoom normal, le coût d'affichage d'une TileMap ne dépend plus de sa taille.
+- **Fait le 2027-01-02.** La piste était la bonne. Notes :
+  - `Graphics::GetVisibleWorldArea` donne la zone du monde visible, à partir de la matrice de vue de raylib. Elle vaut pour les vues Game, Scene et Prefab, rotation et secousse de caméra comprises. `TileMap::Render` et `PhysicsEngine::RenderDebug` ne parcourent plus que cette zone.
+  - Mesuré (RelWithDebInfo, temps CPU, deux couches pleines de tuiles de 32 px, zoom 1) : sur 500×200, `Render` passe de 11 à 0,13 ms et `RenderDebug` de 21 à 0,26 ms. Les temps sont les mêmes sur 1000×1000 (110 et 214 ms avant).
+  - **Limite connue :** au zoom 0,1, le minimum de l'éditeur, `Render` prend encore environ 11 ms et `RenderDebug` 22 ms, quelle que soit la taille de la carte.
+  - Bugs trouvés : 2.35 et 2.36, dans « Plus tard ».
+  - Vérification, sur une copie du dépôt (Linux) : 810 images identiques au pixel près à l'ancien rendu (échelles négatives, rotations, zooms), suite de la CI Linux en RelWithDebInfo et en Debug, schéma d'architecture. Les FPS de l'éditeur complet n'ont pas été remesurés : à faire au 3.1. Les builds Windows, Web et Android n'ont pas été lancés.
 
 ### [x] 2.34 — Références et grands entiers dans un `ScriptableObject`
 Ajouté au 2.28. À corriger avant le chantier 3, et de préférence avant le 2.25.
@@ -719,7 +726,7 @@ Ajouté au 2.28. À corriger avant le chantier 3, et de préférence avant le 2.
 
 ### [ ] 3.1 — Inventaire et état de référence
 - Choisir la dernière version stable de la série 6 au moment du ticket, et lire ses notes de version et son `CHANGELOG`.
-- Lister les fonctions, structures, options de build et éventuels patchs raylib utilisés par le moteur, puis repérer ceux qui changent. Zones à surveiller : modes de fenêtre et plein écran, système de configuration du build, callbacks de chargement de fichiers (VFS), rlgl.
+- Lister les fonctions, structures, options de build et éventuels patchs raylib utilisés par le moteur, puis repérer ceux qui changent. Zones à surveiller : modes de fenêtre et plein écran, système de configuration du build, callbacks de chargement de fichiers (VFS), rlgl (dont `rlGetMatrixModelview` et `rlGetFramebufferWidth`, utilisés par `Graphics::GetVisibleWorldArea` depuis le 2.33).
 - Trouver une version de **rlImGui** compatible avec raylib 6, ainsi que la version d'imgui qui va avec.
 - **Avant de migrer**, enregistrer un état de référence sur l'ancienne version : captures de scènes 2D, temps de frame, taille des exports.
 - **Fini quand :** la liste des changements à faire et l'état de référence existent.
@@ -917,6 +924,18 @@ Ajouté au 2.29. Non bloquant pour le 2.24, dont les murs sont en tuiles.
 - **Piste :** pour chaque objet, réunir ses contacts avec les objets fixes et résoudre le moins profond en premier. À prototyper : rien ne dit que cela suffit sans la notion de face couverte.
 - **Fini quand :** un saut contre des `RectCollider` empilés monte aussi haut qu'un saut libre, ou la limite est documentée si la correction coûte trop cher.
 
+### [ ] 2.35 — `Physics.raycast` : coût lié à la taille de la carte
+Ajouté au 2.33. À traiter de préférence avec le 2.30, qui touche la même fonction.
+- **Mesuré** (RelWithDebInfo, TileMap pleine et solide) : un rayon de 200 px prend 2,3 ms sur une carte de 500×200 et 24 ms sur une carte de 1000×1000, y compris dans un jeu exporté.
+- **Cause :** `PhysicsEngine::Raycast` demande tous les rectangles solides de la carte avec `TileMap::GetCollisionRects`.
+- **Piste :** ne tester que les tuiles autour du rayon, avec `GetSolidTilesNear`. `GetCollisionRects` n'aurait alors plus d'appelant et serait à supprimer. Un long rayon en diagonale couvre encore beaucoup de tuiles : avancer case par case si cela ne suffit pas.
+- **Fini quand :** le coût d'un rayon ne dépend plus de la taille de la carte, et `tests/physics` passe toujours.
+
+### [ ] 2.36 — TileMap à l'échelle négative décalée de ses collisions
+Ajouté au 2.33.
+- **Lu dans le code, à confirmer :** avec une échelle négative, `TileMap::Render` dessine chaque tuile une case trop à droite (ou trop bas) par rapport à ses collisions. `DrawTexturePro` prend la valeur absolue de la taille, alors que `GetCellRect` décale la case. Les tuiles ne sont pas non plus retournées.
+- **Fini quand :** l'image et les contours de collision se superposent pour toute échelle.
+
 ---
 
 ## Après la v1
@@ -952,4 +971,4 @@ Idées notées pour ne pas les perdre. **Rien ici ne bloque la v1**, et aucun de
 | 2.8 | 2.7 | | 3.14 | 4.18 et règle transverse |
 | 2.9 | 0.3 | | 3.15 | 4.3 (début) et 4.19 |
 
-Nouveaux tickets : 3.1 à 3.4 (raylib 6), 2.8 (pybind11 3.x, ajouté au 0.2), 2.12 et 2.13 (ajoutés au 2.5), 2.14 (ajouté au 2.12), 2.15 (ajouté au 2.6), 2.16 et 2.17 (ajoutés au 2.7), 2.18 (build Windows en CI, ajouté au 2.8), 2.19 (ajouté au 2.11), 2.20 (ajouté au 2.19), 2.21 (ajouté au 2.15), 2.22 (ajouté au 2.21), 2.23 (ajouté au 2.22), 2.24 et 2.25 (découpés du 2.17), 2.26 et 2.27 (ajoutés au 2.17), 2.28 (ajouté au 2.27), 2.29 (ajouté au 2.24), 2.30 et 2.31 (ajoutés au 2.29), 2.32 et 2.33 (ajoutés au 2.24), 2.34 (ajouté au 2.28), 0.4 (build Web en CI, découpé du 0.3 ; fait, avec l'empaqueteur `FoxvoidPacker`).
+Nouveaux tickets : 3.1 à 3.4 (raylib 6), 2.8 (pybind11 3.x, ajouté au 0.2), 2.12 et 2.13 (ajoutés au 2.5), 2.14 (ajouté au 2.12), 2.15 (ajouté au 2.6), 2.16 et 2.17 (ajoutés au 2.7), 2.18 (build Windows en CI, ajouté au 2.8), 2.19 (ajouté au 2.11), 2.20 (ajouté au 2.19), 2.21 (ajouté au 2.15), 2.22 (ajouté au 2.21), 2.23 (ajouté au 2.22), 2.24 et 2.25 (découpés du 2.17), 2.26 et 2.27 (ajoutés au 2.17), 2.28 (ajouté au 2.27), 2.29 (ajouté au 2.24), 2.30 et 2.31 (ajoutés au 2.29), 2.32 et 2.33 (ajoutés au 2.24), 2.34 (ajouté au 2.28), 2.35 et 2.36 (ajoutés au 2.33), 0.4 (build Web en CI, découpé du 0.3 ; fait, avec l'empaqueteur `FoxvoidPacker`).

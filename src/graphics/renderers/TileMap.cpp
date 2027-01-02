@@ -94,6 +94,24 @@ namespace {
             std::abs(tileHeight)
         };
     }
+
+    // Cells of one axis, both ends included. Empty if last < first.
+    struct CellRange {
+        int first;
+        int last;
+    };
+
+    // Finds the cells whose origin is between two positions, relative to the map. A negative tile size swaps them.
+    CellRange GetCellRange(float from, float to, float tileSize, int cellCount) {
+        const float a = from / tileSize;
+        const float b = to / tileSize;
+
+        // Clamp before the conversion to int: the map can be very far from the camera.
+        // fmin and fmax also turn an invalid position (NaN) into an empty range.
+        const float first = std::fmin(std::fmax(std::floor(std::fmin(a, b)), 0.0f), (float)cellCount);
+        const float last = std::fmin(std::fmax(std::ceil(std::fmax(a, b)), -1.0f), (float)(cellCount - 1));
+        return { static_cast<int>(first), static_cast<int>(last) };
+    }
 }
 
 TileMap::TileMap()
@@ -194,6 +212,31 @@ void TileMap::Render() {
     int stepY = (int)tileSize.y + tileSpacing;
     if (stepX <= 0 || stepY <= 0) return;
 
+    const Vector2 position = transform->GetGlobalPosition();
+    const float tileWidth = tileSize.x * transform->scale.x;
+    const float tileHeight = tileSize.y * transform->scale.y;
+    if (tileWidth == 0.0f || tileHeight == 0.0f) return;
+
+    const float dstWidth = std::ceil(tileWidth);
+    const float dstHeight = std::ceil(tileHeight);
+
+    // Each tile rotates around its own origin, and the grid itself does not rotate.
+    // Find how far a drawn tile extends from its origin. Raylib ignores the sign of the size.
+    const float cosR = std::cos(transform->rotation * DEG2RAD);
+    const float sinR = std::sin(transform->rotation * DEG2RAD);
+    const Vector2 right = { std::abs(dstWidth) * cosR, std::abs(dstWidth) * sinR };
+    const Vector2 down = { -std::abs(dstHeight) * sinR, std::abs(dstHeight) * cosR };
+    const auto [minX, maxX] = std::minmax({ 0.0f, right.x, down.x, right.x + down.x });
+    const auto [minY, maxY] = std::minmax({ 0.0f, right.y, down.y, right.y + down.y });
+
+    // Only go through the cells that the camera can see: the cost does not depend on the size of the map.
+    // The margin of one unit covers the rounding of the positions below.
+    const Rectangle view = Graphics::GetVisibleWorldArea();
+    const CellRange columns = GetCellRange(
+        view.x - position.x - maxX - 1.0f, view.x + view.width - position.x - minX + 1.0f, tileWidth, gridWidth);
+    const CellRange rows = GetCellRange(
+        view.y - position.y - maxY - 1.0f, view.y + view.height - position.y - minY + 1.0f, tileHeight, gridHeight);
+
     // Loop through all layers from bottom to top
     for (const auto& layer : m_layers) {
         if (!layer.isVisible) continue;
@@ -204,8 +247,8 @@ void TileMap::Render() {
         for (const auto& tileset : m_tilesets) {
             if (tileset.texture.id == 0 || tileset.columns <= 0) continue;
 
-            for (int y = 0; y < gridHeight; ++y) {
-                for (int x = 0; x < gridWidth; ++x) {
+            for (int y = rows.first; y <= rows.last; ++y) {
+                for (int x = columns.first; x <= columns.last; ++x) {
                     int index = y * gridWidth + x;
                     if (index >= layer.data.size()) continue;
                     
@@ -224,13 +267,9 @@ void TileMap::Render() {
 
                     Rectangle srcRec = { srcX, srcY, tileSize.x, tileSize.y };
 
-                    auto position = transform->GetGlobalPosition();
-                    float dstX = std::round(position.x + (x * tileSize.x * transform->scale.x));
-                    float dstY = std::round(position.y + (y * tileSize.y * transform->scale.y));
-                    
-                    float dstWidth = std::ceil(tileSize.x * transform->scale.x);
-                    float dstHeight = std::ceil(tileSize.y * transform->scale.y);
-                    
+                    float dstX = std::round(position.x + x * tileWidth);
+                    float dstY = std::round(position.y + y * tileHeight);
+
                     Rectangle dstRec = { dstX, dstY, dstWidth, dstHeight };
                     Vector2 origin = { 0.0f, 0.0f };
 

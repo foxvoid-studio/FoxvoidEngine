@@ -1,5 +1,8 @@
 #include "Graphics.hpp"
 #include "core/assets/AssetRegistry.hpp"
+#include <raymath.h>
+#include <rlgl.h>
+#include <cmath>
 #include <vector>
 #include <filesystem>
 #include <iostream>
@@ -43,4 +46,27 @@ Texture2D Graphics::LoadTextureFiltered(const std::string& path) {
     }
 
     return texture;
+}
+
+Rectangle Graphics::GetVisibleWorldArea() {
+    // The view matrix is the one really used to draw: it includes the rotation and the shake of the camera
+    const Matrix screenToWorld = MatrixInvert(rlGetMatrixModelview());
+    const float width = (float)rlGetFramebufferWidth();
+    const float height = (float)rlGetFramebufferHeight();
+
+    const Vector2 corners[4] = { { 0.0f, 0.0f }, { width, 0.0f }, { 0.0f, height }, { width, height } };
+    Vector2 min = Vector2Transform(corners[0], screenToWorld);
+    Vector2 max = min;
+
+    for (const Vector2& corner : corners) {
+        const Vector2 point = Vector2Transform(corner, screenToWorld);
+
+        // The matrix has no inverse, for example with a zoom of 0
+        if (!std::isfinite(point.x) || !std::isfinite(point.y)) return { 0.0f, 0.0f, 0.0f, 0.0f };
+
+        min = Vector2Min(min, point);
+        max = Vector2Max(max, point);
+    }
+
+    return { min.x, min.y, max.x - min.x, max.y - min.y };
 }

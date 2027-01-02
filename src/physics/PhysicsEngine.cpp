@@ -2,6 +2,7 @@
 #include "math/Transform2d.hpp"
 #include "physics/RigidBody2d.hpp"
 #include "physics/colliders/RectCollider.hpp"
+#include "graphics/Graphics.hpp"
 #include "graphics/renderers/TileMap.hpp"
 #include "scene/Scene.hpp"
 #include <raymath.h>
@@ -378,6 +379,10 @@ std::vector<Vector2> PhysicsEngine::ResolveTileCollisions(GameObject* obj, const
 void PhysicsEngine::RenderDebug(Scene& scene, bool showPersistent) {
     const auto& gameObjects = scene.GetGameObjects();
 
+    const Rectangle view = Graphics::GetVisibleWorldArea();
+    const Vector2 viewMin = { view.x, view.y };
+    const Vector2 viewMax = { view.x + view.width, view.y + view.height };
+
     for (const auto& go : gameObjects) {
         if (!IsSimulated(*go)) continue;
         if (!showPersistent && go->IsPersistentInHierarchy()) continue;
@@ -427,11 +432,10 @@ void PhysicsEngine::RenderDebug(Scene& scene, bool showPersistent) {
             }
         }
 
-        // Draw TileMap Solid Layers Geometry
+        // Draw TileMap Solid Layers Geometry, only where the camera can see it
         if (auto tileMap = go->GetComponent<TileMap>()) {
-            std::vector<Rectangle> solidTiles = tileMap->GetCollisionRects();
-            for (const auto& tileRect : solidTiles) {
-                DrawRectangleLinesEx(tileRect, 1.5f, SKYBLUE);
+            for (const SolidTile& tile : tileMap->GetSolidTilesNear(viewMin, viewMax)) {
+                DrawRectangleLinesEx(tile.rect, 1.5f, SKYBLUE);
             }
         }
     }
