@@ -242,8 +242,9 @@ class GameObject {
             // Must happen before Start(), which often looks for sibling components
             InvalidateComponentCache();
 
-            // Trigger the start lifecycle method
-            rawPointer->Start(); 
+            // Trigger the start lifecycle method.
+            // A component being loaded has no data yet: GameObject::Start() will start it.
+            if (!m_isLoading) rawPointer->Start();
             
             return rawPointer;
         }
@@ -335,6 +336,9 @@ class GameObject {
 
         // Start() runs only once, even if the scene changes
         bool m_isStarted = false;
+
+        // True while Deserialize creates a component
+        bool m_isLoading = false;
 
         // The death flag
         bool m_pendingDestroy = false;

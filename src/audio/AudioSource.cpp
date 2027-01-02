@@ -6,6 +6,7 @@
 #include <filesystem>
 
 #ifndef STANDALONE_MODE
+#include "core/Engine.hpp"
 #include "editor/EditorUI.hpp"
 #include "editor/commands/CommandHistory.hpp"
 #include "editor/commands/ModifyComponentCommand.hpp"
@@ -16,6 +17,10 @@ AudioSource::AudioSource() : m_isMusicLoaded(false), m_musicVolume(1.0f), playOn
 }
 
 AudioSource::~AudioSource() {
+#ifndef STANDALONE_MODE
+    if (s_previewSource == this) s_previewSource = nullptr;
+#endif
+
     // We must free the GPU/Audio memory when the component is destroyed
     for (auto& pair : m_sfx) {
         UnloadSound(pair.second);
@@ -53,9 +58,8 @@ void AudioSource::LoadSFX(const std::string& name, UUID uuid) {
     if (uuid == 0) return;
 
     // If a sound with this name already exists, unload the old one first
-    if (m_sfx.find(name) != m_sfx.end()) {
-        UnloadSound(m_sfx[name]);
-    }
+    RemoveSFX(name);
+    m_sfxUUIDs[name] = uuid;
 
     std::string resolvedPath = AssetRegistry::GetPathForUUID(uuid).string();
 
@@ -84,13 +88,21 @@ void AudioSource::LoadSFX(const std::string& name, UUID uuid) {
 
         if (newSound.frameCount > 0) { 
             m_sfx[name] = newSound;
-            m_sfxUUIDs[name] = uuid; 
         } else {
             std::cerr << "[AudioSource] Failed to load SFX: " << resolvedPath << std::endl;
         }
     } else {
         std::cerr << "[AudioSource] Error: Could not resolve SFX UUID " << (uint64_t)uuid << std::endl;
     }
+}
+
+void AudioSource::RemoveSFX(const std::string& name) {
+    auto it = m_sfx.find(name);
+    if (it != m_sfx.end()) {
+        UnloadSound(it->second);
+        m_sfx.erase(it);
+    }
+    m_sfxUUIDs.erase(name);
 }
 
 void AudioSource::PlaySFX(const std::string& name) {
@@ -117,6 +129,7 @@ void AudioSource::LoadMusic(UUID uuid) {
     if (m_isMusicLoaded) {
         StopMusicStream(m_currentMusic); // Good practice to stop before unloading
         UnloadMusicStream(m_currentMusic);
+        m_currentMusic = {0};
         m_musicBuffer.clear(); // Free the old song's memory
         m_isMusicLoaded = false;
     }
@@ -179,7 +192,27 @@ std::string AudioSource::GetName() const {
 }
 
 #ifndef STANDALONE_MODE
+void AudioSource::UpdatePreview() {
+    if (!s_previewSource) return;
+
+    if (!s_isPreviewDisplayed) {
+        StopPreview();
+        return;
+    }
+
+    s_isPreviewDisplayed = false;
+    s_previewSource->Update(0.0f);
+}
+
+void AudioSource::StopPreview() {
+    if (!s_previewSource) return;
+
+    s_previewSource->StopMusic();
+    s_previewSource = nullptr;
+}
+
 void AudioSource::OnInspector() {
+    if (s_previewSource == this) s_isPreviewDisplayed = true;
     ImGui::TextDisabled("Background Music");
     
     // Dynamically fetch the current path from the registry for the UI
@@ -226,7 +259,15 @@ void AudioSource::OnInspector() {
 
     // Music playback controls for the Editor
     if (m_isMusicLoaded) {
-        if (ImGui::Button("Play BGM")) PlayMusic();
+        if (ImGui::Button("Play BGM")) {
+            // During Play, Update() already feeds the music
+            if (!Engine::Get()->IsPlaying()) {
+                StopPreview();
+                s_previewSource = this;
+                s_isPreviewDisplayed = true;
+            }
+            PlayMusic();
+        }
         ImGui::SameLine();
         if (ImGui::Button("Stop BGM")) StopMusic();
 
@@ -273,44 +314,61 @@ void AudioSource::OnInspector() {
         std::string pathStr(sfxPath);
         if (!nameStr.empty() && !pathStr.empty()) {
             nlohmann::json initialState = Serialize();
-            LoadSFX(nameStr, pathStr); // Will translate path to UUID
-            CommandHistory::AddCommand(std::make_unique<ModifyComponentCommand>(this, initialState, Serialize()));
-            
-            sfxName[0] = '\0';
-            sfxPath[0] = '\0';
+            UUID assetId = AssetRegistry::GetUUIDForPath(pathStr);
+            LoadSFX(nameStr, assetId);
+
+            if (assetId != 0 && m_sfx.contains(nameStr)) {
+                CommandHistory::AddCommand(std::make_unique<ModifyComponentCommand>(this, initialState, Serialize()));
+
+                sfxName[0] = '\0';
+                sfxPath[0] = '\0';
+            } else {
+                // Put back the sound that had the same name, if any
+                std::cerr << "[AudioSource] SFX not added: " << pathStr << std::endl;
+                Deserialize(initialState);
+            }
         }
     }
 
-    // List loaded SFX
+    // List the SFX
     if (!m_sfxUUIDs.empty()) {
         ImGui::Spacing();
-        for (auto it = m_sfxUUIDs.begin(); it != m_sfxUUIDs.end(); ) {
-            ImGui::PushID(it->first.c_str());
-            ImGui::TextUnformatted(it->first.c_str());
+
+        // Removed after the loop, because the command changes the list
+        std::string nameToRemove;
+        bool removeRequested = false;
+
+        for (const auto& pair : m_sfxUUIDs) {
+            const std::string& name = pair.first;
+            const bool isMissing = !m_sfx.contains(name);
+
+            ImGui::PushID(name.c_str());
+            if (isMissing) {
+                ImGui::TextColored(ImVec4(0.9f, 0.3f, 0.3f, 1.0f), "%s (missing)", name.c_str());
+            } else {
+                ImGui::TextUnformatted(name.c_str());
+            }
             ImGui::SameLine(ImGui::GetWindowWidth() - 90);
             
+            ImGui::BeginDisabled(isMissing);
             if (ImGui::Button("Play")) {
-                PlaySFX(it->first);
+                PlaySFX(name);
             }
+            ImGui::EndDisabled();
             ImGui::SameLine();
             ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.8f, 0.2f, 0.2f, 1.0f));
             if (ImGui::Button("X")) {
-                nlohmann::json initialState = Serialize();
-                
-                // Unload from GPU/RAM
-                UnloadSound(m_sfx[it->first]);
-                m_sfx.erase(it->first);
-                it = m_sfxUUIDs.erase(it);
-                
-                CommandHistory::AddCommand(std::make_unique<ModifyComponentCommand>(this, initialState, Serialize()));
-                
-                ImGui::PopStyleColor();
-                ImGui::PopID();
-                continue;
+                nameToRemove = name;
+                removeRequested = true;
             }
             ImGui::PopStyleColor();
             ImGui::PopID();
-            ++it;
+        }
+
+        if (removeRequested) {
+            nlohmann::json initialState = Serialize();
+            RemoveSFX(nameToRemove);
+            CommandHistory::AddCommand(std::make_unique<ModifyComponentCommand>(this, initialState, Serialize()));
         }
     }
 }
@@ -337,15 +395,31 @@ nlohmann::json AudioSource::Serialize() const {
 void AudioSource::Deserialize(const nlohmann::json& j) {
     m_musicVolume = j.value("musicVolume", 1.0f);
     playOnStart = j.value("playOnStart", true);
-    
-    if (j.contains("musicUUID")) {
-        LoadMusic(UUID(j["musicUUID"].get<uint64_t>()));
+
+    // Undo and redo call this method often: what is already loaded is kept, and goes on playing
+    UUID musicUUID(j.value("musicUUID", uint64_t{0}));
+    if (musicUUID != m_musicUUID || !m_isMusicLoaded) {
+        LoadMusic(musicUUID);
+    } else {
+        SetMusicVolume(m_musicVolume);
     }
 
+    std::unordered_map<std::string, uint64_t> savedSFX;
     if (j.contains("sfxUUIDs") && j["sfxUUIDs"].is_object()) {
-        auto sfxMap = j["sfxUUIDs"].get<std::unordered_map<std::string, uint64_t>>();
-        for (const auto& pair : sfxMap) {
-            LoadSFX(pair.first, UUID(pair.second));
-        }
+        savedSFX = j["sfxUUIDs"].get<std::unordered_map<std::string, uint64_t>>();
+    }
+
+    std::vector<std::string> removedNames;
+    for (const auto& pair : m_sfxUUIDs) {
+        if (!savedSFX.contains(pair.first)) removedNames.push_back(pair.first);
+    }
+    for (const std::string& name : removedNames) {
+        RemoveSFX(name);
+    }
+
+    for (const auto& pair : savedSFX) {
+        auto it = m_sfxUUIDs.find(pair.first);
+        const bool isLoaded = it != m_sfxUUIDs.end() && it->second == pair.second && m_sfx.contains(pair.first);
+        if (!isLoaded) LoadSFX(pair.first, UUID(pair.second));
     }
 }

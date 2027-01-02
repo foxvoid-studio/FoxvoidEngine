@@ -95,8 +95,8 @@ Supprimer `build-release` à la fin.
 
 | Test | Ce qui se passe | Suite (corrigé, ou ticket) |
 |---|---|---|
-| TileMap | « Add Layer », « Vis » et « Solid » ne s'annulent pas. Annuler un changement de taille plus ancien supprime la couche ajoutée et ses tuiles, et Ctrl+Y ne les rend pas. | Ticket 2.32 |
-| Inspecteur | Ctrl+Z après « Add SFX » laisse le son dans la liste. | Ticket 2.32 |
-| Inspecteur | « Play BGM » hors Play ne produit aucun son. | Ticket 2.32 |
-| Console | Faux avertissement « No Transform2d found! » au chargement d'un `SpriteSheetRenderer` de HUD. | Ticket 2.32 |
+| TileMap | « Add Layer », « Vis » et « Solid » ne s'annulent pas. Annuler un changement de taille plus ancien supprime la couche ajoutée et ses tuiles, et Ctrl+Y ne les rend pas. | Corrigé au 2.32 |
+| Inspecteur | Ctrl+Z après « Add SFX » laisse le son dans la liste. | Corrigé au 2.32 |
+| Inspecteur | « Play BGM » hors Play ne produit aucun son. | Corrigé au 2.32 |
+| Console | Faux avertissement « No Transform2d found! » au chargement d'un `SpriteSheetRenderer` de HUD. | Corrigé au 2.32 |
 | Fluidité | Une TileMap de 500×200 pleine fait tomber l'éditeur à 23 FPS. | Ticket 2.33 |

@@ -130,8 +130,8 @@ class TileMap : public Component {
         // Helper to safely access 1D vector as 2D
         bool IsInBounds(int x, int y) const;
 
-        // Loads the texture of a tileset, then updates its name, tile count and columns.
-        // Returns false, without changing the tileset, if the texture cannot be loaded.
+        // Loads the texture of a tileset if it has none, then updates its tile count and columns.
+        // Returns false, without changing the tileset, if the texture cannot be loaded or the tile size is invalid.
         bool LoadTilesetTexture(Tileset& tileset) const;
 
         // Adds a tileset at the end of the list, right after the ID range of the previous one

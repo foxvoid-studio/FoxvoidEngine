@@ -169,8 +169,11 @@ void GameObject::Deserialize(const nlohmann::json& j) {
             // Check if we have a factory registered for this type
             if (!type.empty() && ComponentRegistry::factories.count(type)) {
                         
-                // Use the factory to allocate and attach the new component to this object
+                // Use the factory to allocate and attach the new component to this object,
+                // without starting it: its data is only read below
+                m_isLoading = true;
                 ComponentRegistry::factories[type](*this);
+                m_isLoading = false;
                         
                 // The factory automatically pushes the new component to the back of our vector.
                 // We grab it and ask it to load its specific variables (textures, paths, etc.)

@@ -173,7 +173,7 @@ Découpé du 0.3. À faire avant le chantier 3.
 
 **Objectif :** réduire la dette qui posera problème plus tard. Chaque point a été repéré lors d'une première lecture et **doit être confirmé** au début du ticket.
 
-**Ce qui bloque le chantier 3 (décidé le 2027-01-01) :** un bug trouvé en route n'est corrigé ici que s'il cause une perte de données ou un plantage, s'il casse un export, ou s'il fausse la comparaison avant/après raylib 6. Les autres vont dans « Plus tard ». Ordre restant : 2.32, 2.33, puis 2.25 en dernier.
+**Ce qui bloque le chantier 3 (décidé le 2027-01-01) :** un bug trouvé en route n'est corrigé ici que s'il cause une perte de données ou un plantage, s'il casse un export, ou s'il fausse la comparaison avant/après raylib 6. Les autres vont dans « Plus tard ». Ordre restant : 2.33, puis 2.25 en dernier.
 
 ### [x] 2.1 — Hygiène du dépôt
 - ~~Sortir `imgui.ini` et `recent_projects.json` du suivi.~~ Fait au 0.1.
@@ -663,7 +663,7 @@ Ajouté au 2.27. À corriger avant le 2.25, qui utilise un `ScriptableObject`.
   - Limites : une variable renommée perd sa valeur à l'enregistrement suivant ; un entier de plus de 32 bits n'est plus enregistré, avec un message (voir 2.34).
   - Vérification, sur une copie du dépôt (Linux, Debug) : smoke test depuis le disque et `data.pak` (il échoue avec l'ancien moteur), échec volontaire, stubs, physique, démarrage de l'éditeur, schéma d'architecture. L'affichage `[list]` n'a pas été vu à l'écran : à regarder au 2.25. Les builds Windows, Web et Android n'ont pas été lancés.
 
-### [ ] 2.32 — Undo des couches et des sons dans l'inspecteur
+### [x] 2.32 — Undo des couches et des sons dans l'inspecteur
 Ajouté au 2.24. À corriger avant le chantier 3.
 - **Confirmé par un test :**
   - dans l'inspecteur d'une `TileMap`, « Add Layer », « Vis » et « Solid » ne créent aucune commande d'undo. Annuler un changement de taille plus ancien restaure un état sans la nouvelle couche : elle est perdue avec ses tuiles, et Ctrl+Y ne les rend pas ;
@@ -672,6 +672,15 @@ Ajouté au 2.24. À corriger avant le chantier 3.
   - au chargement, un `SpriteSheetRenderer` de HUD affiche un faux avertissement « No Transform2d found! », car il démarre avant la lecture de `isHUD`.
 - **Lu dans le code, à confirmer :** renommer une couche ne s'annule pas non plus ; Ctrl+Y après la suppression d'un son ne le supprime pas.
 - **Fini quand :** chaque action de l'inspecteur sur une couche ou un son s'annule et se rétablit, la musique s'écoute hors Play, et l'avertissement n'apparaît plus à tort.
+- **Fait le 2027-01-02.** Les deux hypothèses étaient justes. Notes :
+  - `Deserialize` applique seulement les différences : `AudioSource` garde les sons et la musique déjà chargés, `TileMap` garde ses textures. Un undo ne recharge donc plus l'image d'un tileset modifiée sur le disque : il faut rouvrir la scène.
+  - « Show Tile Grid » s'annule aussi. `EditorUI::Checkbox` ne sérialise le composant qu'au clic, et non plus à chaque image.
+  - Écoute hors Play : une seule musique à la fois. Elle s'arrête quand l'inspecteur n'affiche plus le composant, et au clic sur PLAY (`AudioSource::UpdatePreview` et `StopPreview`).
+  - Le faux avertissement venait de `GameObject` : `AddComponent` démarrait chaque composant chargé avant la lecture de ses données. Un composant chargé démarre maintenant une seule fois, avec son objet.
+  - Ajouté au ticket : un son introuvable garde son UUID et s'affiche « (missing) ». Avant, l'enregistrement suivant l'effaçait de la scène.
+  - Ajouté au ticket : « Tint Color » des deux renderers de sprites s'annule. Dans le sélecteur de couleur, Ctrl+Z rend la couleur exacte, pour tous les composants.
+  - Ajouté au ticket : cliquer sur un autre objet pendant la saisie de « Name » renommait aussi cet autre objet. L'inspecteur affiche maintenant l'ancien objet une image de plus, pour valider la saisie.
+  - Vérification, sur une copie du dépôt (Linux, Debug) : suite de la CI Linux et schéma d'architecture, plus des tests jetables avec des clics simulés dans l'inspecteur et l'éditeur complet. L'écoute n'a été testée que sur un périphérique audio factice : à écouter au 2.25. Les builds Windows, Web et Android n'ont pas été lancés.
 
 ### [ ] 2.33 — Grandes TileMap lentes à afficher
 Ajouté au 2.24. À corriger avant le 3.1, qui fixe l'état de référence des performances.

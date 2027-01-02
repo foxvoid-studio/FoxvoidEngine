@@ -65,12 +65,14 @@ bool EditorUI::DragFloat(const char* label, float* v, float v_speed, Component* 
 }
 
 bool EditorUI::Checkbox(const char* label, bool* v, Component* component) {
-    // For a checkbox, we grab the state BEFORE ImGui evaluates the click
-    nlohmann::json initialState = component->Serialize();
-    
-    if (ImGui::Checkbox(label, v)) {
-        // If ImGui::Checkbox returns true, the value of 'v' was just inverted!
-        // We can immediately push the command to the history.
+    // ImGui edits a copy, so that the component is only serialized when the user clicks
+    bool value = *v;
+
+    if (ImGui::Checkbox(label, &value)) {
+        nlohmann::json initialState = component->Serialize();
+        *v = value;
+
+        // 'v' may be invalid after this line: the command calls Deserialize
         CommandHistory::AddCommand(std::make_unique<ModifyComponentCommand>(component, initialState, component->Serialize()));
         return true;
     }
@@ -90,7 +92,14 @@ bool EditorUI::ColorEdit4(const char* label, Color* color, Component* component)
     static nlohmann::json initialState;
 
     // Draw the ImGui color picker
-    if (ImGui::ColorEdit4(label, c)) {
+    const bool edited = ImGui::ColorEdit4(label, c);
+
+    // Before applying the color: a click in the picker activates the widget and edits it in the same frame
+    if (ImGui::IsItemActivated()) {
+        initialState = component->Serialize();
+    }
+
+    if (edited) {
         // If modified, convert back to Raylib format immediately
         color->r = static_cast<unsigned char>(c[0] * 255.0f);
         color->g = static_cast<unsigned char>(c[1] * 255.0f);
@@ -99,11 +108,6 @@ bool EditorUI::ColorEdit4(const char* label, Color* color, Component* component)
         valueChanged = true;
     }
 
-    // Track Undo/Redo lifecycle
-    if (ImGui::IsItemActivated()) {
-        initialState = component->Serialize();
-    }
-    
     if (ImGui::IsItemDeactivatedAfterEdit()) {
         CommandHistory::AddCommand(std::make_unique<ModifyComponentCommand>(component, initialState, component->Serialize()));
     }

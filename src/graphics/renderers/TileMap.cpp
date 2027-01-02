@@ -145,16 +145,19 @@ bool TileMap::LoadTilesetTexture(Tileset& tileset) const {
     int stepY = (int)tileSize.y + tileSpacing;
     if (stepX <= 0 || stepY <= 0) return false;
 
-    std::string path = AssetRegistry::GetPathForUUID(tileset.uuid).string();
-    if (path.empty()) return false;
+    if (tileset.texture.id == 0) {
+        std::string path = AssetRegistry::GetPathForUUID(tileset.uuid).string();
+        if (path.empty()) return false;
 
-    Texture2D tex = Graphics::LoadTextureFiltered(path);
-    if (tex.id == 0) return false;
+        Texture2D loaded = Graphics::LoadTextureFiltered(path);
+        if (loaded.id == 0) return false;
 
-    tileset.texture = tex;
-    tileset.name = std::filesystem::path(path).stem().string();
+        tileset.texture = loaded;
+        tileset.name = std::filesystem::path(path).stem().string();
+    }
 
     // Cache the grid dimensions of this specific texture
+    const Texture2D& tex = tileset.texture;
     tileset.columns = (tex.width + tileSpacing) / stepX;
     int rows = (tex.height + tileSpacing) / stepY;
     tileset.tileCount = tileset.columns * rows;
@@ -242,7 +245,7 @@ void TileMap::Render() {
 void TileMap::OnInspector() {
     // Grid setup
     if (ImGui::CollapsingHeader("Map Settings", ImGuiTreeNodeFlags_DefaultOpen)) {
-        ImGui::Checkbox("Show Tile Grid", &showGrid);
+        EditorUI::Checkbox("Show Tile Grid", &showGrid, this);
         
         EditorUI::DragFloat2("Tile Size", &tileSize.x, 1.0f, this, 1.0f, 256.0f);
         EditorUI::DragInt("Tile Spacing", &tileSpacing, 1, this, 0, 64);
@@ -341,24 +344,32 @@ void TileMap::OnInspector() {
     // Layers management
     if (ImGui::CollapsingHeader("Layers", ImGuiTreeNodeFlags_DefaultOpen)) {
         if (ImGui::Button("Add Layer")) {
+            nlohmann::json initialState = Serialize();
             AddLayer("Layer " + std::to_string(m_layers.size()));
+            CommandHistory::AddCommand(std::make_unique<ModifyComponentCommand>(this, initialState, Serialize()));
         }
 
+        // By index: each command rebuilds m_layers, so a reference would become invalid
         for (size_t i = 0; i < m_layers.size(); ++i) {
             ImGui::PushID(static_cast<int>(i));
 
             // UI layout for Layer controls
-            ImGui::Checkbox("Vis", &m_layers[i].isVisible);
+            EditorUI::Checkbox("Vis", &m_layers[i].isVisible, this);
             ImGui::SameLine();
 
-            ImGui::Checkbox("Solid", &m_layers[i].isSolid);
+            EditorUI::Checkbox("Solid", &m_layers[i].isSolid, this);
             ImGui::SameLine();
             
-            // Allow renaming the layer
-            char nameBuffer[64];
+            // Allow renaming the layer. The name only changes when the user leaves the field.
+            char nameBuffer[256];
             strncpy(nameBuffer, m_layers[i].name.c_str(), sizeof(nameBuffer));
-            if (ImGui::InputText("##name", nameBuffer, sizeof(nameBuffer))) {
+            nameBuffer[sizeof(nameBuffer) - 1] = '\0';
+            ImGui::InputText("##name", nameBuffer, sizeof(nameBuffer));
+
+            if (ImGui::IsItemDeactivatedAfterEdit() && m_layers[i].name != nameBuffer) {
+                nlohmann::json initialState = Serialize();
                 m_layers[i].name = nameBuffer;
+                CommandHistory::AddCommand(std::make_unique<ModifyComponentCommand>(this, initialState, Serialize()));
             }
             ImGui::PopID();
         }
@@ -486,7 +497,8 @@ void TileMap::Deserialize(const nlohmann::json& j) {
     gridHeight = std::max(1, j.value("gridHeight", 10));
     showGrid = j.value("showGrid", true);
     
-    ClearTilesets();
+    // Undo and redo call this method often: the textures already loaded are used again
+    std::vector<Tileset> previousTilesets = std::exchange(m_tilesets, {});
 
     if (j.contains("tilesets") && j["tilesets"].is_array()) {
         for (const auto& tilesetJson : j["tilesets"]) {
@@ -496,6 +508,13 @@ void TileMap::Deserialize(const nlohmann::json& j) {
                 continue;
             }
 
+            for (Tileset& previous : previousTilesets) {
+                if (previous.uuid == ts.uuid && !previous.IsMissing()) {
+                    ts.texture = std::exchange(previous.texture, {0});
+                    break;
+                }
+            }
+
             // A missing tileset stays in the list with its saved tile count: the IDs of the next ones do not shift
             if (!LoadTilesetTexture(ts)) {
                 std::cerr << "[TileMap] Could not load tileset " << ts.name << " (UUID " << (uint64_t)ts.uuid
@@ -503,6 +522,11 @@ void TileMap::Deserialize(const nlohmann::json& j) {
             }
             AppendTileset(std::move(ts));
         }
+    }
+
+    // Only the textures that are no longer used are left
+    for (const Tileset& previous : previousTilesets) {
+        if (!previous.IsMissing()) UnloadTexture(previous.texture);
     }
 
     m_layers.clear();

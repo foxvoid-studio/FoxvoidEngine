@@ -1,6 +1,7 @@
 #include "Editor.hpp"
 #include "extras/IconsFontAwesome6.h"
 #include "graphics/renderers/TileMap.hpp"
+#include "audio/AudioSource.hpp"
 #include "physics/PhysicsEngine.hpp"
 #include <iostream>
 #include <utility>
@@ -121,6 +122,10 @@ void Editor::Draw(Scene& activeScene, RenderTexture2D& gameTexture, bool& isRunn
         m_gameStatePanel.Draw();
 
         TileMap* activeTileMap = m_selectedObject ? m_selectedObject->GetComponent<TileMap>() : nullptr;
+        
+        // The panels below can change the selection while a field of the inspector is being edited
+        GameObject* const editedObject = m_selectedObject;
+
         // Pass the new active tool state to the Palette Panel
         m_tilePalettePanel.Draw(m_selectedTileID, m_selectedLayer, m_currentTileTool, activeTileMap);
 
@@ -167,12 +172,22 @@ void Editor::Draw(Scene& activeScene, RenderTexture2D& gameTexture, bool& isRunn
         }
 
         m_console.Draw("Console");
-        m_inspectorPanel.Draw(m_selectedObject, m_selectedAsset, m_selectedAssetPath);
+
+        // After a change of selection, the inspector shows the previous object for one more frame:
+        // the field being edited is validated now, and its value must not go to the new object.
+        // An object that was just deleted is skipped.
+        const bool isStillInScene = activeScene.Contains(editedObject) || m_prefabPanel.GetPrefabScene().Contains(editedObject);
+        GameObject* inspectedObject = isStillInScene ? editedObject : m_selectedObject;
+        m_inspectorPanel.Draw(inspectedObject, m_selectedAsset, m_selectedAssetPath);
         m_projectPanel.Draw(m_selectedObject, m_selectedAsset, m_selectedAssetPath, m_assetsPath);
         m_performancePanel.Draw(activeScene);
 
         // After the panels: these can destroy the objects that they were displaying
         HandleRequests(activeScene, isRunning, currentScenePath);
+
+        // After the inspector, which tells whether the previewed music is still displayed
+        AudioSource::UpdatePreview();
+
         m_unsavedChangesDialog.Draw();
         UpdateModifiedMarks(activeScene);
 

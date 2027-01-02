@@ -8,6 +8,7 @@
 #include <filesystem>
 
 #ifndef STANDALONE_MODE
+#include "editor/EditorUI.hpp"
 #include "editor/commands/CommandHistory.hpp"
 #include "editor/commands/ModifyComponentCommand.hpp"
 #endif
@@ -161,18 +162,7 @@ void SpriteRenderer::OnInspector() {
     }
 
     // Color Picker
-    float color[4] = { m_tint.r / 255.0f, m_tint.g / 255.0f, m_tint.b / 255.0f, m_tint.a / 255.0f };
-    if (ImGui::ColorEdit4("Tint Color", color)) {
-        nlohmann::json initialState = Serialize();
-        m_tint.r = static_cast<unsigned char>(color[0] * 255.0f);
-        m_tint.g = static_cast<unsigned char>(color[1] * 255.0f);
-        m_tint.b = static_cast<unsigned char>(color[2] * 255.0f);
-        m_tint.a = static_cast<unsigned char>(color[3] * 255.0f);
-        
-        if (ImGui::IsItemDeactivatedAfterEdit()) {
-             CommandHistory::AddCommand(std::make_unique<ModifyComponentCommand>(this, initialState, Serialize()));
-        }
-    }
+    EditorUI::ColorEdit4("Tint Color", &m_tint, this);
 }
 #endif
 

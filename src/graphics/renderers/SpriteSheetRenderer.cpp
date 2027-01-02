@@ -255,21 +255,8 @@ void SpriteSheetRenderer::OnInspector() {
         CommandHistory::AddCommand(std::make_unique<ModifyComponentCommand>(this, initialState, Serialize()));
     }
 
-    // Color Picker (Converts Raylib 0-255 to ImGui 0.0-1.0 floats)
-    float color[4] = { m_tint.r / 255.0f, m_tint.g / 255.0f, m_tint.b / 255.0f, m_tint.a / 255.0f };
-    if (ImGui::ColorEdit4("Tint Color", color)) {
-        nlohmann::json initialState = Serialize();
-        m_tint.r = static_cast<unsigned char>(color[0] * 255.0f);
-        m_tint.g = static_cast<unsigned char>(color[1] * 255.0f);
-        m_tint.b = static_cast<unsigned char>(color[2] * 255.0f);
-        m_tint.a = static_cast<unsigned char>(color[3] * 255.0f);
-        
-        // Note: ColorEdit4 updates every frame while dragging, which floods the Undo history. 
-        // If ImGui::IsItemDeactivatedAfterEdit() is true, that's usually the best time to save the command!
-        if (ImGui::IsItemDeactivatedAfterEdit()) {
-             CommandHistory::AddCommand(std::make_unique<ModifyComponentCommand>(this, initialState, Serialize()));
-        }
-    }
+    // Color Picker
+    EditorUI::ColorEdit4("Tint Color", &m_tint, this);
 
     ImGui::Separator();
     EditorUI::Checkbox("Is HUD (Screen Space)", &isHUD, this);

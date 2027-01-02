@@ -2,6 +2,7 @@
 #include <iostream>
 #include "core/GameStateManager.hpp"
 #include "core/Engine.hpp"
+#include "audio/AudioSource.hpp"
 #include "editor/commands/CommandHistory.hpp"
 #include "network/HttpClient.hpp"
 #include "core/events/EventBus.hpp"
@@ -37,6 +38,9 @@ void ToolbarPanel::Draw(Scene& activeScene, GameObject*& selectedObject, EditorV
 
             // Reload the fresh global variables from disk before starting
             GameStateManager::Load();
+
+            // Before the scripts start: they may play the same music
+            AudioSource::StopPreview();
 
             // Start the game logic
             activeScene.Start();

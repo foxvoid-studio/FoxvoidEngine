@@ -3,6 +3,7 @@
 #include <raylib.h>
 #include <string>
 #include <unordered_map>
+#include <vector>
 #include <nlohmann/json.hpp>
 
 #include "scene/Component.hpp"
@@ -24,12 +25,18 @@ class AudioSource : public Component {
 
 #ifndef STANDALONE_MODE
         void OnInspector() override;
+
+        // The inspector can play one music outside Play. The editor calls UpdatePreview once per frame,
+        // after the panels: the music stops as soon as the inspector no longer shows its component.
+        static void UpdatePreview();
+        static void StopPreview();
 #endif
 
         nlohmann::json Serialize() const override;
         void Deserialize(const nlohmann::json& j) override;
 
-        // SFX API (short sounds)
+        // SFX API (short sounds). A sound that cannot be loaded keeps its name and UUID,
+        // so that saving the scene does not lose it.
         void LoadSFX(const std::string& name, const std::string& path);
         void LoadSFX(const std::string& name, UUID uuid);
         void PlaySFX(const std::string& name);
@@ -42,7 +49,10 @@ class AudioSource : public Component {
         void SetMusicVolume(float volume);
 
     private:
-        // SFX Storage
+        // Unloads a sound and forgets its name
+        void RemoveSFX(const std::string& name);
+
+        // SFX Storage. A missing sound is only in m_sfxUUIDs.
         std::unordered_map<std::string, Sound> m_sfx;
         
         // Store UUIDs instead of paths for SFX serialization
@@ -59,4 +69,12 @@ class AudioSource : public Component {
         
         bool m_isMusicLoaded;
         float m_musicVolume;
+
+#ifndef STANDALONE_MODE
+        // Component whose music is played by the inspector, or null
+        inline static AudioSource* s_previewSource = nullptr;
+
+        // Set by OnInspector, reset by UpdatePreview
+        inline static bool s_isPreviewDisplayed = false;
+#endif
 };
