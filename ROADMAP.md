@@ -173,7 +173,7 @@ Découpé du 0.3. À faire avant le chantier 3.
 
 **Objectif :** réduire la dette qui posera problème plus tard. Chaque point a été repéré lors d'une première lecture et **doit être confirmé** au début du ticket.
 
-**Ce qui bloque le chantier 3 (décidé le 2027-01-01) :** un bug trouvé en route n'est corrigé ici que s'il cause une perte de données ou un plantage, s'il casse un export, ou s'il fausse la comparaison avant/après raylib 6. Les autres vont dans « Plus tard ». Ordre restant : 2.34, 2.26, 2.32, 2.33, puis 2.25 en dernier.
+**Ce qui bloque le chantier 3 (décidé le 2027-01-01) :** un bug trouvé en route n'est corrigé ici que s'il cause une perte de données ou un plantage, s'il casse un export, ou s'il fausse la comparaison avant/après raylib 6. Les autres vont dans « Plus tard ». Ordre restant : 2.26, 2.32, 2.33, puis 2.25 en dernier.
 
 ### [x] 2.1 — Hygiène du dépôt
 - ~~Sortir `imgui.ini` et `recent_projects.json` du suivi.~~ Fait au 0.1.
@@ -634,7 +634,8 @@ Découpé du 2.17. Vue de dessus au clavier (Python n'a pas accès à la positio
   - 2.13 : dans l'inspecteur, changer la classe d'un script dont le fichier en contient plusieurs, puis Ctrl+Z et Ctrl+Y ;
   - 2.19 : pendant le Play, sélectionner et modifier un objet qu'un script détruit (il est désélectionné, Undo et Redo sont grisés), puis Stop et vérifier que l'undo remarche ; ouvrir un prefab, sélectionner un de ses objets et le modifier ;
   - 2.21 : modifier une scène, un prefab et un script, puis fermer la fenêtre (« Cancel », puis « Save ») ; même question en ouvrant un autre fichier par double-clic dans le panneau Project, et pendant un export ; Échap ne ferme pas l'éditeur ; « Save As » sur un nom existant ; Ctrl+S et Ctrl+Z dans l'éditeur de code ;
-  - 2.21 : renommer, puis supprimer la scène ouverte dans le panneau Project (limite connue, non testée).
+  - 2.21 : renommer, puis supprimer la scène ouverte dans le panneau Project (limite connue, non testée) ;
+  - 2.34 : dans l'inspecteur d'un `ScriptableObject`, une référence introuvable (« (missing) »), seule et dans une liste, puis déposer un asset dessus et enregistrer ; un entier de plus de 32 bits (« too large to edit here »), aussi dans un script.
 - **À confirmer :** `HttpClient` ne marche sans doute pas sur Android, car le manifeste du template n'a pas la permission `INTERNET` (lu dans le code au 2.17).
 - **Fini quand :** la fiche `tests/manual/wave-arena.md` est remplie, et tous les points du chantier 2 sont vérifiés, corrigés ou ont leur ticket (au chantier 2 ou dans « Plus tard », selon la règle du chantier).
 
@@ -673,7 +674,7 @@ Ajouté au 2.24. À corriger avant le 3.1, qui fixe l'état de référence des p
 - **Piste :** ne parcourir que les cellules visibles par la caméra, pour l'affichage comme pour les contours de collision. Attention à la rotation et à l'échelle négative. Une vue dézoomée sur toute la carte restera lente pour les contours.
 - **Fini quand :** à un zoom normal, le coût d'affichage d'une TileMap ne dépend plus de sa taille.
 
-### [ ] 2.34 — Références et grands entiers dans un `ScriptableObject`
+### [x] 2.34 — Références et grands entiers dans un `ScriptableObject`
 Ajouté au 2.28. À corriger avant le chantier 3, et de préférence avant le 2.25.
 - **Confirmé par un test :**
   - deux assets qui se référencent l'un l'autre font planter le moteur : `DataManager::LoadAsset` ne met l'asset en cache qu'après son chargement complet ;
@@ -684,6 +685,14 @@ Ajouté au 2.28. À corriger avant le chantier 3, et de préférence avant le 2.
   - `LoadReference` accepte encore un champ `path` que rien n'écrit : à supprimer ;
   - dans l'inspecteur, un entier de plus de 32 bits lève une exception que rien n'attrape. `ScriptComponent` a sans doute les mêmes limites sur les entiers.
 - **Fini quand :** deux assets qui se référencent se chargent, une référence introuvable survit à un enregistrement, un grand entier est conservé ou refusé sans perte, et le smoke test le vérifie.
+- **Fait le 2027-01-02.** Hypothèses confirmées, sauf l'exception dans l'inspecteur, lue dans le code mais pas reproduite avant correction. Notes :
+  - Un asset entre dans le cache avant la lecture de ses variables. La clé est le chemin absolu : avant, `load_asset` et une référence donnaient deux objets différents pour le même fichier.
+  - Une référence introuvable vaut `None` pour le script, même si `__init__` donne une autre valeur. Elle est réécrite à l'enregistrement tant que la valeur reste `None`. L'inspecteur affiche « (missing) ».
+  - L'UUID est un membre C++ (`assetUUID`), rempli au chargement et à l'enregistrement. L'attribut Python `__asset_uuid__` et le champ `path` sont supprimés. Un fichier hors du dossier d'assets n'a ni UUID ni `.meta`.
+  - Nombres en 64 bits (entiers et décimaux), pour `ScriptableObject` et `ScriptComponent`, avec un code commun : `PythonJson`. Au-delà, l'entier est refusé avec un message et les autres variables sont enregistrées. L'inspecteur affiche en lecture seule un entier de plus de 32 bits, et modifie toujours les décimaux en 32 bits.
+  - Ajouté au ticket : un asset créé par un script est enregistré avec `scriptName` et `className`. Avant, il ne pouvait pas être rechargé.
+  - **Limites connues :** si un script réordonne une liste, une référence introuvable peut être réécrite à la mauvaise place. Un script ne peut pas l'effacer avec `None`. Après avoir remis le fichier, il faut relancer l'éditeur ou redéposer l'asset. Les références déjà enregistrées avec un UUID nul sont à redéposer. Deux assets créés par script qui se référencent demandent d'enregistrer le premier une seconde fois.
+  - Vérification, sur une copie du dépôt (Linux, Debug) : smoke test depuis le disque et `data.pak`, échec volontaire, stubs, physique, démarrage de l'éditeur, schéma d'architecture, et un test jetable dans l'éditeur (retrait d'un élément de liste, entier trop grand, assets créés par script). Les libellés de l'inspecteur et le glisser-déposer sur une référence introuvable n'ont pas été vus : à regarder au 2.25. Les builds Windows, Web et Android n'ont pas été lancés.
 
 ---
 

@@ -256,3 +256,11 @@ UUID AssetRegistry::GetUUIDForPath(const fs::path& path) {
     std::cerr << "[AssetRegistry] Warning: Could not find UUID for path: " << normalizedPath << std::endl;
     return UUID(0); 
 }
+
+bool AssetRegistry::IsInAssetsDirectory(const fs::path& path) {
+    if (path.empty() || s_AssetsDirectory.empty()) return false;
+
+    const fs::path directory = fs::absolute(s_AssetsDirectory).lexically_normal();
+    const fs::path relative = fs::absolute(path).lexically_normal().lexically_relative(directory);
+    return !relative.empty() && *relative.begin() != "..";
+}

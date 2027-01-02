@@ -24,6 +24,6 @@ class [[gnu::visibility("default")]] DataManager {
 #endif
 
     private:
-        // Maps the filepath to the active Python instance
+        // Maps the absolute path to the active Python instance
         static std::unordered_map<std::string, py::object> s_assetCache;
 };

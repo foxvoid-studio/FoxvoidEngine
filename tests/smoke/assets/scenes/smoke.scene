@@ -76,6 +76,7 @@
                     "scriptUUID": 8215550731234007001,
                     "className": "SmokeSecondary",
                     "properties": {
+                        "big_value": 5000000000,
                         "value": 42
                     }
                 }

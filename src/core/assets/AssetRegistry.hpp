@@ -27,6 +27,9 @@ class [[gnu::visibility("default")]] AssetRegistry {
         // Returns the UUID associated with a file path. Returns 0 (invalid) if not found.
         static UUID GetUUIDForPath(const fs::path& path);
 
+        // Checks if a path is inside the assets directory of the project
+        static bool IsInAssetsDirectory(const fs::path& path);
+
         // Checks if the game is running from a data.pak file
         static bool IsPacked();
 

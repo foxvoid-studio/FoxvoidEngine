@@ -6,9 +6,18 @@
     "properties": {
         "a_removed_list": [null],
         "a_removed_value": 3,
+        "big": 5000000000,
+        "biggest": 18446744073709551615,
         "kind": "RARE",
+        "links": [
+            { "__is_asset__": true, "assetId": "missing_node", "assetUUID": 8215550731234007099 },
+            { "__is_asset__": true, "assetId": "node_a", "assetUUID": 8215550731234007012 },
+            null
+        ],
         "lost_kind": "REMOVED_MEMBER",
+        "missing": { "__is_asset__": true, "assetId": "missing_node", "assetUUID": 8215550731234007099 },
         "power": 7,
+        "precise": 1700000000.1,
         "speed": 2.5,
         "title": "Fox",
         "unlocked": true,

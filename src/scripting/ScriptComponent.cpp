@@ -12,6 +12,7 @@
 #include "core/assets/AssetRegistry.hpp"
 #include "scene/GameObject.hpp"
 #include "scripting/ScriptEngine.hpp"
+#include "scripting/PythonJson.hpp"
 #include "scene/ComponentRegistry.hpp"
 #include "core/events/EventBus.hpp"
 
@@ -621,6 +622,10 @@ void ScriptComponent::OnInspector() {
                     m_instance.attr(key.c_str()) = v;
                 }
             }
+            else if (py::isinstance<py::int_>(value) && !PythonJson::IsEditableInt(value)) {
+                const std::string number = py::str(value);
+                ImGui::TextDisabled("%s : %s (too large to edit here)", key.c_str(), number.c_str());
+            }
             else if (py::isinstance<py::int_>(value)) {
                 int v = value.cast<int>();
                 
@@ -786,7 +791,7 @@ void ScriptComponent::OnInspector() {
         }
 
     } 
-    catch (const py::error_already_set& e) {
+    catch (const std::exception& e) {
         ImGui::TextColored(ImVec4(1.0f, 0.0f, 0.0f, 1.0f), "Python Error:");
         ImGui::TextWrapped("%s", e.what());
     }
@@ -808,42 +813,31 @@ nlohmann::json ScriptComponent::Serialize() const {
     if (!m_instance) properties = m_savedProperties;
 
     if (m_instance) {
-        try {
-            py::dict attributes = m_instance.attr("__dict__");
+        py::dict attributes = m_instance.attr("__dict__");
 
-            for (auto item : attributes) {
-                std::string key = py::str(item.first);
-                
-                // Skip private/internal variables
-                if (key.rfind("_", 0) == 0) continue;
+        for (auto item : attributes) {
+            const std::string key = py::str(item.first);
 
+            // Skip private/internal variables
+            if (key.rfind("_", 0) == 0) continue;
+
+            // One try per variable: a failure must not lose the next ones
+            try {
                 py::object value = py::reinterpret_borrow<py::object>(item.second);
 
                 // Skip component references (they are managed by the C++ engine, not the script state)
                 if (py::isinstance<Component>(value)) continue;
 
-                // Dynamically check types and save them to the JSON properties object
-                py::object cls = value.attr("__class__");
-
                 // Enums must be intercepted first and saved by their string 'name' (e.g., "UP", "IDLE")
-                if (py::hasattr(cls, "__members__")) {
+                nlohmann::json valueJson;
+                if (PythonJson::IsEnumValue(value)) {
                     properties[key] = py::str(value.attr("name")).cast<std::string>();
+                } else if (PythonJson::FromSimpleValue(value, valueJson)) {
+                    properties[key] = valueJson;
                 }
-                else if (py::isinstance<py::bool_>(value)) {
-                    properties[key] = value.cast<bool>();
-                } 
-                else if (py::isinstance<py::float_>(value)) {
-                    properties[key] = value.cast<float>();
-                } 
-                else if (py::isinstance<py::int_>(value)) {
-                    properties[key] = value.cast<int>();
-                } 
-                else if (py::isinstance<py::str>(value)) {
-                    properties[key] = value.cast<std::string>();
-                }
+            } catch (const std::exception& e) {
+                std::cerr << "[ScriptComponent] " << m_className << ": variable '" << key << "' is not saved:\n" << e.what() << std::endl;
             }
-        } catch (const py::error_already_set& e) {
-            std::cerr << "[ScriptComponent] Auto-Serialize Error:\n" << e.what() << std::endl;
         }
     }
 
@@ -893,20 +887,11 @@ void ScriptComponent::ApplySavedProperties() {
                 // This dynamically invokes cls.UP, returning the true Enum instance
                 m_instance.attr(key.c_str()) = cls.attr(enumName.c_str());
             }
-            // Determine the standard JSON types
-            else if (el.value().is_boolean()) {
-                m_instance.attr(key.c_str()) = el.value().get<bool>();
-            } 
-            else if (el.value().is_number_float()) {
-                m_instance.attr(key.c_str()) = el.value().get<float>();
-            } 
-            else if (el.value().is_number_integer()) {
-                m_instance.attr(key.c_str()) = el.value().get<int>();
-            } 
-            else if (el.value().is_string()) {
-                m_instance.attr(key.c_str()) = el.value().get<std::string>();
+            // Booleans, numbers and strings
+            else if (py::object value; PythonJson::ToSimpleValue(el.value(), value)) {
+                m_instance.attr(key.c_str()) = value;
             }
-        } catch (const py::error_already_set& e) {
+        } catch (const std::exception& e) {
             std::cerr << "[ScriptComponent] Failed to restore property '" << key << "':\n" << e.what() << std::endl;
         }
     }

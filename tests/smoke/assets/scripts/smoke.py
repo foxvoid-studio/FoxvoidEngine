@@ -2,7 +2,7 @@ import json
 import os
 
 from foxvoid import *
-from smoke_data import SmokeKind
+from smoke_data import SmokeKind, SmokeNode
 
 
 class SmokeSecondary(Component):
@@ -10,6 +10,7 @@ class SmokeSecondary(Component):
 
     def __init__(self):
         super().__init__()
+        self.big_value = 0
         self.value = 0
         self._started = False
 
@@ -44,6 +45,7 @@ class Smoke(Component):
 
         self._check_tile_map()
         self._check_scriptable_object()
+        self._check_asset_references()
 
         print("[SmokeTest] start passed", flush=True)
 
@@ -74,10 +76,18 @@ class Smoke(Component):
         data = DataManager.load_asset("assets/data/smoke.asset")
         assert data is not None, "smoke.asset was not loaded"
 
+        node_a = DataManager.load_asset("assets/data/node_a.asset")
+
+        # The asset behind "missing" and the first link does not exist, on purpose
         expected = {
+            "big": 5000000000,
+            "biggest": 2**64 - 1,
             "kind": SmokeKind.RARE,
+            "links": [None, node_a, None],
             "lost_kind": SmokeKind.COMMON,
+            "missing": None,
             "power": 7,
+            "precise": 1700000000.1,
             "speed": 2.5,
             "title": "Fox",
             "unlocked": True,
@@ -85,14 +95,50 @@ class Smoke(Component):
         }
         assert vars(data) == expected, f"smoke.asset is {vars(data)}, expected {expected}"
 
+        missing = self._reference("missing_node", 8215550731234007099)
+        expected.update(
+            kind="RARE",
+            links=[missing, self._reference("node_a", 8215550731234007012), None],
+            lost_kind="COMMON",
+            missing=missing,
+        )
+        saved = self._save_and_read(data)
+        assert saved == expected, f"the saved asset is {saved}, expected {expected}"
+
+        # Too large for JSON: refused, without losing the other variables
+        data.biggest = 2**64
+        saved = self._save_and_read(data)
+        data.biggest = expected.pop("biggest")  # The asset stays in the cache: this check runs again later
+        assert saved == expected, f"the saved asset is {saved}, expected {expected}"
+
+    def _check_asset_references(self):
+        """Checks two assets that reference each other, and a reference set by a script."""
+        node_a = DataManager.load_asset("assets/data/node_a.asset")
+        node_b = DataManager.load_asset("assets/data/node_b.asset")
+        assert node_a.other is node_b, "node_a does not reference node_b"
+        assert node_b.other is node_a, "node_b does not reference node_a"
+
+        node = SmokeNode()
+        node.other = node_a
+        saved = self._save_and_read(node)
+        expected = {"other": self._reference("node_a", 8215550731234007012)}
+        assert saved == expected, f"the saved node is {saved}, expected {expected}"
+
+    @staticmethod
+    def _reference(asset_id, uuid):
+        """Returns a reference to an asset, as written in the .asset files."""
+        return {"__is_asset__": True, "assetId": asset_id, "assetUUID": uuid}
+
+    @staticmethod
+    def _save_and_read(asset):
+        """Saves an asset outside of the assets folder and returns the variables written in the file."""
         saved_path = "smoke_saved.asset"
-        DataManager.save_asset(data, saved_path)
+        DataManager.save_asset(asset, saved_path)
         with open(saved_path, encoding="utf-8") as file:
             saved = json.load(file)["properties"]
         os.remove(saved_path)
-
-        expected.update(kind="RARE", lost_kind="COMMON")
-        assert saved == expected, f"the saved asset is {saved}, expected {expected}"
+        assert not os.path.exists(saved_path + ".meta"), "a .meta file was created outside of the assets folder"
+        return saved
 
     def _check_secondary_script(self):
         """Checks the object that uses another class of this file."""
@@ -104,6 +150,7 @@ class Smoke(Component):
         assert secondary is not None, "SmokeSecondary not found"
         assert secondary._started, "SmokeSecondary was not started"
         assert secondary.value == 42, f"value is {secondary.value}, expected 42"
+        assert secondary.big_value == 5000000000, f"big_value is {secondary.big_value}, expected 5000000000"
 
     def update(self, delta_time: float):
         assert self._transform is not None, "update called without a successful start"

@@ -1,51 +1,38 @@
 #include "ScriptableObject.hpp"
 #include "scripting/DataManager.hpp"
+#include "scripting/PythonJson.hpp"
 #include "core/assets/AssetRegistry.hpp"
 #include <iostream>
 #include <map>
 #include <vector>
 #include <algorithm>
 #include <stdexcept>
+#include <utility>
 
 #ifndef STANDALONE_MODE
 #include <imgui.h>
 #endif
 
 namespace {
+    using MissingItems = std::map<size_t, nlohmann::json>;
+
     bool IsAsset(const py::object& value) {
-        return !value.is_none() && py::hasattr(value, "asset_id");
+        return py::isinstance<ScriptableObject>(value);
     }
 
-    bool IsEnumValue(const py::object& value) {
-        return py::hasattr(value.attr("__class__"), "__members__");
-    }
-
-    // Returns false when the type cannot be saved
-    bool SimpleValueToJson(const py::object& value, nlohmann::json& result) {
-        // bool before int: a Python bool is also an int
-        if (py::isinstance<py::bool_>(value)) result = value.cast<bool>();
-        else if (py::isinstance<py::float_>(value)) result = value.cast<float>();
-        else if (py::isinstance<py::int_>(value)) result = value.cast<int>();
-        else if (py::isinstance<py::str>(value)) result = value.cast<std::string>();
-        else return false;
-        return true;
-    }
-
-    // Returns false when the JSON value is not a boolean, a number or a string
-    bool JsonToSimpleValue(const nlohmann::json& j, py::object& result) {
-        if (j.is_boolean()) result = py::cast(j.get<bool>());
-        else if (j.is_number_float()) result = py::cast(j.get<float>());
-        else if (j.is_number_integer()) result = py::cast(j.get<int>());
-        else if (j.is_string()) result = py::cast(j.get<std::string>());
-        else return false;
-        return true;
-    }
-
+    // Returns null when the asset has no file that the reference could point to
     nlohmann::json ReferenceToJson(const py::object& asset) {
+        const ScriptableObject* nativeObj = asset.cast<ScriptableObject*>();
+        if (nativeObj->assetUUID == 0) {
+            std::cerr << "[ScriptableObject] The reference to '" << nativeObj->name
+                      << "' is not saved: save this asset in the assets folder first." << std::endl;
+            return nullptr;
+        }
+
         nlohmann::json reference;
         reference["__is_asset__"] = true;
-        reference["assetId"] = py::str(asset.attr("asset_id")).cast<std::string>();
-        reference["assetUUID"] = py::hasattr(asset, "__asset_uuid__") ? asset.attr("__asset_uuid__").cast<uint64_t>() : 0;
+        reference["assetId"] = nativeObj->assetId;
+        reference["assetUUID"] = nativeObj->assetUUID;
         return reference;
     }
 
@@ -55,30 +42,31 @@ namespace {
 
     // Returns None when the referenced asset cannot be loaded
     py::object LoadReference(const nlohmann::json& reference) {
-        uint64_t uuid = reference.value("assetUUID", uint64_t{0});
-        const std::string path = uuid != 0 ? AssetRegistry::GetPathForUUID(uuid).string() : reference.value("path", "");
+        const uint64_t uuid = reference.value("assetUUID", uint64_t{0});
+        const std::string path = AssetRegistry::GetPathForUUID(uuid).string();
 
-        if (path.empty()) {
-            std::cerr << "[ScriptableObject] Referenced asset not found: '" << reference.value("assetId", "") << "'" << std::endl;
-            return py::none();
-        }
+        py::object asset = py::none();
+        if (!path.empty()) asset = DataManager::LoadAsset(path);
 
-        py::object asset = DataManager::LoadAsset(path);
-        if (!asset.is_none()) {
-            if (uuid == 0) uuid = AssetRegistry::GetUUIDForPath(path);
-            asset.attr("__asset_uuid__") = uuid;
+        if (asset.is_none()) {
+            std::cerr << "[ScriptableObject] Referenced asset not found: '" << reference.value("assetId", "")
+                      << "' (UUID " << uuid << ")" << std::endl;
         }
         return asset;
     }
 
-    nlohmann::json ListToJson(const py::list& list) {
+    nlohmann::json ListToJson(const py::list& list, const MissingItems& missingItems) {
         nlohmann::json result = nlohmann::json::array();
-        for (auto handle : list) {
-            py::object item = py::reinterpret_borrow<py::object>(handle);
+        for (size_t i = 0; i < py::len(list); ++i) {
+            py::object item = list[i];
             nlohmann::json itemJson; // null: an empty slot of a list of assets
 
-            if (IsAsset(item)) itemJson = ReferenceToJson(item);
-            else if (!item.is_none() && (IsEnumValue(item) || !SimpleValueToJson(item, itemJson))) {
+            if (item.is_none()) {
+                const auto missing = missingItems.find(i);
+                if (missing != missingItems.end()) itemJson = missing->second;
+            } else if (IsAsset(item)) {
+                itemJson = ReferenceToJson(item);
+            } else if (PythonJson::IsEnumValue(item) || !PythonJson::FromSimpleValue(item, itemJson)) {
                 throw std::runtime_error("a list can only contain assets, numbers, strings and booleans");
             }
             result.push_back(itemJson);
@@ -86,12 +74,17 @@ namespace {
         return result;
     }
 
-    py::list JsonToList(const nlohmann::json& j) {
+    // Fills missingItems with the references that cannot be loaded
+    py::list JsonToList(const nlohmann::json& j, MissingItems& missingItems) {
         py::list result;
-        for (const auto& itemJson : j) {
+        for (size_t i = 0; i < j.size(); ++i) {
+            const nlohmann::json& itemJson = j[i];
             py::object item = py::none();
-            if (IsReference(itemJson)) item = LoadReference(itemJson);
-            else if (!itemJson.is_null() && !JsonToSimpleValue(itemJson, item)) {
+
+            if (IsReference(itemJson)) {
+                item = LoadReference(itemJson);
+                if (item.is_none()) missingItems[i] = itemJson;
+            } else if (!itemJson.is_null() && !PythonJson::ToSimpleValue(itemJson, item)) {
                 throw std::runtime_error("unsupported value in a list");
             }
             result.append(item);
@@ -108,6 +101,19 @@ namespace {
             if (!item.is_none() && !py::hasattr(item, "asset_id")) return false;
         }
         return true;
+    }
+
+    // The items after the removed one move up
+    void RemoveMissingItem(MissingItems& missingItems, size_t removedIndex) {
+        MissingItems shifted;
+        for (const auto& [index, reference] : missingItems) {
+            if (index != removedIndex) shifted[index > removedIndex ? index - 1 : index] = reference;
+        }
+        missingItems = std::move(shifted);
+    }
+
+    std::string GetMissingLabel(const nlohmann::json& reference) {
+        return "(missing) " + reference.value("assetId", "");
     }
 #endif
 }
@@ -230,6 +236,12 @@ void ScriptableObject::OnInspector() {
                 expectedClass = py::str(cls.attr("__name__"));
             }
 
+            // Same thing for a reference that could not be loaded: its value is None
+            if (!expectsAsset && value.is_none() && m_missingReferences.contains(key)) {
+                expectsAsset = true;
+                expectedClass = "ScriptableObject";
+            }
+
             // 2. Enums
             if (py::hasattr(cls, "__members__")) {
                 std::string currentName = py::str(value.attr("name"));
@@ -253,6 +265,7 @@ void ScriptableObject::OnInspector() {
             // 3. Lists of Assets
             else if (py::isinstance<py::list>(value)) {
                 py::list pyList = value.cast<py::list>();
+                MissingItems& missingItems = m_missingListItems[key];
                 
                 std::string headerLabel = key + " (" + expectedClass + " [" + std::to_string(py::len(pyList)) + "])";
                 
@@ -271,6 +284,8 @@ void ScriptableObject::OnInspector() {
                         std::string displayStr = "None";
                         if (!listItem.is_none() && py::hasattr(listItem, "name")) {
                             displayStr = py::str(listItem.attr("name"));
+                        } else if (listItem.is_none() && missingItems.contains(i)) {
+                            displayStr = GetMissingLabel(missingItems.at(i));
                         }
 
                         // Align the remove button to the right
@@ -292,9 +307,8 @@ void ScriptableObject::OnInspector() {
                                         if (!loadedAsset.is_none()) {
                                             std::string droppedClass = py::str(loadedAsset.attr("__class__").attr("__name__"));
                                             if (droppedClass == expectedClass || expectedClass.empty() || expectedClass == "ScriptableObject") {
-                                                UUID assetUUID = AssetRegistry::GetUUIDForPath(droppedPath);
-                                                loadedAsset.attr("__asset_uuid__") = (uint64_t)assetUUID;
                                                 pyList[i] = loadedAsset;
+                                                missingItems.erase(i);
                                             }
                                         }
                                     } catch (...) {}
@@ -314,6 +328,7 @@ void ScriptableObject::OnInspector() {
                     // Remove backwards to avoid index shifting issues
                     for (auto it = toRemove.rbegin(); it != toRemove.rend(); ++it) {
                         pyList.attr("pop")(*it);
+                        RemoveMissingItem(missingItems, *it);
                     }
 
                     ImGui::TreePop();
@@ -323,7 +338,9 @@ void ScriptableObject::OnInspector() {
             else if (expectsAsset) {
                 std::string displayStr = "None";
                 if (!value.is_none() && py::hasattr(value, "name")) {
-                    displayStr = py::str(value.attr("name")); 
+                    displayStr = py::str(value.attr("name"));
+                } else if (value.is_none() && m_missingReferences.contains(key)) {
+                    displayStr = GetMissingLabel(m_missingReferences.at(key));
                 }
 
                 ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4(0.15f, 0.25f, 0.35f, 1.0f));
@@ -342,9 +359,8 @@ void ScriptableObject::OnInspector() {
                                     std::string droppedClass = py::str(loadedAsset.attr("__class__").attr("__name__"));
                                     
                                     if (droppedClass == expectedClass || expectedClass.empty() || expectedClass == "ScriptableObject") {
-                                        UUID assetUUID = AssetRegistry::GetUUIDForPath(droppedPath);
-                                        loadedAsset.attr("__asset_uuid__") = (uint64_t)assetUUID;
                                         pyInstance.attr(key.c_str()) = loadedAsset;
+                                        m_missingReferences.erase(key);
                                     }
                                 }
                             } catch (...) {}
@@ -371,6 +387,10 @@ void ScriptableObject::OnInspector() {
                 if (ImGui::Checkbox(key.c_str(), &v)) pyInstance.attr(key.c_str()) = v;
             }
             // 7. Integers
+            else if (py::isinstance<py::int_>(value) && !PythonJson::IsEditableInt(value)) {
+                const std::string number = py::str(value);
+                ImGui::TextDisabled("%s : %s (too large to edit here)", key.c_str(), number.c_str());
+            }
             else if (py::isinstance<py::int_>(value)) {
                 int v = value.cast<int>();
                 int min = 0, max = 0;
@@ -477,7 +497,7 @@ void ScriptableObject::OnInspector() {
         }
 
     } 
-    catch (const py::error_already_set& e) {
+    catch (const std::exception& e) {
         ImGui::TextColored(ImVec4(1.0f, 0.0f, 0.0f, 1.0f), "Python Introspection Error:");
         ImGui::TextWrapped("%s", e.what());
     }
@@ -504,15 +524,20 @@ nlohmann::json ScriptableObject::Serialize() const {
         try {
             py::object value = py::reinterpret_borrow<py::object>(item.second);
 
-            if (py::isinstance<py::list>(value)) {
-                properties[key] = ListToJson(value.cast<py::list>());
+            if (value.is_none()) {
+                const auto missing = m_missingReferences.find(key);
+                if (missing != m_missingReferences.end()) properties[key] = missing->second;
+            } else if (py::isinstance<py::list>(value)) {
+                const auto missing = m_missingListItems.find(key);
+                properties[key] = ListToJson(value.cast<py::list>(), missing != m_missingListItems.end() ? missing->second : MissingItems{});
             } else if (IsAsset(value)) {
-                properties[key] = ReferenceToJson(value);
-            } else if (IsEnumValue(value)) {
+                const nlohmann::json reference = ReferenceToJson(value);
+                if (!reference.is_null()) properties[key] = reference;
+            } else if (PythonJson::IsEnumValue(value)) {
                 properties[key] = py::str(value.attr("name")).cast<std::string>();
             } else {
                 nlohmann::json valueJson;
-                if (SimpleValueToJson(value, valueJson)) properties[key] = valueJson;
+                if (PythonJson::FromSimpleValue(value, valueJson)) properties[key] = valueJson;
             }
         } catch (const std::exception& e) {
             std::cerr << "[ScriptableObject] " << className << ": variable '" << key << "' is not saved:\n" << e.what() << std::endl;
@@ -528,6 +553,9 @@ void ScriptableObject::Deserialize(const nlohmann::json& j) {
     if (j.contains("name")) name = j["name"].get<std::string>();
     if (j.contains("scriptName")) scriptName = j["scriptName"].get<std::string>();
     if (j.contains("className")) className = j["className"].get<std::string>();
+
+    m_missingReferences.clear();
+    m_missingListItems.clear();
 
     if (!j.contains("properties")) return;
 
@@ -546,18 +574,19 @@ void ScriptableObject::Deserialize(const nlohmann::json& j) {
         // One try per variable: a failure must not lose the next ones
         try {
             if (saved.is_array()) {
-                pyInstance.attr(key.c_str()) = JsonToList(saved);
+                pyInstance.attr(key.c_str()) = JsonToList(saved, m_missingListItems[key]);
             } else if (IsReference(saved)) {
                 py::object asset = LoadReference(saved);
-                if (!asset.is_none()) pyInstance.attr(key.c_str()) = asset;
+                if (asset.is_none()) m_missingReferences[key] = saved;
+                pyInstance.attr(key.c_str()) = asset;
             } else {
                 // The current value tells if the saved string is the name of an enum member
                 py::object currentValue = pyInstance.attr(key.c_str());
                 py::object value;
 
-                if (saved.is_string() && IsEnumValue(currentValue)) {
+                if (saved.is_string() && PythonJson::IsEnumValue(currentValue)) {
                     pyInstance.attr(key.c_str()) = currentValue.attr("__class__").attr(saved.get<std::string>().c_str());
-                } else if (JsonToSimpleValue(saved, value)) {
+                } else if (PythonJson::ToSimpleValue(saved, value)) {
                     pyInstance.attr(key.c_str()) = value;
                 }
             }

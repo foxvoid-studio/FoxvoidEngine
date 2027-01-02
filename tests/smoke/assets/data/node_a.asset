@@ -1,0 +1,13 @@
+{
+    "assetId": "node_a",
+    "name": "Node A",
+    "scriptName": "smoke_data",
+    "className": "SmokeNode",
+    "properties": {
+        "other": {
+            "__is_asset__": true,
+            "assetId": "node_b",
+            "assetUUID": 8215550731234007013
+        }
+    }
+}
