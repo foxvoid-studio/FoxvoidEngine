@@ -17,6 +17,16 @@
                     "zIndex": 0
                 },
                 {
+                    "type": "Camera2d",
+                    "anchor": 0
+                },
+                {
+                    "type": "TextRenderer",
+                    "text": "Fox",
+                    "isHUD": false,
+                    "fontUUID": 8215550731234007020
+                },
+                {
                     "type": "TileMap",
                     "tileSize": [16.0, 16.0],
                     "tileSpacing": 0,

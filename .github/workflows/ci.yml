@@ -67,6 +67,7 @@ jobs:
           xvfb-run -a ../../build/FoxvoidStandalone . --frames 120 2>&1 | tee "$RUNNER_TEMP/smoke.log"
           grep -q "\[SmokeTest\] OK" "$RUNNER_TEMP/smoke.log"
           grep -q "\[TileMap\] Could not load tileset missing_tiles" "$RUNNER_TEMP/smoke.log"
+          grep -q "\[AssetManager\] Loaded Font into VRAM: .*Roboto-Regular.ttf" "$RUNNER_TEMP/smoke.log"
 
       - name: Smoke test fails on a Python error
         working-directory: tests/smoke
@@ -105,6 +106,7 @@ jobs:
           grep -q "\[AssetRegistry\] VFS Mounted" "$RUNNER_TEMP/smoke-pak.log"
           grep -q "\[SmokeTest\] OK" "$RUNNER_TEMP/smoke-pak.log"
           grep -q "\[TileMap\] Could not load tileset missing_tiles" "$RUNNER_TEMP/smoke-pak.log"
+          grep -q "\[AssetManager\] Loaded Font into VRAM: .*Roboto-Regular.ttf" "$RUNNER_TEMP/smoke-pak.log"
 
       # Opens the Project Hub, then closes: covers the editor shutdown order.
       # Runs from the repository root, where the editor finds its fonts.
@@ -225,4 +227,4 @@ jobs:
           grep -q "\[AssetRegistry\] VFS Mounted" "$RUNNER_TEMP/smoke-windows.log"
           grep -q "\[SmokeTest\] OK" "$RUNNER_TEMP/smoke-windows.log"
           grep -q "\[TileMap\] Could not load tileset missing_tiles" "$RUNNER_TEMP/smoke-windows.log"
-          
+          grep -q "\[AssetManager\] Loaded Font into VRAM: .*Roboto-Regular.ttf" "$RUNNER_TEMP/smoke-windows.log"

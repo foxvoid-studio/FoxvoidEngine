@@ -65,8 +65,9 @@ Font AssetManager::GetFont(const std::string& filepath) {
         newFont = LoadFontEx(filepath.c_str(), 128, 0, 250);
     }
 
-    // 3. Verify it loaded correctly (Raylib returns texture ID 0 on failure)
-    if (newFont.texture.id != 0) {
+    // 3. Verify it loaded correctly. Raylib returns texture ID 0 if the file is missing,
+    // and its default font if the file is unreadable: that one must not be filtered or cached here
+    if (newFont.texture.id != 0 && newFont.texture.id != GetFontDefault().texture.id) {
         // Use Bilinear filtering for smooth modern fonts instead of pixelated edges
         SetTextureFilter(newFont.texture, TEXTURE_FILTER_BILINEAR); 
         

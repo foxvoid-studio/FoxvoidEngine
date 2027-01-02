@@ -43,6 +43,12 @@ class Smoke(Component):
         assert self._transform.position.x == 10.0, f"unexpected x: {self._transform.position.x}"
         assert self._transform.position.y == 20.0, f"unexpected y: {self._transform.position.y}"
 
+        camera = self.game_object.get_component(Camera2d)
+        assert camera is not None, "Camera2d not found"
+        assert camera.anchor == Camera2dAnchor.TopLeft, f"unexpected camera anchor: {camera.anchor}"
+
+        # The font of the TextRenderer is checked by the CI, in the log: scripts cannot see if it was loaded
+
         self._check_tile_map()
         self._check_scriptable_object()
         self._check_asset_references()

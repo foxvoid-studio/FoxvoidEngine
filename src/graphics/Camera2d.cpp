@@ -161,6 +161,7 @@ nlohmann::json Camera2d::Serialize() const {
         { "zoom", zoom },
         { "offsetX", offset.x },
         { "offsetY", offset.y },
+        { "anchor", static_cast<int>(anchor) },
         { "isMain", isMain },
         { "bgColor", { backgroundColor.r, backgroundColor.g, backgroundColor.b, backgroundColor.a } },
         { "lerpFactor", lerpFactor },
@@ -176,6 +177,11 @@ void Camera2d::Deserialize(const nlohmann::json& j) {
     zoom = j.value("zoom", 1.0f);
     offset.x = j.value("offsetX", 0.0f);
     offset.y = j.value("offsetY", 0.0f);
+
+    // Scenes saved before this field existed were always loaded with Center
+    const bool isTopLeft = j.contains("anchor") && j["anchor"] == static_cast<int>(Camera2dAnchor::TopLeft);
+    anchor = isTopLeft ? Camera2dAnchor::TopLeft : Camera2dAnchor::Center;
+
     isMain = j.value("isMain", true);
 
     if (j.contains("bgColor") && j["bgColor"].is_array() && j["bgColor"].size() == 4) {

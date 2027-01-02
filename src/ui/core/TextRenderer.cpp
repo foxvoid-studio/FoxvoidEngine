@@ -37,10 +37,10 @@ void TextRenderer::SetFontPath(UUID uuid) {
     if (m_fontUUID != 0) {
         std::string resolvedPath = AssetRegistry::GetPathForUUID(m_fontUUID).string();
         
-        if (!resolvedPath.empty() && std::filesystem::exists(resolvedPath)) {
-            // AssetManager handles the loading and caching automatically
+        if (!resolvedPath.empty()) {
+            // AssetManager reads the disk or data.pak, and returns the default font on failure
             m_customFont = AssetManager::GetFont(resolvedPath);
-            m_isFontLoaded = true;
+            m_isFontLoaded = m_customFont.texture.id != GetFontDefault().texture.id;
         } else {
             std::cerr << "[TextRenderer] Error: Could not resolve UUID " << (uint64_t)m_fontUUID << std::endl;
             m_isFontLoaded = false;

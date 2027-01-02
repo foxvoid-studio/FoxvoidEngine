@@ -173,7 +173,7 @@ Découpé du 0.3. À faire avant le chantier 3.
 
 **Objectif :** réduire la dette qui posera problème plus tard. Chaque point a été repéré lors d'une première lecture et **doit être confirmé** au début du ticket.
 
-**Ce qui bloque le chantier 3 (décidé le 2027-01-01) :** un bug trouvé en route n'est corrigé ici que s'il cause une perte de données ou un plantage, s'il casse un export, ou s'il fausse la comparaison avant/après raylib 6. Les autres vont dans « Plus tard ». Ordre restant : 2.26, 2.32, 2.33, puis 2.25 en dernier.
+**Ce qui bloque le chantier 3 (décidé le 2027-01-01) :** un bug trouvé en route n'est corrigé ici que s'il cause une perte de données ou un plantage, s'il casse un export, ou s'il fausse la comparaison avant/après raylib 6. Les autres vont dans « Plus tard ». Ordre restant : 2.32, 2.33, puis 2.25 en dernier.
 
 ### [x] 2.1 — Hygiène du dépôt
 - ~~Sortir `imgui.ini` et `recent_projects.json` du suivi.~~ Fait au 0.1.
@@ -639,11 +639,17 @@ Découpé du 2.17. Vue de dessus au clavier (Python n'a pas accès à la positio
 - **À confirmer :** `HttpClient` ne marche sans doute pas sur Android, car le manifeste du template n'a pas la permission `INTERNET` (lu dans le code au 2.17).
 - **Fini quand :** la fiche `tests/manual/wave-arena.md` est remplie, et tous les points du chantier 2 sont vérifiés, corrigés ou ont leur ticket (au chantier 2 ou dans « Plus tard », selon la règle du chantier).
 
-### [ ] 2.26 — Police perdue dans les jeux exportés, ancre de caméra non enregistrée
+### [x] 2.26 — Police perdue dans les jeux exportés, ancre de caméra non enregistrée
 Ajouté au 2.17. Deux bugs indépendants, à corriger avant le chantier 3.
 - **Police (confirmé) :** un `TextRenderer` avec une police personnalisée utilise la police par défaut dans un jeu lancé depuis `data.pak`. `TextRenderer::SetFontPath` teste l'existence du fichier avec `std::filesystem::exists`, qui ne voit pas le contenu du `.pak`. Chercher le même test dans les autres composants.
 - **Caméra (lu dans le code) :** `Camera2d::Serialize` n'enregistre pas `anchor`. Le choix « Top Left » est donc perdu à l'enregistrement et au Stop, et son undo est sans effet.
 - **Fini quand :** les deux réglages sont conservés dans un jeu exporté, et le smoke test vérifie la police depuis `data.pak`.
+- **Fait le 2027-01-02.** Les deux causes étaient les bonnes. Notes :
+  - Police : `TextRenderer` laisse `AssetManager::GetFont` lire le disque ou `data.pak`. Aucun autre composant n'avait ce test. L'inspecteur affiche « Using Default Font » si le chargement échoue.
+  - Ajouté au ticket : une police illisible n'est plus prise pour un succès. Avant, `GetFont` mettait en cache la police par défaut de raylib et changeait son filtre.
+  - Caméra : `anchor` est enregistré sous forme d'entier. Absent ou invalide, il vaut `Center`, comme avant. Un choix « Top Left » déjà perdu dans une scène est à refaire.
+  - Smoke test : le script vérifie le chargement de l'ancre. La CI cherche le chargement de la police dans le log (disque, `data.pak`, Windows), car un script ne peut pas le voir.
+  - Vérification, sur une copie du dépôt (Linux, Debug) : smoke test depuis le disque et `data.pak`, échec volontaire, police illisible, aller-retour JSON et undo de l'ancre, stubs, physique, démarrage de l'éditeur, schéma d'architecture. Enregistrement, Stop et undo de l'ancre vérifiés à la main dans l'éditeur. Les builds Windows, Web et Android n'ont pas été lancés.
 
 ### [x] 2.28 — Valeurs perdues au chargement d'un `ScriptableObject`
 Ajouté au 2.27. À corriger avant le 2.25, qui utilise un `ScriptableObject`.
