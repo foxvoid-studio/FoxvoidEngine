@@ -1,0 +1,1799 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Lightweight 2D game engine with Python scripting">
+      
+      
+        <meta name="author" content="Ikigami0513">
+      
+      
+      
+        <link rel="prev" href="../tap-hopper/">
+      
+      
+        <link rel="next" href="../../architecture/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>Platformer - Foxvoid Engine</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/_mkdocstrings.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="deep-purple">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#platformer" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="Foxvoid Engine" class="md-header__button md-logo" aria-label="Foxvoid Engine" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Foxvoid Engine
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Platformer
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+    
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Introduction
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../building/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Building
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../" class="md-tabs__link">
+          
+  
+  
+  Tutorials
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../architecture/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Architecture
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../scripting_api/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Python API Reference
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Foxvoid Engine" class="md-nav__button md-logo" aria-label="Foxvoid Engine" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Foxvoid Engine
+  </label>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Introduction
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../building/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Building
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorials
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Tutorials
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tap-hopper/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tap Hopper
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Platformer
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Platformer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-create-the-project" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Create the project
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-generate-the-images-and-the-sounds" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Generate the images and the sounds
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-prepare-the-map" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Prepare the map
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-paint-the-first-level" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Paint the first level
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-create-the-player" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Create the player
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-follow-the-player" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Follow the player
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-add-the-coins-the-spikes-and-the-door" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. Add the coins, the spikes and the door
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-keep-the-music-and-the-score" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. Keep the music and the score
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-build-the-tower" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. Build the tower
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#going-further" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Going further
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../scripting_api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Python API Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-create-the-project" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Create the project
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-generate-the-images-and-the-sounds" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Generate the images and the sounds
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-prepare-the-map" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Prepare the map
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-paint-the-first-level" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Paint the first level
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-create-the-player" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Create the player
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-follow-the-player" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Follow the player
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-add-the-coins-the-spikes-and-the-door" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. Add the coins, the spikes and the door
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-keep-the-music-and-the-score" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. Keep the music and the score
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-build-the-tower" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. Build the tower
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#going-further" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Going further
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<h1 id="platformer">Platformer</h1>
+<p>In this tutorial, you build a platformer with two levels. A fox runs, jumps, collects coins and avoids the spikes. The first level scrolls to the right, the second one is a tower to climb. The music and the score continue from one level to the other.</p>
+<p>This tutorial goes faster than <a href="../tap-hopper/">Tap Hopper</a>, which explains how to create scripts, actions and prefabs. Start there if you are new to the editor.</p>
+<h2 id="1-create-the-project">1. Create the project</h2>
+<ol>
+<li>In the <strong>Project Hub</strong>, create a project named <code>Platformer</code>. Keep the default resolution, 1280 × 720.</li>
+<li>Open <strong>Settings &gt; Input Settings</strong> and add three actions, then click <strong>Save</strong>:</li>
+</ol>
+<table>
+<thead>
+<tr>
+<th>Action</th>
+<th>Keys</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>left</code></td>
+<td>Left Arrow, A</td>
+</tr>
+<tr>
+<td><code>right</code></td>
+<td>Right Arrow, D</td>
+</tr>
+<tr>
+<td><code>jump</code></td>
+<td>Space, Up Arrow</td>
+</tr>
+</tbody>
+</table>
+<p>Finally, open <strong>Settings &gt; Physics Settings</strong>, set the gravity to <code>0, 1400</code> and click <strong>Save</strong>. The jumps are faster than with the default gravity.</p>
+<h2 id="2-generate-the-images-and-the-sounds">2. Generate the images and the sounds</h2>
+<p>A Python script draws the images and composes the sounds, so there is nothing to download. Save it as <code>make_assets.py</code> <strong>next to <code>project.json</code></strong>, not in <code>assets/scripts</code>: it is a tool, not a part of the game.</p>
+<pre><code class="language-python">&quot;&quot;&quot;Draws the images and composes the sounds of the game. Uses the standard library only.&quot;&quot;&quot;
+
+import math
+import random
+import struct
+import wave
+import zlib
+from pathlib import Path
+
+ASSETS = Path(__file__).resolve().parent / &quot;assets&quot;
+SAMPLE_RATE = 22050
+
+ORANGE, DARK, WHITE = (235, 125, 45), (60, 40, 40), (250, 240, 225)
+GREEN, DIRT, DARK_DIRT = (95, 180, 80), (135, 90, 60), (110, 72, 48)
+STONE, DARK_STONE, SHADOW = (130, 135, 150), (95, 100, 115), (50, 52, 70)
+GOLD, LIGHT_GOLD, RED = (245, 190, 50), (255, 230, 130), (220, 60, 70)
+
+
+class Image:
+    &quot;&quot;&quot;A small RGBA canvas.&quot;&quot;&quot;
+
+    def __init__(self, width, height):
+        self.width, self.height = width, height
+        self.pixels = [[(0, 0, 0, 0)] * width for _ in range(height)]
+
+    def fill(self, is_inside, color):
+        &quot;&quot;&quot;Colors the pixels whose center is inside a shape.&quot;&quot;&quot;
+        for y in range(self.height):
+            for x in range(self.width):
+                if is_inside(x + 0.5, y + 0.5):
+                    self.pixels[y][x] = (*color, 255)
+
+    def rect(self, left, top, width, height, color):
+        self.fill(lambda x, y: left &lt;= x &lt; left + width and top &lt;= y &lt; top + height, color)
+
+    def ellipse(self, center_x, center_y, radius_x, radius_y, color):
+        self.fill(lambda x, y: ((x - center_x) / radius_x) ** 2 + ((y - center_y) / radius_y) ** 2 &lt;= 1, color)
+
+    def spike(self, left, top, width, height, color):
+        &quot;&quot;&quot;A triangle that points up.&quot;&quot;&quot;
+        middle = left + width / 2
+        self.fill(lambda x, y: top &lt;= y &lt; top + height
+                  and abs(x - middle) &lt;= (y - top) / height * width / 2, color)
+
+    def paste(self, image, left, top=0):
+        for y, row in enumerate(image.pixels):
+            self.pixels[top + y][left:left + image.width] = row
+
+    def save(self, name):
+        def chunk(kind, data):
+            return struct.pack(&quot;&gt;I&quot;, len(data)) + kind + data + struct.pack(&quot;&gt;I&quot;, zlib.crc32(kind + data))
+
+        rows = b&quot;&quot;.join(b&quot;\0&quot; + bytes(value for pixel in row for value in pixel) for row in self.pixels)
+        header = struct.pack(&quot;&gt;IIBBBBB&quot;, self.width, self.height, 8, 6, 0, 0, 0)
+        path = ASSETS / &quot;textures&quot; / name
+        path.write_bytes(b&quot;\x89PNG\r\n\x1a\n&quot; + chunk(b&quot;IHDR&quot;, header)
+                         + chunk(b&quot;IDAT&quot;, zlib.compress(rows)) + chunk(b&quot;IEND&quot;, b&quot;&quot;))
+
+
+def save_strip(name, frames):
+    &quot;&quot;&quot;Puts the frames of an animation side by side.&quot;&quot;&quot;
+    strip = Image(sum(frame.width for frame in frames), frames[0].height)
+    for index, frame in enumerate(frames):
+        strip.paste(frame, index * frame.width)
+    strip.save(name)
+
+
+def save_tileset(name, tiles):
+    &quot;&quot;&quot;Puts the tiles side by side, with a gap of 2 pixels. Each tile spreads its edges
+    into the gap, so that its neighbor never shows when the camera moves.&quot;&quot;&quot;
+    tileset = Image(len(tiles) * 34 - 2, 32)
+    for index, tile in enumerate(tiles):
+        left = index * 34
+        tileset.paste(tile, left)
+        for y in range(32):
+            if index &gt; 0:
+                tileset.pixels[y][left - 1] = tile.pixels[y][0]
+            if index &lt; len(tiles) - 1:
+                tileset.pixels[y][left + 32] = tile.pixels[y][31]
+    tileset.save(name)
+
+
+def fox(bounce=0, legs=(0, 0), tail=0):
+    &quot;&quot;&quot;One pose of the player, looking to the right.&quot;&quot;&quot;
+    image = Image(32, 32)
+    image.ellipse(6, 20 + bounce + tail, 5, 3, ORANGE)
+    image.ellipse(3, 20 + bounce + tail, 2, 2, WHITE)
+    for leg_x, move in zip((11, 18), legs):
+        image.rect(leg_x + move, 25, 4, 7, DARK)
+    image.ellipse(16, 20 + bounce, 8, 7, ORANGE)
+    image.ellipse(19, 22 + bounce, 4, 4, WHITE)
+    image.spike(13, 2 + bounce, 6, 8, ORANGE)
+    image.spike(21, 2 + bounce, 6, 8, ORANGE)
+    image.ellipse(20, 12 + bounce, 8, 6, ORANGE)
+    image.ellipse(25, 14 + bounce, 4, 3, WHITE)
+    image.rect(21, 10 + bounce, 2, 3, DARK)
+    image.rect(28, 13 + bounce, 2, 2, DARK)
+    return image
+
+
+def coin(radius_x):
+    image = Image(24, 24)
+    image.ellipse(12, 12, radius_x, 10, GOLD)
+    image.ellipse(12, 12, max(radius_x - 3, 1), 7, LIGHT_GOLD)
+    return image
+
+
+def dirt(has_grass):
+    image = Image(32, 32)
+    image.rect(0, 0, 32, 32, DIRT)
+    for x, y in ((5, 14), (20, 11), (12, 23), (25, 26)):
+        image.rect(x, y, 4, 3, DARK_DIRT)
+    if has_grass:
+        image.rect(0, 0, 32, 6, GREEN)
+        for x in range(0, 32, 8):
+            image.rect(x, 6, 4, 3, GREEN)
+    return image
+
+
+def bricks(color, joint):
+    image = Image(32, 32)
+    image.rect(0, 0, 32, 32, color)
+    for y, x in ((0, 0), (16, 16)):
+        image.rect(0, y, 32, 2, joint)
+        image.rect(x, y, 2, 16, joint)
+    return image
+
+
+def cloud():
+    image = Image(32, 32)
+    for x, y, radius in ((9, 19, 7), (17, 15, 9), (25, 20, 6)):
+        image.ellipse(x, y, radius, radius * 0.8, WHITE)
+    return image
+
+
+def bush():
+    image = Image(32, 32)
+    for x, y, radius in ((8, 25, 7), (17, 21, 10), (26, 26, 6)):
+        image.ellipse(x, y, radius, 32 - y, GREEN)
+    return image
+
+
+def flower():
+    image = Image(32, 32)
+    image.rect(15, 18, 2, 14, GREEN)
+    for x, y in ((12, 14), (20, 14), (16, 10), (16, 18)):
+        image.ellipse(x, y, 4, 4, RED)
+    image.ellipse(16, 14, 3, 3, GOLD)
+    return image
+
+
+def spikes():
+    image = Image(64, 16)
+    for x in range(0, 64, 16):
+        image.spike(x, 0, 16, 16, STONE)
+        image.spike(x + 5, 0, 6, 6, WHITE)
+    return image
+
+
+def door():
+    image = Image(32, 64)
+    image.ellipse(16, 16, 16, 16, DARK_STONE)
+    image.rect(0, 16, 32, 48, DARK_STONE)
+    image.ellipse(16, 17, 12, 12, DIRT)
+    image.rect(4, 17, 24, 47, DIRT)
+    image.rect(15, 6, 2, 58, DARK_DIRT)
+    image.ellipse(22, 38, 2, 2, GOLD)
+    return image
+
+
+def tone(start, end, duration, volume=0.4):
+    &quot;&quot;&quot;A soft note that slides from one frequency to another, in Hz, and fades out.&quot;&quot;&quot;
+    count = int(duration * SAMPLE_RATE)
+    samples, phase = [], 0.0
+    for i in range(count):
+        progress = i / count
+        phase += (start + (end - start) * progress) / SAMPLE_RATE
+        value = math.sin(math.tau * phase) + 0.3 * math.sin(3 * math.tau * phase)
+        attack = min(1.0, i / 100)
+        samples.append(value * volume * attack * (1.0 - progress))
+    return samples
+
+
+def noise(duration, volume=0.3):
+    count = int(duration * SAMPLE_RATE)
+    return [random.uniform(-volume, volume) * (1.0 - i / count) for i in range(count)]
+
+
+def music():
+    &quot;&quot;&quot;Four phrases of 4 seconds. Each one is higher than the previous one,
+    so that you hear at once if the music starts again.&quot;&quot;&quot;
+    samples = [0.0] * (16 * SAMPLE_RATE)
+    melody = (0, 4, 7, 12, 9, 7, 4, 2)
+    for beat in range(64):
+        phrase = beat // 16
+        note = melody[beat % 8] + (0, 2, 5, 7)[phrase]
+        notes = [tone(262 * 2 ** (note / 12), 262 * 2 ** (note / 12), 0.24, 0.15)]
+        if beat % 4 == 0:
+            bass = 131 * 2 ** ((0, 2, 5, 7)[phrase] / 12)
+            notes.append(tone(bass, bass, 0.9, 0.25))
+        first = beat * SAMPLE_RATE // 4
+        for sound in notes:
+            for i, value in enumerate(sound[:len(samples) - first]):
+                samples[first + i] += value
+    return samples
+
+
+def save_sound(name, samples):
+    data = [int(max(-1.0, min(1.0, value)) * 32767) for value in samples]
+    with wave.open(str(ASSETS / &quot;audio&quot; / name), &quot;wb&quot;) as file:
+        file.setnchannels(1)
+        file.setsampwidth(2)
+        file.setframerate(SAMPLE_RATE)
+        file.writeframes(struct.pack(f&quot;&lt;{len(data)}h&quot;, *data))
+
+
+def main():
+    # The same seed gives the same files every time
+    random.seed(1)
+    (ASSETS / &quot;textures&quot;).mkdir(parents=True, exist_ok=True)
+    (ASSETS / &quot;audio&quot;).mkdir(parents=True, exist_ok=True)
+
+    run = [fox(0, (-3, 3)), fox(-1, (0, 0), 1), fox(0, (3, -3)), fox(-1, (0, 0), 1)]
+    save_strip(&quot;player.png&quot;, [fox(), fox(1, tail=1), *run, fox(-1, (-2, 4), 3), fox(0, (-4, 2), -3)])
+    save_strip(&quot;coin.png&quot;, [coin(radius) for radius in (10, 7, 4, 1.5, 4, 7)])
+    save_tileset(&quot;terrain.png&quot;, [dirt(True), dirt(False), bricks(STONE, DARK_STONE), bricks(DARK_STONE, SHADOW)])
+    save_tileset(&quot;decor.png&quot;, [cloud(), bush(), flower(), bricks(SHADOW, (42, 44, 60))])
+    spikes().save(&quot;spikes.png&quot;)
+    door().save(&quot;door.png&quot;)
+
+    save_sound(&quot;jump.wav&quot;, tone(300, 620, 0.16))
+    save_sound(&quot;coin.wav&quot;, tone(990, 990, 0.07) + tone(1320, 1320, 0.22))
+    save_sound(&quot;hurt.wav&quot;, [a + b for a, b in zip(tone(420, 90, 0.35), noise(0.35))])
+    save_sound(&quot;goal.wav&quot;, tone(523, 523, 0.12) + tone(659, 659, 0.12) + tone(784, 784, 0.4))
+    save_sound(&quot;music.wav&quot;, music())
+    print(f&quot;Assets written to {ASSETS}&quot;)
+
+
+if __name__ == &quot;__main__&quot;:
+    main()
+</code></pre>
+<p>Run it once, from the folder of the project:</p>
+<pre><code class="language-bash">python3 make_assets.py
+</code></pre>
+<p>The <strong>Project</strong> panel now shows six images in <code>textures</code> and five sounds in <code>audio</code>.</p>
+<h2 id="3-prepare-the-map">3. Prepare the map</h2>
+<p>A <strong>TileMap</strong> draws a level with small square images, and its solid layers stop the player.</p>
+<ol>
+<li>Add a Game Object named <code>Level</code>, with a <code>Transform2d</code> at <code>0, 0</code> and a <code>TileMap</code>. The position is the top left corner of the map.</li>
+<li>Set <strong>Tile Spacing</strong> to <code>2</code>. Do it <strong>before</strong> the next step: the images have a gap of 2 pixels between their tiles, and the engine counts the tiles when it loads an image.</li>
+<li>Set <strong>Grid Width</strong> to <code>60</code> and <strong>Grid Height</strong> to <code>23</code>.</li>
+<li>Drag <code>terrain.png</code> onto <strong>Drop new Tileset Image here</strong>, then <code>decor.png</code>.</li>
+<li>Under <strong>Layers</strong>, click <strong>Add Layer</strong>. Name this second layer <code>Ground</code> and check <strong>Solid</strong>. The first one, <code>Background</code>, stays not solid.</li>
+<li>Open <strong>File &gt; Save Scene as...</strong> and save the scene as <code>level_1</code>.</li>
+</ol>
+<p><strong>Note:</strong> <strong>Ctrl+Z</strong> does not undo the changes made under <strong>Layers</strong>, and undoing an older step, such as the size of the grid, can remove the new layer. Save once the layers are ready.</p>
+<h2 id="4-paint-the-first-level">4. Paint the first level</h2>
+<p>Select <code>Level</code>. In the <strong>Tile Palette</strong> panel, choose a layer, a tileset and a tile, then paint in the <strong>Scene View</strong>. The <strong>Rectangle</strong> tool is the fastest for the ground and the walls. With a right-click drag, you copy an area and the <strong>Stamp</strong> tool pastes it.</p>
+<p>Here is the map. Each character is one tile:</p>
+<pre><code class="language-text">W..........................................................W
+W..........................................................W
+W..........................................................W
+W..........................................................W
+W..........................................................W
+W..........................................................W
+W..........................................................W
+W..........................................................W
+W..........................................................W
+W..........................................................W
+W..........................................................W
+W..........................................................W
+W..........................................................W
+W........................................oo.....o.o........W
+W....................o..................WWWW..WWWWW........W
+W............o......WWW.....oo..........WWWW...............W
+W...................WWW.................WWWW...............W
+W..P....o.o.........WWW..o........^^..o.WWWW...^^.......D..W
+############...############....#############################
+############...############....#############################
+############...############....#############################
+############...############....#############################
+############...############....#############################
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Character</th>
+<th>Layer</th>
+<th>What to paint</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>#</code></td>
+<td><code>Ground</code></td>
+<td><code>terrain</code>: grass on the top row, dirt below</td>
+</tr>
+<tr>
+<td><code>W</code></td>
+<td><code>Ground</code></td>
+<td><code>terrain</code>: light bricks</td>
+</tr>
+<tr>
+<td><code>P</code>, <code>o</code>, <code>^^</code>, <code>D</code></td>
+<td>None</td>
+<td>Player, coins, spikes and door: you add them later</td>
+</tr>
+</tbody>
+</table>
+<p>Then add clouds, bushes and flowers from <code>decor</code> on the <code>Background</code> layer, where you like.</p>
+<p>You do not have to copy the map exactly, but keep these limits. The player jumps a little more than 4 tiles high and about 6 tiles far:</p>
+<ul>
+<li>no wall higher than <strong>4 tiles</strong>;</li>
+<li>no hole wider than <strong>5 tiles</strong>.</li>
+</ul>
+<h2 id="5-create-the-player">5. Create the player</h2>
+<p>Add a Game Object named <code>Player</code>. Set its <strong>Tag</strong> to <code>Player</code> too, because the coins and the door check it. Then add these components:</p>
+<table>
+<thead>
+<tr>
+<th>Component</th>
+<th>Values</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Transform2d</code></td>
+<td>Position <code>112, 560</code>, Z-Index <code>2</code></td>
+</tr>
+<tr>
+<td><code>SpriteSheetRenderer</code></td>
+<td>Texture <code>player.png</code>, Columns <code>8</code>, Rows <code>1</code></td>
+</tr>
+<tr>
+<td><code>RectCollider</code></td>
+<td>Size <code>20, 28</code>, Offset <code>0, 2</code></td>
+</tr>
+<tr>
+<td><code>RigidBody2d</code></td>
+<td>Default values</td>
+</tr>
+<tr>
+<td><code>Animator2d</code></td>
+<td>No animation: the script adds them</td>
+</tr>
+<tr>
+<td><code>ScriptComponent</code></td>
+<td><code>Player.py</code>, below</td>
+</tr>
+</tbody>
+</table>
+<pre><code class="language-python">from typing import Optional
+
+from foxvoid import *
+
+
+class Player(Component):
+    &quot;&quot;&quot;Runs, jumps, and goes back to the start of the level when it is hurt.&quot;&quot;&quot;
+
+    def __init__(self):
+        super().__init__()
+        self.speed = 240.0
+        self.jump_speed = 620.0
+        self.max_fall_speed = 900.0
+        self.fall_limit = 900.0
+        # A jump still works a little after an edge, and a little before the landing
+        self.coyote_time = 0.1
+        self.jump_buffer = 0.1
+
+        self._transform: Optional[Transform2d] = None
+        self._body: Optional[RigidBody2d] = None
+        self._animator: Optional[Animator2d] = None
+        self._start_x = 0.0
+        self._start_y = 0.0
+        self._side = &quot;right&quot;
+        self._ground_timer = 0.0
+        self._jump_timer = 0.0
+        self._is_hurt = False
+        self._is_finished = False
+
+    def start(self):
+        self._transform = self.game_object.get_component(Transform2d)
+        self._body = self.game_object.get_component(RigidBody2d)
+        self._animator = self.game_object.get_component(Animator2d)
+        self._start_x = self._transform.position.x
+        self._start_y = self._transform.position.y
+
+        # The images look to the right: flip them for the left
+        for side, flip_x in ((&quot;right&quot;, False), (&quot;left&quot;, True)):
+            self._animator.add_animation(f&quot;idle_{side}&quot;, [0, 1], 0.4, LoopMode.Loop, flip_x)
+            self._animator.add_animation(f&quot;run_{side}&quot;, [2, 3, 4, 5], 0.09, LoopMode.Loop, flip_x)
+            self._animator.add_animation(f&quot;jump_{side}&quot;, [6], 0.1, LoopMode.Loop, flip_x)
+            self._animator.add_animation(f&quot;fall_{side}&quot;, [7], 0.1, LoopMode.Loop, flip_x)
+
+        EventBus.subscribe(&quot;level_completed&quot;, self.on_level_completed)
+
+    def update(self, delta_time: float):
+        if self._is_hurt or self._transform.position.y &gt; self.fall_limit:
+            self.respawn()
+
+        direction = 0
+        if not self._is_finished:
+            direction = Input.is_action_down(&quot;right&quot;) - Input.is_action_down(&quot;left&quot;)
+            self.update_jump(delta_time)
+
+        self._body.velocity.x = direction * self.speed
+        self._body.velocity.y = min(self._body.velocity.y, self.max_fall_speed)
+        self.update_animation(direction)
+
+    def update_jump(self, delta_time: float):
+        # is_grounded only changes at the next physics step, so it is still true just after a jump
+        is_grounded = self._body.is_grounded and self._body.velocity.y &gt;= 0.0
+        self._ground_timer = self.coyote_time if is_grounded else self._ground_timer - delta_time
+        self._jump_timer = self.jump_buffer if Input.is_action_pressed(&quot;jump&quot;) else self._jump_timer - delta_time
+
+        if self._ground_timer &gt; 0.0 and self._jump_timer &gt; 0.0:
+            self._ground_timer = 0.0
+            self._jump_timer = 0.0
+            self._body.velocity.y = -self.jump_speed
+            EventBus.publish_empty(&quot;player_jumped&quot;)
+        elif self._body.velocity.y &lt; -self.jump_speed * 0.4 and not Input.is_action_down(&quot;jump&quot;):
+            # The key is released early: the jump is shorter
+            self._body.velocity.y = -self.jump_speed * 0.4
+
+    def update_animation(self, direction: int):
+        if direction != 0:
+            self._side = &quot;right&quot; if direction &gt; 0 else &quot;left&quot;
+
+        if self._ground_timer &gt; 0.0:
+            state = &quot;run&quot; if direction != 0 else &quot;idle&quot;
+        else:
+            state = &quot;jump&quot; if self._body.velocity.y &lt; 0.0 else &quot;fall&quot;
+        self._animator.play(f&quot;{state}_{self._side}&quot;)
+
+    def respawn(self):
+        self._is_hurt = False
+        self._transform.position = Vector2(self._start_x, self._start_y)
+        self._body.velocity = Vector2(0.0, 0.0)
+        EventBus.publish_empty(&quot;player_died&quot;)
+
+    def on_collision(self, collision: Collision2D):
+        # other is None when the player touches the TileMap
+        if collision.other and collision.other.tag == &quot;Hazard&quot; and not self._is_finished:
+            self._is_hurt = True
+
+    def on_level_completed(self, payload):
+        self._is_finished = True
+</code></pre>
+<p>Some details make the jump pleasant:</p>
+<ul>
+<li><code>coyote_time</code> and <code>jump_buffer</code> forgive a key pressed a little too late or too early.</li>
+<li>A short press gives a small jump, a long press gives a high one.</li>
+<li><code>update</code> reads the keys and changes the velocity. The physics engine moves the body: never move a dynamic body with its position, except to teleport it, as <code>respawn</code> does.</li>
+</ul>
+<p>Click <strong>PLAY</strong> and run to the first wall. Jump while you hold the key toward it: the wall stops the fox but does not slow the jump down.</p>
+<h2 id="6-follow-the-player">6. Follow the player</h2>
+<p>Add a Game Object named <code>Main Camera</code>, with these components <strong>in this order</strong>. The script must move the object before <code>Camera2d</code> reads its position:</p>
+<ol>
+<li>a <code>Transform2d</code>;</li>
+<li>a <code>ScriptComponent</code> with <code>CameraFollow.py</code>;</li>
+<li>a <code>Camera2d</code> with a light blue <strong>Background Color</strong> and a <strong>Lerp Factor</strong> of <code>6</code>.</li>
+</ol>
+<pre><code class="language-python">from typing import Optional
+
+from foxvoid import *
+
+
+class CameraFollow(Component):
+    &quot;&quot;&quot;Keeps this object on the player.&quot;&quot;&quot;
+
+    def __init__(self):
+        super().__init__()
+        self._transform: Optional[Transform2d] = None
+        self._target: Optional[Transform2d] = None
+
+    def start(self):
+        self._transform = self.game_object.get_component(Transform2d)
+        self._target = Scene.find_object_by_name(&quot;Player&quot;).get_component(Transform2d)
+
+    def late_update(self, delta_time: float):
+        self._transform.position = self._target.get_global_position()
+</code></pre>
+<p><code>late_update</code> runs after the physics, with the positions displayed on screen. This keeps the movement smooth, whatever the framerate.</p>
+<p>Now check <strong>Use World Bounds</strong> and click <strong>Auto-Calculate from Scene</strong>. The bounds become <code>0, 0, 1920, 736</code>, the size of the map: the camera never shows what is outside.</p>
+<h2 id="7-add-the-coins-the-spikes-and-the-door">7. Add the coins, the spikes and the door</h2>
+<p>Create three objects:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th><code>Coin</code></th>
+<th><code>Spikes</code></th>
+<th><code>Goal</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Tag</td>
+<td><code>Untagged</code></td>
+<td><code>Hazard</code></td>
+<td><code>Untagged</code></td>
+</tr>
+<tr>
+<td><code>Transform2d</code></td>
+<td>Z-Index <code>1</code></td>
+<td>Z-Index <code>1</code></td>
+<td>Z-Index <code>1</code></td>
+</tr>
+<tr>
+<td>Image</td>
+<td><code>SpriteSheetRenderer</code>: <code>coin.png</code>, Columns <code>6</code>, Rows <code>1</code></td>
+<td><code>SpriteRenderer</code>: <code>spikes.png</code></td>
+<td><code>SpriteRenderer</code>: <code>door.png</code></td>
+</tr>
+<tr>
+<td>Animation</td>
+<td><code>Animation2d</code>: Frames <code>0, 1, 2, 3, 4, 5</code>, Speed <code>0.1</code></td>
+<td>None</td>
+<td>None</td>
+</tr>
+<tr>
+<td>Collider</td>
+<td><code>CircleCollider</code>: Radius <code>10</code>, <strong>Is Trigger</strong> on</td>
+<td><code>RectCollider</code>: Size <code>56, 10</code>, Offset <code>0, 3</code>, <strong>Is Trigger</strong> on</td>
+<td><code>RectCollider</code>: Size <code>16, 56</code>, <strong>Is Trigger</strong> on</td>
+</tr>
+<tr>
+<td><code>ScriptComponent</code></td>
+<td><code>Coin.py</code></td>
+<td>None: the player checks the tag</td>
+<td><code>Goal.py</code></td>
+</tr>
+</tbody>
+</table>
+<pre><code class="language-python">from foxvoid import *
+
+
+class Coin(Component):
+    &quot;&quot;&quot;Gives one point to the player, then disappears.&quot;&quot;&quot;
+
+    def on_collision(self, collision: Collision2D):
+        if collision.other and collision.other.tag == &quot;Player&quot;:
+            EventBus.publish_empty(&quot;coin_collected&quot;)
+            self.game_object.destroy()
+</code></pre>
+<pre><code class="language-python">from foxvoid import *
+
+
+class Goal(Component):
+    &quot;&quot;&quot;Ends the level when the player touches it.&quot;&quot;&quot;
+
+    def __init__(self):
+        super().__init__()
+        self.next_scene = &quot;assets/scenes/level_2.scene&quot;
+        self.is_last_level = False
+
+        self._is_reached = False
+
+    def on_collision(self, collision: Collision2D):
+        # Called at each physics step while the player touches the door
+        if self._is_reached or not collision.other or collision.other.tag != &quot;Player&quot;:
+            return
+
+        self._is_reached = True
+        EventBus.publish(&quot;level_completed&quot;, {
+            &quot;next_scene&quot;: self.next_scene,
+            &quot;is_last_level&quot;: self.is_last_level,
+        })
+</code></pre>
+<p>A trigger also reports the solid tiles that it touches. In that case, <code>collision.other</code> is <code>None</code>, so both scripts check it first.</p>
+<p>For each object, right-click it in the <strong>Hierarchy</strong> and choose <strong>Save as Prefab</strong>, then delete it. Now drag the prefabs from the <strong>Project</strong> panel onto the name of the scene in the <strong>Hierarchy</strong>, and place them:</p>
+<table>
+<thead>
+<tr>
+<th>Prefab</th>
+<th>Positions</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Coin</code></td>
+<td>On each <code>o</code> of the map, with the gizmo</td>
+</tr>
+<tr>
+<td><code>Spikes</code></td>
+<td><code>1120, 568</code> and <code>1536, 568</code></td>
+</tr>
+<tr>
+<td><code>Goal</code></td>
+<td><code>1808, 544</code></td>
+</tr>
+</tbody>
+</table>
+<p>To calculate a position, the center of the tile in column <code>c</code> and row <code>r</code> is <code>c * 32 + 16, r * 32 + 16</code>. Both start at 0.</p>
+<p>Save the scene. In <strong>PLAY</strong>, the coins disappear and the spikes send the fox back to the start. The door does nothing yet, except stop the player: it waits for a game manager.</p>
+<h2 id="8-keep-the-music-and-the-score">8. Keep the music and the score</h2>
+<p>A change of scene destroys all the objects, except those of the <strong>persistent scene</strong>. It is the <strong>Persistent</strong> node of the <strong>Hierarchy</strong>. <a href="../../scripting_api/#keeping-objects-between-scenes">The API reference</a> explains it in detail.</p>
+<ol>
+<li>Right-click <strong>Persistent</strong>, choose <strong>Add Game Object</strong> and name the object <code>Game Manager</code>.</li>
+<li>Add an <code>AudioSource</code>. Drag <code>music.wav</code> onto <strong>Music Path</strong>, keep <strong>Play on Start</strong> on and set the <strong>Volume</strong> to <code>0.5</code>.</li>
+<li>Under <strong>Sound Effects (SFX)</strong>, drag <code>jump.wav</code> onto <strong>Path</strong>, check that the name is <code>jump</code>, then click <strong>Add SFX</strong>. Do the same for <code>coin</code>, <code>hurt</code> and <code>goal</code>.</li>
+<li>Add a <code>ScriptComponent</code> with this script:</li>
+</ol>
+<pre><code class="language-python">from typing import Optional
+
+from foxvoid import *
+
+
+class GameManager(Component):
+    &quot;&quot;&quot;Lives in the persistent scene: score, sounds, and changes of level.&quot;&quot;&quot;
+
+    def __init__(self):
+        super().__init__()
+        self.restart_delay = 0.6
+
+        self._audio: Optional[AudioSource] = None
+        self._score_text: Optional[TextRenderer] = None
+        self._message_text: Optional[TextRenderer] = None
+        self._score = 0
+        self._deaths = 0
+        self._first_scene = &quot;&quot;
+        self._timer = 0.0
+
+    def start(self):
+        self._audio = self.game_object.get_component(AudioSource)
+        self._score_text = Scene.find_object_by_name(&quot;Score&quot;).get_component(TextRenderer)
+        self._message_text = Scene.find_object_by_name(&quot;Message&quot;).get_component(TextRenderer)
+        self._message_text.text = &quot;&quot;
+        self.update_score()
+
+        EventBus.subscribe(&quot;player_jumped&quot;, self.on_player_jumped)
+        EventBus.subscribe(&quot;player_died&quot;, self.on_player_died)
+        EventBus.subscribe(&quot;coin_collected&quot;, self.on_coin_collected)
+        EventBus.subscribe(&quot;level_completed&quot;, self.on_level_completed)
+
+    def update(self, delta_time: float):
+        # Only set at the end of the game
+        if not self._first_scene:
+            return
+
+        self._timer += delta_time
+        if self._timer &gt;= self.restart_delay and Input.is_action_pressed(&quot;jump&quot;):
+            self._score = 0
+            self._deaths = 0
+            self._message_text.text = &quot;&quot;
+            self.update_score()
+            SceneManager.load_scene(self._first_scene)
+            self._first_scene = &quot;&quot;
+
+    def update_score(self):
+        self._score_text.text = str(self._score)
+
+    def on_player_jumped(self, payload):
+        self._audio.play_sfx(&quot;jump&quot;)
+
+    def on_player_died(self, payload):
+        self._deaths += 1
+        self._audio.play_sfx(&quot;hurt&quot;)
+
+    def on_coin_collected(self, payload):
+        self._score += 1
+        self._audio.play_sfx(&quot;coin&quot;)
+        self.update_score()
+
+    def on_level_completed(self, payload):
+        self._audio.play_sfx(&quot;goal&quot;)
+
+        if payload[&quot;is_last_level&quot;]:
+            self._first_scene = payload[&quot;next_scene&quot;]
+            self._timer = 0.0
+            self._message_text.text = (
+                f&quot;You win!\nCoins: {self._score}\nDeaths: {self._deaths}\nJump to play again&quot;
+            )
+        else:
+            SceneManager.load_scene(payload[&quot;next_scene&quot;])
+</code></pre>
+<p>The player, the coins and the door only publish events. They know nothing about the score or the sounds, and they also work without this object.</p>
+<p>Now create the HUD. Add three Game Objects with the <strong>+ Add Game Object</strong> button, then drag each one onto <strong>Persistent</strong>:</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th><code>Coin Icon</code></th>
+<th><code>Score</code></th>
+<th><code>Message</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>RectTransform</code> Position</td>
+<td><code>24, 24</code></td>
+<td><code>76, 24</code></td>
+<td><code>0, 0</code></td>
+</tr>
+<tr>
+<td>Size</td>
+<td><code>40, 40</code></td>
+<td><code>100, 40</code></td>
+<td><code>420, 200</code></td>
+</tr>
+<tr>
+<td>Anchor</td>
+<td><code>0, 0</code></td>
+<td><code>0, 0</code></td>
+<td><code>0.5, 0.5</code></td>
+</tr>
+<tr>
+<td>Pivot</td>
+<td><code>0, 0</code></td>
+<td><code>0, 0</code></td>
+<td><code>0.5, 0.5</code></td>
+</tr>
+<tr>
+<td>Second component</td>
+<td><code>SpriteSheetRenderer</code>: <code>coin.png</code>, Columns <code>6</code>, Rows <code>1</code>, <strong>Is HUD</strong> on</td>
+<td><code>TextRenderer</code>: Text <code>0</code>, Font Size <code>40</code>, white</td>
+<td><code>TextRenderer</code>: no text, Font Size <code>48</code>, white</td>
+</tr>
+</tbody>
+</table>
+<p>Press <strong>Ctrl+S</strong>. The editor creates <code>assets/scenes/persistent.scene</code> and adds it to <code>project.json</code>.</p>
+<p><strong>Note:</strong> The console shows <code>No Transform2d found!</code> for the coin icon. You can ignore it: an element of the HUD uses its <code>RectTransform</code>.</p>
+<h2 id="9-build-the-tower">9. Build the tower</h2>
+<p>The second level starts as a copy of the first one, which keeps the camera, the player and the layers.</p>
+<ol>
+<li>Save <code>level_1</code>, then open <strong>File &gt; Save Scene as...</strong> and save it as <code>level_2</code>. You now edit the copy: check the name in the <strong>Hierarchy</strong>.</li>
+<li>Select <code>Level</code>. Set the grid to <code>1</code> × <code>1</code>, which erases the tiles, then to <code>40</code> × <code>45</code>.</li>
+<li>On the <code>Background</code> layer, choose the dark wall of <code>decor</code> and click in the map with the <strong>Bucket</strong> tool.</li>
+<li>On the <code>Ground</code> layer, paint the tower with the light bricks, for <code>#</code> and <code>W</code>:</li>
+</ol>
+<pre><code class="language-text">WW....................................WW
+WW....................................WW
+WW....................................WW
+WW....................................WW
+WW..........................WW........WW
+WW..........................WW........WW
+WW..........................WW..^^..D.WW
+WW....................WWWWWWWWWWWWWWWWWW
+WW....................................WW
+WW...............o....................WW
+WW.............WWWWW..................WW
+WW....................................WW
+WW........o...........................WW
+WW.......WWWW.........................WW
+WW....................................WW
+WW....................................WW
+WW.o.o................................WW
+WWWWWWWW..............................WW
+WW....................................WW
+WW..........o.........................WW
+WW........WWWWW.......................WW
+WW....................................WW
+WW.................o..................WW
+WW...............WWWWW................WW
+WW....................................WW
+WW.........................o..........WW
+WW.......................WWWWW........WW
+WW....................................WW
+WW....................................WW
+WW................................o.o.WW
+WW.............................WWWWWWWWW
+WW....................................WW
+WW........................o...........WW
+WW......................WWWWW.........WW
+WW....................................WW
+WW.................o..................WW
+WW...............WWWWW................WW
+WW....................................WW
+WW..........o.........................WW
+WW........WWWWW.......................WW
+WW....................................WW
+WW..P...............^^........^^......WW
+########################################
+########################################
+########################################
+</code></pre>
+<p>Now move the objects. Drop one more <code>Spikes</code> prefab, and place the coins on each <code>o</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Object</th>
+<th>Positions</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Player</code></td>
+<td><code>144, 1328</code></td>
+</tr>
+<tr>
+<td><code>Spikes</code></td>
+<td><code>672, 1336</code>, <code>992, 1336</code> and <code>1056, 216</code></td>
+</tr>
+<tr>
+<td><code>Goal</code></td>
+<td><code>1168, 192</code></td>
+</tr>
+</tbody>
+</table>
+<p>Then change these values in the <strong>Inspector</strong>:</p>
+<table>
+<thead>
+<tr>
+<th>Object</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Player</code></td>
+<td><code>fall_limit</code>: <code>1600</code>, because this level is higher</td>
+</tr>
+<tr>
+<td><code>Goal</code></td>
+<td><code>next_scene</code>: <code>assets/scenes/level_1.scene</code>, and <code>is_last_level</code> on</td>
+</tr>
+<tr>
+<td><code>Main Camera</code></td>
+<td>Click <strong>Auto-Calculate from Scene</strong> again: the bounds become <code>0, 0, 1280, 1440</code></td>
+</tr>
+</tbody>
+</table>
+<p>Save, open <code>level_1</code> with a double-click in the <strong>Project</strong> panel, and click <strong>PLAY</strong>. The door of the first level opens the tower. The music goes on, the score too, and the door of the tower ends the game. A jump then starts again from the first level.</p>
+<p>You can also click <strong>PLAY</strong> from <code>level_2</code>: the persistent scene is always there, so the score and the music work in every level.</p>
+<h2 id="going-further">Going further</h2>
+<ul>
+<li>Add a third level: save a copy of the tower, and change <code>next_scene</code> and <code>is_last_level</code> on the doors.</li>
+<li>Add a wall jump. <code>Physics.raycast</code> tells if there is a wall on the left or on the right of the player.</li>
+<li>Play a sound for each step: add an event to a <code>run</code> animation and implement <code>on_animation_event</code>.</li>
+<li>Export the game, as explained in <a href="../tap-hopper/#9-export-the-game">Tap Hopper</a>.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "search.suggest"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

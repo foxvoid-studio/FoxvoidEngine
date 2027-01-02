@@ -1,0 +1,1348 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Lightweight 2D game engine with Python scripting">
+      
+      
+        <meta name="author" content="Ikigami0513">
+      
+      
+      
+        <link rel="prev" href="../">
+      
+      
+        <link rel="next" href="../platformer/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>Tap Hopper - Foxvoid Engine</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/_mkdocstrings.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="deep-purple">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#tap-hopper" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="Foxvoid Engine" class="md-header__button md-logo" aria-label="Foxvoid Engine" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Foxvoid Engine
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Tap Hopper
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+    
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Introduction
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../building/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Building
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../" class="md-tabs__link">
+          
+  
+  
+  Tutorials
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../architecture/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Architecture
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../scripting_api/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Python API Reference
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Foxvoid Engine" class="md-nav__button md-logo" aria-label="Foxvoid Engine" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Foxvoid Engine
+  </label>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Introduction
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../building/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Building
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorials
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Tutorials
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tap Hopper
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tap Hopper
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-create-the-project" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Create the project
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-add-the-jump-action" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Add the "jump" action
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-place-the-camera" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Place the camera
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-create-the-player" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Create the player
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-create-the-obstacle" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Create the obstacle
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-display-the-score" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Display the score
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-run-the-game" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. Run the game
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-show-the-python-version" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. Show the Python version
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-export-the-game" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. Export the game
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#going-further" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Going further
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../platformer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Platformer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../scripting_api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Python API Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-create-the-project" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Create the project
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-add-the-jump-action" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Add the "jump" action
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-place-the-camera" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Place the camera
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-create-the-player" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Create the player
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-create-the-obstacle" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Create the obstacle
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-display-the-score" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Display the score
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-run-the-game" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. Run the game
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-show-the-python-version" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. Show the Python version
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-export-the-game" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. Export the game
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#going-further" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Going further
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<h1 id="tap-hopper">Tap Hopper</h1>
+<p>In this tutorial, you build a one-button game in portrait format. A square falls, each tap makes it jump, and it must pass through the gaps between the obstacles. Then you export the game to Linux, Windows, the Web and Android.</p>
+<p>The game only draws rectangles, so there are no images to download.</p>
+<h2 id="1-create-the-project">1. Create the project</h2>
+<ol>
+<li>Run the editor. In the <strong>Project Hub</strong>, enter <code>Tap Hopper</code> as the project name, choose a directory, then click <strong>Create Project</strong>.</li>
+<li>Close the editor. The game is in portrait format, and the resolution is set by hand: open <code>Tap Hopper/project.json</code> in a text editor and change the <code>display</code> section.</li>
+<li>Run the editor again and click <strong>Tap Hopper</strong> in <strong>Recent Projects</strong>.</li>
+</ol>
+<pre><code class="language-json">&quot;display&quot;: {
+    &quot;width&quot;: 720,
+    &quot;height&quot;: 1280
+}
+</code></pre>
+<p>The <strong>Game View</strong> panel is now taller than it is wide.</p>
+<h2 id="2-add-the-jump-action">2. Add the "jump" action</h2>
+<p>A script asks for an action, not for a key. The same action can then answer to a key, a mouse button and a touch screen.</p>
+<ol>
+<li>Open <strong>Settings &gt; Input Settings</strong>.</li>
+<li>Type <code>jump</code> and click <strong>Add Action</strong>.</li>
+<li>Click <strong>Add Key</strong>, choose <strong>Space</strong>, then click <strong>Bind</strong>. Do the same for <strong>Mouse Left</strong> and <strong>Touch 1 (Main)</strong>.</li>
+<li>Click <strong>Save</strong>, then close the window.</li>
+</ol>
+<h2 id="3-place-the-camera">3. Place the camera</h2>
+<ol>
+<li>In the <strong>Hierarchy</strong> panel, click <strong>+ Add Game Object</strong>. In the <strong>Inspector</strong>, name it <code>Main Camera</code>.</li>
+<li>Click <strong>Add Component</strong> and add a <code>Transform2d</code>. Leave its position at <code>0, 0</code>.</li>
+<li>Add a <code>Camera2d</code> and choose a dark blue <strong>Background Color</strong>.</li>
+<li>Open <strong>File &gt; Save Scene as...</strong> and save the scene as <code>game</code>.</li>
+</ol>
+<p>The camera looks at its own position, so the point <code>0, 0</code> is the center of the screen. X goes from -360 to 360, and Y from -640 (top) to 640 (bottom).</p>
+<h2 id="4-create-the-player">4. Create the player</h2>
+<p>Add a Game Object named <code>Player</code>, with these components:</p>
+<table>
+<thead>
+<tr>
+<th>Component</th>
+<th>Values</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Transform2d</code></td>
+<td>Position <code>-180, 0</code></td>
+</tr>
+<tr>
+<td><code>ShapeRenderer</code></td>
+<td>Width <code>64</code>, Height <code>64</code>, Roundness <code>0.4</code>, a yellow color</td>
+</tr>
+<tr>
+<td><code>RectCollider</code></td>
+<td>Size <code>56, 56</code></td>
+</tr>
+<tr>
+<td><code>RigidBody2d</code></td>
+<td>Default values</td>
+</tr>
+<tr>
+<td><code>ParticleSystem2d</code></td>
+<td><strong>Is Emitting</strong> off, Life Min <code>0.2</code>, Life Max <code>0.6</code>, Spread <code>360</code>, Speed Min <code>100</code>, Speed Max <code>300</code></td>
+</tr>
+</tbody>
+</table>
+<p>The collider is a little smaller than the shape: the game feels fairer when a near miss is not a collision.</p>
+<p>Now add the script. In the <strong>Project</strong> panel, right-click the <code>scripts</code> folder, choose <strong>Create Python Script &gt; Component</strong> and name it <code>Player</code>. Double-click it to open it in the code editor, or use the editor of your choice, and replace its content:</p>
+<pre><code class="language-python">from typing import Optional
+
+from foxvoid import *
+
+
+class Player(Component):
+    &quot;&quot;&quot;Jumps on each tap. Dies on an obstacle or outside the screen.&quot;&quot;&quot;
+
+    def __init__(self):
+        super().__init__()
+        self.jump_speed = 520.0
+        self.vertical_limit = 640.0
+
+        self._body: Optional[RigidBody2d] = None
+        self._transform: Optional[Transform2d] = None
+        self._particles: Optional[ParticleSystem2d] = None
+        self._started = False
+        self._alive = True
+
+    def start(self):
+        self._body = self.game_object.get_component(RigidBody2d)
+        self._transform = self.game_object.get_component(Transform2d)
+        self._particles = self.game_object.get_component(ParticleSystem2d)
+
+        # The player floats until the first tap
+        self._body.gravity_scale = 0.0
+
+    def update(self, delta_time: float):
+        if not self._alive:
+            return
+
+        if Input.is_action_pressed(&quot;jump&quot;):
+            self.jump()
+
+        if abs(self._transform.position.y) &gt; self.vertical_limit:
+            self.die()
+
+    def jump(self):
+        if not self._started:
+            self._started = True
+            self._body.gravity_scale = 1.0
+            EventBus.publish_empty(&quot;game_started&quot;)
+
+        self._body.velocity.y = -self.jump_speed
+        self._particles.emit_burst(8)
+
+    def on_collision(self, collision: Collision2D):
+        if self._alive:
+            self.die()
+
+    def die(self):
+        self._alive = False
+        self._body.velocity.y = 0.0
+        self._body.gravity_scale = 0.0
+        self._particles.emit_burst(60)
+        EventBus.publish_empty(&quot;player_died&quot;)
+</code></pre>
+<p>Save it. Select the player again, add a <code>ScriptComponent</code>, then drag <code>Player.py</code> from the <strong>Project</strong> panel onto its <strong>File</strong> field.</p>
+<p>Two things to notice:</p>
+<ul>
+<li>Variables without an underscore, such as <code>jump_speed</code>, appear in the <strong>Inspector</strong> and are saved in the scene. The others stay private.</li>
+<li>The player does not know who counts the points. It publishes events with <code>EventBus</code>, and any script can listen to them.</li>
+</ul>
+<p>Click <strong>PLAY</strong> in the <strong>Toolbar</strong>. The square floats, then jumps at each tap in the <strong>Game View</strong>. Click <strong>STOP</strong> when you are done.</p>
+<h2 id="5-create-the-obstacle">5. Create the obstacle</h2>
+<p>An obstacle is a parent that moves, with two children: the top and bottom parts. The gap between them is 380 pixels high.</p>
+<p>Create the script <code>Obstacle</code>, like the previous one:</p>
+<pre><code class="language-python">from typing import Optional
+
+from foxvoid import *
+
+
+class Obstacle(Component):
+    &quot;&quot;&quot;Moves to the left, gives one point, then destroys itself.&quot;&quot;&quot;
+
+    def __init__(self):
+        super().__init__()
+        self.speed = 240.0
+        self.score_x = -180.0
+        self.exit_x = -450.0
+
+        self._transform: Optional[Transform2d] = None
+        self._passed = False
+        self._moving = True
+
+    def start(self):
+        self._transform = self.game_object.get_component(Transform2d)
+        EventBus.subscribe(&quot;player_died&quot;, self.on_player_died)
+
+    def fixed_update(self, delta_time: float):
+        if not self._moving:
+            return
+
+        self._transform.position.x -= self.speed * delta_time
+
+        if not self._passed and self._transform.position.x &lt; self.score_x:
+            self._passed = True
+            EventBus.publish_empty(&quot;obstacle_passed&quot;)
+
+        if self._transform.position.x &lt; self.exit_x:
+            self.game_object.destroy()
+
+    def on_player_died(self, payload):
+        self._moving = False
+</code></pre>
+<p>Then build the object:</p>
+<ol>
+<li>Add a Game Object named <code>Obstacle</code>, with a <code>Transform2d</code>, a <code>RigidBody2d</code> with <strong>Is Kinematic</strong> on, and a <code>ScriptComponent</code> with <code>Obstacle.py</code>.</li>
+<li>Right-click it in the <strong>Hierarchy</strong> and choose <strong>Create Empty Child</strong>. Do it twice.</li>
+<li>Name the children <code>Top</code> and <code>Bottom</code>, and give them these components:</li>
+</ol>
+<table>
+<thead>
+<tr>
+<th>Component</th>
+<th>Top</th>
+<th>Bottom</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Transform2d</code></td>
+<td>Position <code>0, -890</code></td>
+<td>Position <code>0, 890</code></td>
+</tr>
+<tr>
+<td><code>ShapeRenderer</code></td>
+<td>Width <code>110</code>, Height <code>1400</code>, green</td>
+<td>The same</td>
+</tr>
+<tr>
+<td><code>RectCollider</code></td>
+<td>Size <code>110, 1400</code>, <strong>Is Trigger</strong> on</td>
+<td>The same</td>
+</tr>
+</tbody>
+</table>
+<p>A <strong>trigger</strong> reports a collision without pushing the other object. The kinematic body ignores gravity. The script moves it in <code>fixed_update</code>, so the engine can smooth its movement between two physics steps.</p>
+<p>The game needs many obstacles, so turn this one into a <strong>prefab</strong>. Right-click <code>Obstacle</code> in the <strong>Hierarchy</strong> and choose <strong>Save as Prefab</strong>: the editor writes <code>assets/prefabs/Obstacle.prefab</code>. Then right-click it again and choose <strong>Delete Game Object</strong>, because the scene must not contain an obstacle at the beginning.</p>
+<h2 id="6-display-the-score">6. Display the score</h2>
+<p>HUD elements use a <code>RectTransform</code> instead of a <code>Transform2d</code>. The anchor is a point of the screen, from <code>0, 0</code> (top left) to <code>1, 1</code> (bottom right). The pivot is the point of the element placed on it.</p>
+<p>Add two Game Objects, each with a <code>RectTransform</code> and a <code>TextRenderer</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th><code>Score</code></th>
+<th><code>Message</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Position</td>
+<td><code>0, 60</code></td>
+<td><code>0, -260</code></td>
+</tr>
+<tr>
+<td>Size</td>
+<td><code>60, 96</code></td>
+<td><code>330, 150</code></td>
+</tr>
+<tr>
+<td>Anchor</td>
+<td><code>0.5, 0</code></td>
+<td><code>0.5, 0.5</code></td>
+</tr>
+<tr>
+<td>Pivot</td>
+<td><code>0.5, 0</code></td>
+<td><code>0.5, 0.5</code></td>
+</tr>
+<tr>
+<td>Text</td>
+<td><code>0</code></td>
+<td><code>Tap to start</code></td>
+</tr>
+<tr>
+<td>Font Size</td>
+<td><code>96</code></td>
+<td><code>48</code></td>
+</tr>
+<tr>
+<td>Color</td>
+<td>White</td>
+<td>White</td>
+</tr>
+</tbody>
+</table>
+<h2 id="7-run-the-game">7. Run the game</h2>
+<p>Create the script <code>GameManager</code>:</p>
+<pre><code class="language-python">import random
+from typing import Optional
+
+from foxvoid import *
+
+
+class GameManager(Component):
+    &quot;&quot;&quot;Creates the obstacles, counts the points and restarts the game.&quot;&quot;&quot;
+
+    def __init__(self):
+        super().__init__()
+        self.spawn_interval = 1.7
+        self.spawn_x = 450.0
+        self.gap_range = 300.0
+        self.restart_delay = 0.6
+
+        self._state = &quot;ready&quot;
+        self._timer = 0.0
+        self._score = 0
+        self._score_text: Optional[TextRenderer] = None
+        self._message_text: Optional[TextRenderer] = None
+
+    def start(self):
+        self._score_text = Scene.find_object_by_name(&quot;Score&quot;).get_component(TextRenderer)
+        self._message_text = Scene.find_object_by_name(&quot;Message&quot;).get_component(TextRenderer)
+        self._score_text.text = &quot;0&quot;
+        self._message_text.text = &quot;Tap to start&quot;
+
+        EventBus.subscribe(&quot;game_started&quot;, self.on_game_started)
+        EventBus.subscribe(&quot;obstacle_passed&quot;, self.on_obstacle_passed)
+        EventBus.subscribe(&quot;player_died&quot;, self.on_player_died)
+
+    def update(self, delta_time: float):
+        self._timer += delta_time
+
+        if self._state == &quot;playing&quot; and self._timer &gt;= self.spawn_interval:
+            self._timer = 0.0
+            self.spawn_obstacle()
+        elif self._state == &quot;over&quot; and self._timer &gt;= self.restart_delay:
+            if Input.is_action_pressed(&quot;jump&quot;):
+                SceneManager.load_scene(&quot;assets/scenes/game.scene&quot;)
+
+    def spawn_obstacle(self):
+        obstacle = GameObject.instantiate(&quot;assets/prefabs/Obstacle.prefab&quot;)
+        gap_y = random.uniform(-self.gap_range, self.gap_range)
+        obstacle.get_component(Transform2d).position = Vector2(self.spawn_x, gap_y)
+
+    def on_game_started(self, payload):
+        self._state = &quot;playing&quot;
+        # The first obstacle comes at once
+        self._timer = self.spawn_interval
+        self._message_text.text = &quot;&quot;
+
+    def on_obstacle_passed(self, payload):
+        self._score += 1
+        self._score_text.text = str(self._score)
+
+    def on_player_died(self, payload):
+        self._state = &quot;over&quot;
+        self._timer = 0.0
+
+        # Globals keeps its values when the scene is loaded again
+        best = max(self._score, Globals.get_int(&quot;best_score&quot;))
+        Globals.set_int(&quot;best_score&quot;, best)
+        self._message_text.text = f&quot;Game over\nBest: {best}\nTap to restart&quot;
+</code></pre>
+<p>Add a Game Object named <code>Game Manager</code> with a <code>ScriptComponent</code>, and give it this script. Save with <strong>Ctrl+S</strong> and click <strong>PLAY</strong>. You now have a complete game:</p>
+<ul>
+<li>the first tap starts it, and an obstacle comes every 1.7 seconds;</li>
+<li>each obstacle passed gives one point;</li>
+<li>after a collision, a tap loads the scene again. The best score survives because it is in <code>Globals</code>.</li>
+</ul>
+<p>To change the difficulty, select <code>Game Manager</code> and edit <code>spawn_interval</code> or <code>gap_range</code> in the <strong>Inspector</strong>.</p>
+<h2 id="8-show-the-python-version">8. Show the Python version</h2>
+<p>A game exported to another platform uses another version of Python. This small script shows it on screen, and checks that a few modules of the standard library are there. Name it <code>PlatformCheck</code>:</p>
+<pre><code class="language-python">import importlib
+import sys
+
+from foxvoid import *
+
+
+class PlatformCheck(Component):
+    &quot;&quot;&quot;Displays the Python version and checks a few modules of the standard library.&quot;&quot;&quot;
+
+    def start(self):
+        lines = [f&quot;Python {sys.version.split()[0]} ({sys.platform})&quot;]
+
+        for name in (&quot;json&quot;, &quot;random&quot;, &quot;asyncio&quot;):
+            try:
+                importlib.import_module(name)
+                lines.append(f&quot;{name}: OK&quot;)
+            except Exception as error:
+                lines.append(f&quot;{name}: {type(error).__name__}&quot;)
+                Debug.error(f&quot;{name}: {error}&quot;)
+
+        self.game_object.get_component(TextRenderer).text = &quot;\n&quot;.join(lines)
+</code></pre>
+<p>Add a Game Object named <code>Platform Check</code>, with this script and:</p>
+<table>
+<thead>
+<tr>
+<th>Component</th>
+<th>Values</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>RectTransform</code></td>
+<td>Position <code>16, -16</code>, Size <code>400, 100</code>, Anchor <code>0, 1</code>, Pivot <code>0, 1</code></td>
+</tr>
+<tr>
+<td><code>TextRenderer</code></td>
+<td>Font Size <code>20</code>, white</td>
+</tr>
+</tbody>
+</table>
+<p>Click <strong>PLAY</strong>: the bottom left corner shows the Python version, then <code>OK</code> for each module. Save the scene.</p>
+<h2 id="9-export-the-game">9. Export the game</h2>
+<p>Open <strong>Build &gt; Build Project...</strong>, set <strong>Start Scene</strong> to <code>assets/scenes/game.scene</code>, and choose a platform.</p>
+<p><strong>Use a different output directory for each platform</strong>, for example <code>build_linux</code> and <code>build_windows</code>: a build folder cannot change platform. The tools needed for each one are listed in <a href="../../building/">Building</a>. The first export takes several minutes, because it compiles the whole engine.</p>
+<table>
+<thead>
+<tr>
+<th>Platform</th>
+<th>Result</th>
+<th>How to run it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Linux</td>
+<td><code>Tap_Hopper</code> and <code>data.pak</code></td>
+<td>Run <code>./Tap_Hopper</code> from the output folder</td>
+</tr>
+<tr>
+<td>Windows</td>
+<td><code>Tap_Hopper.exe</code> and the <a href="../../building/#files-of-a-windows-export">files to ship with it</a></td>
+<td>Copy these files to the PC, then double-click the <code>.exe</code></td>
+</tr>
+<tr>
+<td>Web</td>
+<td><code>Tap_Hopper.html</code> and its <code>.js</code>, <code>.wasm</code> and <code>.data</code> files</td>
+<td>Run <code>python3 -m http.server 8000</code> in the output folder, then open <code>http://localhost:8000/Tap_Hopper.html</code></td>
+</tr>
+<tr>
+<td>Android</td>
+<td><code>Tap_Hopper.apk</code></td>
+<td>Run <code>adb install -r Tap_Hopper.apk</code>, on an ARM64 phone with Android 10 or newer</td>
+</tr>
+</tbody>
+</table>
+<p>For Android, choose <strong>Portrait (Vertical)</strong> as the screen orientation.</p>
+<h2 id="going-further">Going further</h2>
+<ul>
+<li>Make the game faster as the score goes up: change <code>speed</code> on the obstacles that <code>GameManager</code> creates.</li>
+<li>Add a sound with an <code>AudioSource</code>, and play it from the <code>obstacle_passed</code> event.</li>
+<li>Shake the screen when the player dies, with <code>Camera2d.shake()</code>.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "search.suggest"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
