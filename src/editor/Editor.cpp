@@ -122,15 +122,15 @@ void Editor::Draw(Scene& activeScene, RenderTexture2D& gameTexture, bool& isRunn
         m_gameStatePanel.Draw();
 
         TileMap* activeTileMap = m_selectedObject ? m_selectedObject->GetComponent<TileMap>() : nullptr;
-        
-        // The panels below can change the selection while a field of the inspector is being edited
-        GameObject* const editedObject = m_selectedObject;
 
         // Pass the new active tool state to the Palette Panel
         m_tilePalettePanel.Draw(m_selectedTileID, m_selectedLayer, m_currentTileTool, activeTileMap);
 
         m_toolbarPanel.Draw(activeScene, m_selectedObject, m_currentViewMode);
         
+        // The panels below can change the selection while a field of the inspector is being edited
+        GameObject* const editedObject = m_selectedObject;
+
         // Pass the new active tool state to the Scene View Panel
         // A hidden object keeps its selection, but it has no outline, gizmo or tile painting there
         GameObject* const visibleSelection = IsHiddenInSceneView(m_selectedObject) ? nullptr : m_selectedObject;
